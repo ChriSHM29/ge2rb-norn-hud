@@ -14,6 +14,10 @@
     <Resource Include="norn_app.ico" />
   </ItemGroup>
 
+  <ItemGroup Condition="Exists('payload.zip')">
+    <EmbeddedResource Include="payload.zip" LogicalName="NornOverlayHost.payload.zip" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
   </ItemGroup>

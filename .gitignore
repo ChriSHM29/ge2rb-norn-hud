@@ -6,8 +6,14 @@ dist/
 # .NET / WPF build artifacts
 overlay/host/bin/
 overlay/host/obj/
+overlay/host/payload.zip
 .vs/
 *.user
+
+# Standalone EXE release & PyInstaller build outputs
+release/
+build/
+*.spec
 
 # Python bytecode & runtime state
 __pycache__/

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -24,13 +25,23 @@ from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 import uvicorn
 
-OVERLAY_DIR = Path(__file__).resolve().parent
-ROOT_DIR = OVERLAY_DIR.parent
-DATA_DIR = ROOT_DIR / "src" / "data"
-DIST_DIR = ROOT_DIR / "dist"
-CONFIG_PATH = OVERLAY_DIR / "overlay_config.json"
+if getattr(sys, "frozen", False):
+    RUNTIME_DIR = Path(sys.executable).resolve().parent.parent
+    OVERLAY_DIR = RUNTIME_DIR
+    ROOT_DIR = RUNTIME_DIR
+    DATA_DIR = RUNTIME_DIR / "data"
+    DIST_DIR = RUNTIME_DIR / "dist"
+    USER_DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(RUNTIME_DIR))) / "NornHudGE2RB"
+    USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    CONFIG_PATH = USER_DATA_DIR / "overlay_config.json"
+else:
+    OVERLAY_DIR = Path(__file__).resolve().parent
+    ROOT_DIR = OVERLAY_DIR.parent
+    DATA_DIR = ROOT_DIR / "src" / "data"
+    DIST_DIR = ROOT_DIR / "dist"
+    CONFIG_PATH = OVERLAY_DIR / "overlay_config.json"
+    sys.path.insert(0, str(OVERLAY_DIR))
 
-sys.path.insert(0, str(OVERLAY_DIR))
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
 
