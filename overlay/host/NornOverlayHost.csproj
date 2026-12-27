@@ -13,4 +13,8 @@
   <ItemGroup>
     <Resource Include="norn_app.ico" />
   </ItemGroup>
+
+  <ItemGroup Condition="Exists('payload.zip')">
+    <EmbeddedResource Include="payload.zip" LogicalName="NornOverlayHost.payload.zip" />
+  </ItemGroup>
 </Project>

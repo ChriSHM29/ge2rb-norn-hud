@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -151,18 +154,38 @@ public partial class MainWindow : Window
     {
         if (await _client.IsBridgeAliveAsync()) return;
 
-        string scriptPath = System.IO.Path.Combine(_repoRoot, "overlay", "overlay_server.py");
-        if (!File.Exists(scriptPath)) return;
+        ProcessStartInfo? psi = null;
 
-        var psi = new ProcessStartInfo
+        // 1. Standalone 1-click EXE mode: extract embedded payload.zip once into %LOCALAPPDATA%\NornHudGE2RB\runtime_<hash>\
+        string? bundledBridge = await Task.Run(EnsureEmbeddedRuntimeExtracted);
+        if (!string.IsNullOrEmpty(bundledBridge) && File.Exists(bundledBridge))
         {
-            FileName = FindPythonExecutable(),
-            Arguments = $"\"{scriptPath}\" {Port}",
-            WorkingDirectory = _repoRoot,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden,
-        };
+            psi = new ProcessStartInfo
+            {
+                FileName = bundledBridge,
+                Arguments = $"{Port}",
+                WorkingDirectory = System.IO.Path.GetDirectoryName(bundledBridge) ?? Environment.CurrentDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+        }
+        else
+        {
+            // 2. Developer repo mode: run overlay\overlay_server.py via local Python
+            string scriptPath = System.IO.Path.Combine(_repoRoot, "overlay", "overlay_server.py");
+            if (!File.Exists(scriptPath)) return;
+
+            psi = new ProcessStartInfo
+            {
+                FileName = FindPythonExecutable(),
+                Arguments = $"\"{scriptPath}\" {Port}",
+                WorkingDirectory = _repoRoot,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+        }
 
         try
         {
@@ -173,11 +196,81 @@ public partial class MainWindow : Window
             return;
         }
 
-        for (int i = 0; i < 40; i++)
+        for (int i = 0; i < 60; i++)
         {
             if (await _client.IsBridgeAliveAsync()) return;
             await Task.Delay(150);
         }
+    }
+
+    private static string? EnsureEmbeddedRuntimeExtracted()
+    {
+        const string resName = "NornOverlayHost.payload.zip";
+        var asm = Assembly.GetExecutingAssembly();
+        using var stream = asm.GetManifestResourceStream(resName);
+        if (stream == null) return null;
+
+        string hash;
+        using (var sha = SHA256.Create())
+        {
+            var digest = sha.ComputeHash(stream);
+            hash = Convert.ToHexString(digest)[..12].ToLowerInvariant();
+        }
+
+        string appRoot = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NornHudGE2RB");
+        string runtimeDir = System.IO.Path.Combine(appRoot, $"runtime_{hash}");
+        string bridgeExe = System.IO.Path.Combine(runtimeDir, "bridge", "norn_bridge.exe");
+        string readyMarker = System.IO.Path.Combine(runtimeDir, ".ready");
+
+        if (File.Exists(bridgeExe) && File.Exists(readyMarker))
+        {
+            return bridgeExe;
+        }
+
+        Directory.CreateDirectory(appRoot);
+        string tempDir = System.IO.Path.Combine(appRoot, $"_staging_{hash}_{Environment.ProcessId}");
+        try
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            stream.Position = 0;
+            using (var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true))
+            {
+                archive.ExtractToDirectory(tempDir, overwriteFiles: true);
+            }
+            File.WriteAllText(System.IO.Path.Combine(tempDir, ".ready"), hash);
+
+            if (Directory.Exists(runtimeDir))
+            {
+                try { Directory.Delete(runtimeDir, true); } catch { }
+            }
+            if (!Directory.Exists(runtimeDir))
+            {
+                Directory.Move(tempDir, runtimeDir);
+            }
+            else
+            {
+                // Fallback if an older folder could not be deleted
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+
+            // Best-effort cleanup of stale older runtime_* folders
+            foreach (var dir in Directory.GetDirectories(appRoot, "runtime_*"))
+            {
+                if (!string.Equals(dir, runtimeDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { Directory.Delete(dir, true); } catch { }
+                }
+            }
+        }
+        catch
+        {
+            try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
+            return null;
+        }
+
+        return File.Exists(bridgeExe) ? bridgeExe : null;
     }
 
     private static string FindPythonExecutable()
