@@ -1,0 +1,64 @@
+# NORN HUD & Database — God Eater 2: Rage Burst
+
+A **Relink-Frameless** tactical overlay (**NORN HUD** + **Boss HP Strip**) and local web compendium for **God Eater 2: Rage Burst (PC)**, featuring 100% read-only live combat telemetry, per-character DPS parsing, and weapon-tailored hitzone recommendations.
+
+---
+
+## Repository Branches & Architectures
+
+This repository maintains **two overlay architectures** sharing the exact same Python telemetry bridge (`overlay/overlay_server.py`), memory reader (`overlay/ge2rb_reader.py`), and 32-bit observer DLL (`overlay/observer/`):
+
+| Branch / Tag | Host Architecture | Processes | Private RAM | Dedicated VRAM | CPU (Idle → Combat) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`main`** (`v1-webview2`) | WPF + 2× `WebView2CompositionControl` (Chromium / React UI) | 10 | ~540–650 MB | ~384–480 MB | 0.85% → 3.1% |
+| **`lightweight-wpf`** (`v2-lightweight-wpf`) | **Pure Native WPF XAML/C#** (Zero Chromium / Zero WebView2) | **2** | **~85–120 MB** | **~15–35 MB** | **0.8% → 1.8%** |
+
+- Switch to the WebView2 version: `git checkout main`
+- Switch to the ultra-lightweight native WPF version: `git checkout lightweight-wpf`
+
+---
+
+## Key Features
+
+### Live Tactical Overlay (NORN HUD + Boss HP Strip)
+- **Auto-Sync Mission & Equipment:** Reads `GE2RB.exe` memory (read-only) to auto-detect accepted missions, Survival phases, and your equipped **Blade, Gun, and Shield** — including **`⚠ RESISTED ELEMENT`** Prep-mode warnings when your equipped gear clashes with the mission's target.
+- **Split Dual-Window Layout (Zero GE2RB HUD Collision):**
+  - **Boss HP Strip** docks at **Bottom-Center** (clear of top-left Player HP/OP/Stamina bars) with live **HP%**, **25%/50%/75% ticks**, **Enrage alerts (`ENRGD`)**, **Bond break durability %**, and **Status timers** (`VENOM`, `HOLD`, `BIND`, `DEF↓`, `JAMMED`).
+  - **NORN HUD** docks **Mid-Bottom Right** and collapses downward in Combat Micro-HUD (clear of top-right Clock, Burst Gauge, and Minimap), plus a 1-click **Safe Dock** reset in `⚙` Settings.
+- **Relink-Logs-Style Per-Character DPS Meter:** Tracks Player 1, Co-op teammates, and NPCs (Total Damage, Share %, DPS, Blade/Gun %, Crit %, Max Hit) with living-HP-drop credit filtering (eliminates dead-corpse & overkill phantom damage) and frozen **`LAST HUNT`** lobby review.
+- **0%–95% Ghost Glass Opacity:** Crisp 4-way 1px black text outlines kick in automatically below `30%` opacity so floating text remains sharp over bright Aragami VFX.
+- **Global Hotkeys:**
+  - `F8` — Toggle **Combat Micro-HUD** / **Prep Briefing** (auto-switches on field entry/exit when `Auto-HUD` is ON)
+  - `Shift+F8` — Force Rescan / OCR fallback
+  - `F9` — Toggle **Click-Through Lock**
+  - `F10` — Show / Hide both overlay windows
+
+### Local Web Compendium (`npm run dev` / `dist/`)
+- **531 Missions** (Standard, Hard, Extra Story, Special Duties, DLC + 72 Survival Missions), **84 Aragami** with numeric hitzone tables & portraits, **17 Stages** & **9 Salvage Maps**, **204 Materials**, **126 Blood Arts**, and **157 Skills** with `Ctrl+K` omni-search.
+
+---
+
+## Quick Start
+
+### Launch the Tactical Overlay (Standalone — No Vite Needed)
+Double-click `start-norn-overlay.bat`, or build and run manually:
+
+```powershell
+# On `main` (WebView2 edition), build the React bundle once:
+npm install
+npm run build
+
+# Build & launch the Windows host:
+dotnet build overlay\host\NornOverlayHost.csproj -c Release
+.\overlay\host\bin\Release\net8.0-windows10.0.19041.0\NornOverlayHost.exe
+```
+
+> Play **God Eater 2: Rage Burst** in **Borderless Windowed** or **Windowed** mode so the always-on-top overlay renders over the game.
+
+### Launch the Local Web Database
+Double-click `start-norn-database.bat`, or run:
+
+```powershell
+npm install
+npm run dev
+```

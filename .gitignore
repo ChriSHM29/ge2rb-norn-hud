@@ -1,0 +1,19 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+*.tsbuildinfo
+
+# .NET / WPF build artifacts
+overlay/host/bin/
+overlay/host/obj/
+.vs/
+*.user
+
+# Python bytecode & runtime state
+__pycache__/
+*.py[cod]
+overlay/overlay_config.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

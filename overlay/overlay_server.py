@@ -1,0 +1,595 @@
+"""
+NORN Overlay v2 Local Bridge Server (HTTP + WebSocket + Static Dist).
+- Polls GE2RB.exe read-only via Ge2rbTelemetryReader every 300ms (<1ms CPU).
+- Pushes live JSON updates over WebSocket /ws/telemetry to the transparent WebView2 HUD.
+- Serves the built NORN React frontend (dist/) standalone so zero Vite dev server is needed.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+from pathlib import Path
+import sys
+import time
+from typing import Any
+
+from starlette.applications import Starlette
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.cors import CORSMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Mount, Route, WebSocketRoute
+from starlette.staticfiles import StaticFiles
+from starlette.websockets import WebSocket, WebSocketDisconnect
+import uvicorn
+
+OVERLAY_DIR = Path(__file__).resolve().parent
+ROOT_DIR = OVERLAY_DIR.parent
+DATA_DIR = ROOT_DIR / "src" / "data"
+DIST_DIR = ROOT_DIR / "dist"
+CONFIG_PATH = OVERLAY_DIR / "overlay_config.json"
+
+sys.path.insert(0, str(OVERLAY_DIR))
+from dps_tracker import Ge2rbDpsTracker  # noqa: E402
+from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
+
+DEFAULT_CONFIG: dict[str, Any] = {
+    "x": None,
+    "y": None,
+    "width": 448,
+    "height": 640,
+    "hpBarX": None,
+    "hpBarY": None,
+    "opacity": 0.94,
+    "blade": "Short Blade",
+    "gun": "Sniper",
+    "autoEquip": True,
+    "autoCombatMode": True,
+    "showSmallEnemies": False,
+    "stateMode": "Normal",
+    "compact": False,
+    "dpsEnabled": True,
+    "showDps": True,
+    "dpsOnly": False,
+}
+
+
+class OverlayBridgeState:
+    def __init__(self):
+        self.missions = json.loads((DATA_DIR / "missions.json").read_text(encoding="utf-8"))
+        self.aragami = json.loads((DATA_DIR / "aragami.json").read_text(encoding="utf-8"))
+        self.missions_by_id = {m["id"]: m for m in self.missions}
+        self.reader = Ge2rbTelemetryReader(self.missions, self.aragami, OVERLAY_DIR / "ocr_worker.ps1")
+        self.dps = Ge2rbDpsTracker(OVERLAY_DIR / "observer")
+
+        self.config = self._load_config()
+        self.dps.set_enabled(bool(self.config.get("dpsEnabled", True)))
+        self.pinned: bool = False
+        self.click_through: bool = False
+        self.hp_bar_move_mode: bool = False
+        self.active_mission_id: str = self._pick_default_mission_id()
+        self.detection_source: str = "standby"  # "memory" | "ocr" | "manual" | "standby"
+        self.confidence: int = 0
+        self.latency_ms: float = 0.0
+        self.raw_game_mission_id: int | None = None
+        self.raw_game_title: str = ""
+        self.game_running: bool = False
+        self.game_pid: int | None = None
+        self.game_rect: list[int] | None = None
+        self.game_foreground: bool = False
+        self.status_text: str = "Connecting to GE2RB.exe (read-only)..."
+        self.updated_at: float = time.time()
+        self.equipped: dict[str, Any] = {
+            "synced": False,
+            "bladeClass": None,
+            "bladeName": "",
+            "bladeElements": [],
+            "gunClass": None,
+            "gunName": "",
+            "gunElements": [],
+            "shieldClass": None,
+            "shieldName": "",
+        }
+        self.field: dict[str, Any] = {
+            "inField": False,
+            "missionTimeLimitSec": 0,
+            "survivalPhase": 0,
+            "survivalTotal": 0,
+            "enemies": [],
+            "aliveCount": 0,
+            "totalCount": 0,
+        }
+        self._prev_in_field: bool | None = None
+        self._prev_enemy_hp: dict[int, int] = {}
+
+        self._last_seen_raw_id: int | None = None
+        self._last_seen_raw_title: str = ""
+        self.clients: set[WebSocket] = set()
+
+    def _pick_default_mission_id(self) -> str:
+        # Remember last mission if saved, else Black Forest as clean showcase
+        saved = self.config.get("lastMissionId")
+        if saved and saved in self.missions_by_id:
+            return saved
+        for m in self.missions:
+            if m["name"].lower() == "the comely fiend":
+                return m["id"]
+        return self.missions[0]["id"]
+
+    def _load_config(self) -> dict[str, Any]:
+        cfg = dict(DEFAULT_CONFIG)
+        if CONFIG_PATH.exists():
+            try:
+                loaded = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+                for k, v in loaded.items():
+                    if k in cfg or k == "lastMissionId":
+                        cfg[k] = v
+            except Exception:
+                pass
+        return cfg
+
+    def save_config(self):
+        try:
+            payload = dict(self.config)
+            payload["lastMissionId"] = self.active_mission_id
+            CONFIG_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "activeMissionId": self.active_mission_id,
+            "detectionSource": self.detection_source,
+            "confidence": self.confidence,
+            "latencyMs": self.latency_ms,
+            "rawGameMissionId": self.raw_game_mission_id,
+            "rawGameTitle": self.raw_game_title,
+            "gameRunning": self.game_running,
+            "gamePid": self.game_pid,
+            "gameRect": self.game_rect,
+            "gameForeground": self.game_foreground,
+            "pinned": self.pinned,
+            "clickThrough": self.click_through,
+            "hpBarMoveMode": self.hp_bar_move_mode,
+            "blade": self.config["blade"],
+            "gun": self.config["gun"],
+            "autoEquip": self.config.get("autoEquip", True),
+            "autoCombatMode": self.config.get("autoCombatMode", True),
+            "showSmallEnemies": self.config.get("showSmallEnemies", False),
+            "equipped": self.equipped,
+            "field": self.field,
+            "stateMode": self.config["stateMode"],
+            "opacity": self.config["opacity"],
+            "compact": self.config["compact"],
+            "dpsEnabled": self.config.get("dpsEnabled", True),
+            "showDps": self.config.get("showDps", True),
+            "dpsOnly": self.config.get("dpsOnly", False),
+            "combat": self.dps.snapshot(),
+            "statusText": self.status_text,
+            "updatedAt": self.updated_at,
+        }
+
+    async def broadcast(self):
+        if not self.clients:
+            return
+        msg = json.dumps({"type": "state", "data": self.snapshot()})
+        dead = []
+        for ws in list(self.clients):
+            try:
+                await ws.send_text(msg)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.clients.discard(ws)
+
+    def poll_once(self, force_rescan: bool = False) -> bool:
+        """Runs a single <1ms read-only memory poll. Returns True if visible state changed."""
+        before = (
+            self.active_mission_id,
+            self.detection_source,
+            self.game_running,
+            self.game_pid,
+            self.raw_game_mission_id,
+            self.status_text,
+        )
+
+        res = self.reader.poll_memory(force_rescan=force_rescan)
+        winfo = get_ge2rb_window_info(res.pid)
+
+        self.game_running = res.game_running
+        self.game_pid = res.pid
+        self.game_rect = winfo["rect"]
+        self.game_foreground = winfo["foreground"]
+        self.latency_ms = res.latency_ms
+
+        if res.has_active_mission and res.matched_mission:
+            self.raw_game_mission_id = res.raw_mission_id
+            self.raw_game_title = res.raw_title
+            mission_changed_in_game = (
+                res.raw_mission_id != self._last_seen_raw_id or res.raw_title != self._last_seen_raw_title
+            )
+            self._last_seen_raw_id = res.raw_mission_id
+            self._last_seen_raw_title = res.raw_title
+
+            if not self.pinned and (mission_changed_in_game or self.detection_source != "manual" or force_rescan):
+                self.active_mission_id = res.matched_mission["id"]
+                self.detection_source = "memory"
+                self.confidence = res.confidence
+                self.status_text = f"MEM LIVE · #{res.raw_mission_id} ({res.latency_ms:.1f}ms)"
+                self.save_config()
+            elif self.pinned:
+                self.status_text = f"PINNED · Game has #{res.raw_mission_id} ({res.raw_title})"
+        elif res.source == "memory_standby":
+            self.raw_game_mission_id = None
+            self.raw_game_title = ""
+            self._last_seen_raw_id = None
+            self._last_seen_raw_title = ""
+            if self.detection_source == "memory":
+                # Keep last briefing visible (never flashes blank between hunts!)
+                self.detection_source = "standby"
+            self.status_text = "GE2RB Linked (Read-Only) · Accept a mission to sync"
+        elif res.source == "offline":
+            self.raw_game_mission_id = None
+            self.raw_game_title = ""
+            self.status_text = "Waiting for GE2RB.exe · Manual search ready"
+        elif res.source == "memory" and res.raw_title and not res.matched_mission:
+            self.raw_game_mission_id = res.raw_mission_id
+            self.raw_game_title = res.raw_title
+            self.status_text = f"MEM saw '{res.raw_title}' (pick manually or rescan)"
+        else:
+            self.status_text = res.detail
+
+        after = (
+            self.active_mission_id,
+            self.detection_source,
+            self.game_running,
+            self.game_pid,
+            self.raw_game_mission_id,
+            self.status_text,
+        )
+        game_ready = bool(res.game_running and res.pool_found and winfo.get("hwnd"))
+        party_meta = (
+            self.reader.read_party_and_combat_meta()
+            if game_ready
+            else {"names": {}, "localSlot": 0, "localTotalDmg": 0}
+        )
+        equip_changed = False
+        if game_ready:
+            eq = self.reader.read_equipped_gear(int(party_meta.get("localSlot", 0)))
+            if eq != self.equipped:
+                self.equipped = eq
+                equip_changed = True
+            if self.config.get("autoEquip", True) and eq.get("synced"):
+                if eq.get("bladeClass") and eq["bladeClass"] != self.config["blade"]:
+                    self.config["blade"] = eq["bladeClass"]
+                    equip_changed = True
+                    self.save_config()
+                if eq.get("gunClass") and eq["gunClass"] != self.config["gun"]:
+                    self.config["gun"] = eq["gunClass"]
+                    equip_changed = True
+                    self.save_config()
+        elif self.equipped.get("synced"):
+            self.equipped = {
+                "synced": False,
+                "bladeClass": None,
+                "bladeName": "",
+                "bladeElements": [],
+                "gunClass": None,
+                "gunName": "",
+                "gunElements": [],
+                "shieldClass": None,
+                "shieldName": "",
+            }
+            equip_changed = True
+
+        # 1. Drain DPS ring BEFORE reading EnemyObject.hp so every drained hit is already reflected in live HP!
+        drained_batch, drain_changed = self.dps.drain_raw_hits(res.pid, game_ready=game_ready)
+
+        # 2. Read-only live Field / Enemy HP / Bond Durability / Enrage / Status / Survival Phase
+        field_changed = False
+        field_hp_drop: int | None = None
+        now_in_field = False
+        if game_ready:
+            active_m = self.missions_by_id.get(self.active_mission_id)
+            pref_ids: set[str] = set()
+            if active_m:
+                phases = active_m.get("phases") or []
+                prev_ph = int(self.field.get("survivalPhase") or 0)
+                if active_m.get("isSurvival") and 1 <= prev_ph <= len(phases):
+                    pref_ids.update(phases[prev_ph - 1].get("targetIds", []))
+                if not pref_ids:
+                    pref_ids.update(active_m.get("targetIds", []))
+            next_field = self.reader.read_combat_field_state(preferred_aragami_ids=pref_ids)
+            now_in_field = bool(next_field.get("inField"))
+
+            # Compute exact living enemy HP delta this tick (filters dead-corpse devours & overkill!)
+            if now_in_field:
+                cur_hp_map: dict[int, int] = {}
+                hp_drop = 0
+                for en in next_field.get("enemies") or []:
+                    uid = int(en.get("uid", 0))
+                    chp = int(en.get("hp", 0))
+                    mhp = int(en.get("maxHp", 0))
+                    cur_hp_map[uid] = chp
+                    if uid in self._prev_enemy_hp:
+                        if chp < self._prev_enemy_hp[uid]:
+                            hp_drop += self._prev_enemy_hp[uid] - chp
+                    elif mhp > chp >= 0:
+                        hp_drop += mhp - chp
+                self._prev_enemy_hp = cur_hp_map
+                field_hp_drop = hp_drop
+            else:
+                self._prev_enemy_hp.clear()
+
+            if next_field != self.field:
+                self.field = next_field
+                field_changed = True
+
+            # Edge-triggered Auto Prep <-> Combat HUD transition + Last Hunt DPS freeze on lobby return
+            if self._prev_in_field is not None and now_in_field != self._prev_in_field:
+                if now_in_field:
+                    # Entering a brand-new mission: clear frozen Last Hunt parse cleanly!
+                    if self.dps.is_last_hunt:
+                        self.dps.reset_combat("new hunt")
+                else:
+                    # Returned to Lobby: freeze final combat parse for post-hunt review!
+                    m_name = active_m["name"] if active_m else self.raw_game_title
+                    self.dps.freeze_as_last_hunt(m_name)
+
+                if self.config.get("autoCombatMode", True):
+                    target_compact = now_in_field
+                    if self.config.get("compact") != target_compact:
+                        self.config["compact"] = target_compact
+                        field_changed = True
+                        self.save_config()
+            self._prev_in_field = now_in_field
+        else:
+            if self._prev_in_field is True:
+                active_m = self.missions_by_id.get(self.active_mission_id)
+                self.dps.freeze_as_last_hunt(active_m["name"] if active_m else self.raw_game_title)
+            self._prev_in_field = None
+            self._prev_enemy_hp.clear()
+            if self.field.get("inField") or self.field.get("enemies") or self.field.get("survivalTotal"):
+                self.field = {
+                    "inField": False,
+                    "missionTimeLimitSec": 0,
+                    "survivalPhase": 0,
+                    "survivalTotal": 0,
+                    "enemies": [],
+                    "aliveCount": 0,
+                    "totalCount": 0,
+                }
+                field_changed = True
+
+        # 3. Process drained hits against exact living-enemy HP drop
+        dps_changed = self.dps.poll(
+            res.pid,
+            party_meta,
+            game_ready=game_ready,
+            in_field=now_in_field,
+            field_hp_drop=field_hp_drop,
+            drained_batch=drained_batch,
+            drain_state_changed=drain_changed,
+        )
+
+        if after != before or dps_changed or equip_changed or field_changed:
+            self.updated_at = time.time()
+            return True
+        return False
+
+
+state = OverlayBridgeState()
+
+
+async def api_state(_request: Request):
+    return JSONResponse(state.snapshot())
+
+
+async def api_window_geometry(_request: Request):
+    winfo = get_ge2rb_window_info(state.game_pid)
+    return JSONResponse(
+        {
+            "saved": {
+                "x": state.config.get("x"),
+                "y": state.config.get("y"),
+                "width": state.config.get("width", 440),
+                "height": state.config.get("height", 640),
+                "hpBarX": state.config.get("hpBarX"),
+                "hpBarY": state.config.get("hpBarY"),
+                "opacity": state.config.get("opacity", 0.94),
+                "compact": state.config.get("compact", False),
+                "dpsOnly": state.config.get("dpsOnly", False),
+            },
+            "game": winfo,
+        }
+    )
+
+
+async def api_config(request: Request):
+    body = await request.json()
+    changed = False
+    for k in (
+        "blade",
+        "gun",
+        "autoEquip",
+        "autoCombatMode",
+        "showSmallEnemies",
+        "stateMode",
+        "opacity",
+        "compact",
+        "x",
+        "y",
+        "width",
+        "height",
+        "hpBarX",
+        "hpBarY",
+        "showDps",
+        "dpsOnly",
+    ):
+        if k in body:
+            state.config[k] = body[k]
+            changed = True
+    # If user re-enables autoEquip, immediately snap to live equipped weapons!
+    if body.get("autoEquip") is True and state.equipped.get("synced"):
+        if state.equipped.get("bladeClass"):
+            state.config["blade"] = state.equipped["bladeClass"]
+        if state.equipped.get("gunClass"):
+            state.config["gun"] = state.equipped["gunClass"]
+        changed = True
+    if "dpsEnabled" in body:
+        val = bool(body["dpsEnabled"])
+        state.config["dpsEnabled"] = val
+        state.dps.set_enabled(val)
+        changed = True
+    if "pinned" in body:
+        state.pinned = bool(body["pinned"])
+        changed = True
+    if "clickThrough" in body:
+        state.click_through = bool(body["clickThrough"])
+        changed = True
+    if "hpBarMoveMode" in body:
+        state.hp_bar_move_mode = bool(body["hpBarMoveMode"])
+        changed = True
+    if changed:
+        state.updated_at = time.time()
+        state.save_config()
+        await state.broadcast()
+    return JSONResponse(state.snapshot())
+
+
+async def api_dps_reset(_request: Request):
+    state.dps.reset_combat("manual")
+    state.updated_at = time.time()
+    await state.broadcast()
+    return JSONResponse(state.snapshot())
+
+
+async def api_dps_detach(_request: Request):
+    state.dps.detach()
+    return JSONResponse({"detached": True})
+
+
+async def api_select_mission(request: Request):
+    body = await request.json()
+    mid = body.get("missionId")
+    if mid and mid in state.missions_by_id:
+        state.active_mission_id = mid
+        state.detection_source = "manual"
+        state.confidence = 100
+        state.status_text = "Manual selection (accepting a new mission in GE2RB will auto-sync)"
+        state.updated_at = time.time()
+        state.save_config()
+        await state.broadcast()
+    return JSONResponse(state.snapshot())
+
+
+async def api_rescan(request: Request):
+    body = {}
+    with contextlib.suppress(Exception):
+        body = await request.json()
+    use_ocr = bool(body.get("ocrFallback", False))
+
+    # First always attempt read-only memory sync
+    state.poll_once(force_rescan=True)
+    if state.detection_source != "memory" and use_ocr:
+        ocr_res = await asyncio.to_thread(state.reader.scan_ocr_fallback, False)
+        if ocr_res and ocr_res.get("ok"):
+            state.active_mission_id = ocr_res["mission"]["id"]
+            state.detection_source = "ocr"
+            state.confidence = ocr_res["confidence"]
+            state.latency_ms = ocr_res["latency_ms"]
+            state.status_text = f"OCR Fallback {ocr_res['confidence']}% ({ocr_res['latency_ms']:.0f}ms)"
+            state.updated_at = time.time()
+            state.save_config()
+        elif ocr_res:
+            state.status_text = ocr_res.get("reason", "OCR fallback found no mission")
+            state.updated_at = time.time()
+
+    await state.broadcast()
+    return JSONResponse(state.snapshot())
+
+
+async def ws_telemetry(ws: WebSocket):
+    await ws.accept()
+    state.clients.add(ws)
+    try:
+        await ws.send_text(json.dumps({"type": "state", "data": state.snapshot()}))
+        while True:
+            raw = await ws.receive_text()
+            if raw == "ping":
+                await ws.send_text("pong")
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        state.clients.discard(ws)
+
+
+async def _poll_loop():
+    while True:
+        try:
+            changed = await asyncio.to_thread(state.poll_once, False)
+            if changed:
+                await state.broadcast()
+        except Exception:
+            pass
+        await asyncio.sleep(0.18)
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_app: Starlette):
+    # Immediate initial read before accepting requests
+    state.poll_once(force_rescan=False)
+    task = asyncio.create_task(_poll_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        state.dps.detach()
+        state.reader.close()
+
+
+routes = [
+    Route("/api/state", api_state, methods=["GET"]),
+    Route("/api/window-geometry", api_window_geometry, methods=["GET"]),
+    Route("/api/config", api_config, methods=["POST"]),
+    Route("/api/select-mission", api_select_mission, methods=["POST"]),
+    Route("/api/rescan", api_rescan, methods=["POST"]),
+    Route("/api/dps/reset", api_dps_reset, methods=["POST"]),
+    Route("/api/dps/detach", api_dps_detach, methods=["POST"]),
+    WebSocketRoute("/ws/telemetry", ws_telemetry),
+]
+
+if DIST_DIR.exists():
+    routes.append(Mount("/", app=StaticFiles(directory=str(DIST_DIR), html=True), name="static"))
+
+class NoCacheMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path in ("/", "/index.html") or request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+        return response
+
+
+app = Starlette(routes=routes, lifespan=lifespan)
+app.add_middleware(NoCacheMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def main():
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 17420
+    uvicorn.run(app, host="127.0.0.1", port=port, log_config=None, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

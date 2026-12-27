@@ -1,0 +1,4594 @@
+[
+  {
+    "id": "short-blade-windcutter-barrage",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Windcutter Barrage",
+    "jpName": "風斬りの陣",
+    "description": "Adds slicing Oracle wave after each attack. Rank II adds another Oracle vacuum, forming a X slash.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 風斬りの陣",
+        "unlockHint": "Plege of Pursuit (Strength): Provide required damage +30% Effect = Rampage Rate +30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 風斬りの陣",
+        "unlockHint": "1: Use [ I ] 風斬りの陣 2: Perform critical attacks",
+        "pledge1": "Pledge of Pursuit (Strength): Provide required damage +30% Effect = Rampage Rate +30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 風斬りの陣",
+        "unlockHint": "1: Use [ II ] 風斬りの陣 2: Perform critical attacks 3: Perform 3 Critical attacks during missions",
+        "pledge1": "Pledge of Pursuit (Strength): Provide required damage +30% Effect = Rampage Rate +30%.",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 attacks. Effect = Rampage Rate +30%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 風斬りの陣",
+        "unlockHint": "1: Use [ III ] 風斬りの陣 2: Perform critical attacks 3: Perform 3 Critical attacks during missions",
+        "pledge1": "Pledge of Pursuit (Strength): Provide required damage +30%. Effect = Rampage Rate +30%",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 attacks. Effect = Rampage Rate +30%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-voicutter-barrage",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Voicutter Barrage",
+    "jpName": "空断ちの陣",
+    "description": "This Blood Art was added in GE2RB. It's the same as Windslash Formation but this Blood Art's power rise more when it hits an Aragami's weakness with an elemental weapon.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "[ I ] 空断ちの陣",
+        "pledge1": "Auto Unlocked(?)",
+        "pledge2": "Pledge of Pursuit (Truth): Provide required damage +40% Effect = Rampage Rate +40%."
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "[ II ] 空断ちの陣",
+        "pledge1": "1: Use [ I ] 空断ちの陣",
+        "pledge2": "Pledge of Pursuit (Truth): Provide required damage +40%. Effect = Rampage Rate +40%."
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "[ III ] 空断ちの陣",
+        "pledge1": "1: Use [ II ] 空断ちの陣",
+        "pledge2": "Plege of Pursuit (Truth): Provide required damage +40%. Effect = Rampage Rate 400%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "[ IV ] 空断ちの陣",
+        "pledge1": "1: Use [ III ] 空断ちの陣",
+        "pledge2": "Pledge of Pursuit (Truth): Provide required damage +40%. Effect = Rampage Rate +40%up"
+      }
+    ]
+  },
+  {
+    "id": "short-blade-blood-cascade",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Blood Cascade",
+    "jpName": "血煙乱舞",
+    "description": "After the 4th attack, your character start swinging the blade in a X motion and it does not consume any Stamina at all. During the BA, your character can't move but you can change the direction of your character facing. It can be cancelled with Advanced Step, Jump, Rising Edge or devour.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 血煙乱舞",
+        "unlockHint": "1: ??? 2: Perform Critical Attacks",
+        "pledge1": "Pledge of Pursuit (Strong): Provide required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 血煙乱舞",
+        "unlockHint": "1: Use [ I ] 血煙乱舞 2: Perform Critical Attacks",
+        "pledge1": "Pledge of Pursuit (Strong): Provide required damage +30%. Effect = Rampage Rate +30.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 血煙乱舞",
+        "unlockHint": "1: Use [ II ] 血煙乱舞 2: Perform Critical Attacks 3: Perform 3 Critical attacks during missions",
+        "pledge1": "Pledge of Pursuit (Truth): Provide required damage +40%. Effect = Rampage Rate +40%up.",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 attacks. Effect = Rampage Rate +30%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 血煙乱舞",
+        "unlockHint": "1: Use [ III ] 血煙乱舞 2: Perform Critical Attacks 3: Perform 3 Critical attacks during missions",
+        "pledge1": "Pledge of Pursuit (Truth): Provide required damage +40%. Effect = Rampage Rate +40%.",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 attacks. Effect = Rampage Rate +30%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-piercing-ray",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Piercing Ray",
+    "jpName": "ピアシングレイ",
+    "description": "Add a Oracle blade that increases the range of the blade. On rank III, this BA hits twice (the blade and the oracle).",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ピアシングレイ",
+        "unlockHint": "1: Use Triangle attacks 2: Perform Critical attacks",
+        "pledge1": "Pledge of Pursuit (Strong): Perform required damage +30%. Effect = Rampage rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ピアシングレイ",
+        "unlockHint": "1: Use [ I ] ピアシングレイ 2: Perform Critical attacks",
+        "pledge1": "Pledge of Pursuit (Strong): Perform required damage +30%. Effect = Rampage rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ピアシングレイ",
+        "unlockHint": "1: Use [ II ] ピアシングレイ 2: Perform Critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Pledge of Pursuit (Strong): Perform required damage +30%. Effect = Rampage rate +30%.",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 attacks. Effect = Rampage rate +40%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ピアシングレイ",
+        "unlockHint": "1: Use [ II ] ピアシングレイ 2: Perform Critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Pledge of Pursuit (Strong): Perform required damage +30%. Effect = Rampage rate +30%.",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 attacks."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-phantom-nail",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Phantom Nail",
+    "jpName": "ファントムネイル",
+    "description": "Changes the 5th attack into a lunging attack (2 Steps) after a small charge.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ファントムネイル",
+        "unlockHint": "1: Use Triangle attacks 2: Perform Critical attacks",
+        "pledge1": "Warrior's Slam: Deal 500 damage with one attack. Effect = Rampage Rate +10%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ファントムネイル",
+        "unlockHint": "1: Use [ I ] ファントムネイル 2: Perform Critical attacks",
+        "pledge1": "Warrior's Slam: Deal 500 damage with one attack. Effect = Rampage Rate +10%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ファントムネイル",
+        "unlockHint": "1: Use [ II ] ファントムネイル 2: Perform Critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Mighty Wallop: Deal 1000 damage with one attack. Effect = Rampage Rate +20%.",
+        "pledge2": "Determination: Slightly lowered HP. Effect= Rampage Rate +30%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ファントムネイル",
+        "unlockHint": "1: Use [ III ] ファントムネイル 2: Perform Critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Champion's Strike: Deal 2500 damage with one attack. Effect = Rampage Rate +25%.",
+        "pledge2": "Determination: Slightly lowered HP. Effect = Rampage Rate +30%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-killer-bee-hive",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Killer Bee Hive",
+    "jpName": "キラービーハイヴ",
+    "description": "This Blood Art was a \"Forbidden One\" added in GE2RB. This Blood Art will make the 5th attack to fire projectiles in a straight cone. It hits quite far, and the projectiles hit multiple times.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] キラービーハイヴ",
+        "unlockHint": "1:???",
+        "pledge1": "Pledge of Pursuit (Truth): Perform required damage +40%. Effect = Rampage rate +40%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] キラービーハイヴ",
+        "unlockHint": "1: Use [ I ] キラービーハイヴ",
+        "pledge1": "Pledge of Pursuit (Truth): Perform required damage +40%. Effect = Rampage rate +40%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] キラービーハイヴ",
+        "unlockHint": "1: Use [ II ] キラービーハイヴ",
+        "pledge1": "Pledge of Pursuit (Truth): Perform required damage +40%. Effect = Rampage rate +40%.",
+        "pledge2": "Determination: Slightly lowered HP. Effect: Rampage Rate +30%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] キラービーハイヴ",
+        "unlockHint": "1: Use [ III ] キラービーハイヴ",
+        "pledge1": "Pledge of Pursuit (Truth): Deal required damage +40%. Effect = Rampage rate 40%Up",
+        "pledge2": "Determination: Slightly lowered HP. Effect: Rampage Rate +30%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-killer-bee-stab",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 2",
+    "name": "Killer Bee Stab",
+    "jpName": "キラービースタッブ",
+    "description": "Makes the 5th attack do a small backstep and lunge foward (same distance as the backstep). On rank III, it hits three times.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] キラービースタッブ",
+        "unlockHint": "1: Use Triangle attacks 2: Perform Critical attacks",
+        "pledge1": "Pledge of Pursuit (Truth): Required damage +40% damage Effect = Rampage Rate +40%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] キラービースタッブ",
+        "unlockHint": "1: Use [ I ] キラービースタッブ 2: Perform Critical Attacks",
+        "pledge1": "Pledge of Pursuit (Truth): Required damage +40% damage. Effect = Rampage Rate +40%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] キラービースタッブ",
+        "unlockHint": "1: Use [ II ] キラービースタッブ 2: Perform Critical Attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Pledge of Pursuit (Sever): Required damage +50% damage. Effect = Rampage Rate +70%.",
+        "pledge2": "Mighty Wallop: Deal 1000 damage with one attack. Effect: Rampage Rate +20%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] キラービースタッブ",
+        "unlockHint": "1: Use [ III ] キラービースタッブ 2: Perform Critical Attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Vow of Pursuit (Sever): Required damage +50% damage Effect = Rampage Rate +70%.",
+        "pledge2": "Champion's Strike: Deal 5000 damage in one hit. Effect: Rampage Rate +25%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-infernal-vortex",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 2",
+    "name": "Infernal Vortex",
+    "jpName": "地獄の螺旋",
+    "description": "Same movement as Raider Stab but it summons a spiraling aura (keep tapping the button to keep doing it). You can't move during this stage, but you can change the direction that your character is facing. This Blood Art can only be used when your HP is below 40% and consume 5 HP per second. Don't fret, your HP will not drop to 0, but if your allies heal you to above 40% HP, the attack will cease. This BA does not recover OP, and since the requirement of using this BA is HP below 40%, equip Survival Instinct skill to increase damage output. As of Rage Burst, this BA can be used even above 40% HP.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] 地獄の螺旋",
+        "unlockHint": "0: Use [ III ] キラービースタッブ 1: Use [ IV ] キラービースタッブ 3 times during mission(?) 2: Critical attack during Hold time in missions",
+        "pledge1": "Pledge of Pursuit (Absolute): Required damage +50%. Effect = Rampage Rate +70%.",
+        "pledge2": "Fatal Action: Lowered HP. Effect: Rampage Rate +40%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-raider-stab",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Attack 2",
+    "name": "Raider Stab",
+    "jpName": "レイダースタッブ",
+    "description": "Has the same movement as Killer Bee Stab but recovers HP upon hit. It also works on Aragami corpses.",
+    "ranks": [
+      {
+        "rank": "III",
+        "label": "[ III ] レイダースタッブ",
+        "unlockHint": "Pledge of Pursuit (Truth): Required damage +40%. Effect = Rampage Rate +40%.",
+        "pledge1": "Valor's Reward: Take medium damage during pledge. Effect = Rampage Rate +15%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] レイダースタッブ",
+        "unlockHint": "Pledge of Pursuit (Truth): Required damage +40%. Effect = Rampage Rate +40%.",
+        "pledge1": "Bernd's Hand: Take heavy damage during pledge. Effect = Rampage Rate +25%.",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "short-blade-gale-edge",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Step Attack",
+    "name": "Gale Edge",
+    "jpName": "烈風刃",
+    "description": "Adds shockwave to Step attacks, Square and Triangle. Square does a 4 way shockwaves that travels for 1 Step. Triangle does a tall wave and travels quite far. It also pierces through enemies and hits multiple times. These shockwaves deal a lot of damage and they nullify some Aragami Oracle attack.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 烈風刃",
+        "unlockHint": "1: Use Step + Square 2: Perform Critical attack",
+        "pledge1": "Flurry of Strikes: Hit with 20 attacks. Effect = Rampage Rate +20%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 烈風刃",
+        "unlockHint": "1:Use [ I ] 烈風刃 2: Perform Critical Attacks",
+        "pledge1": "Flurry of Strikes: Hit with 20 attacks. Effect = Rampage Rate +20%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 烈風刃",
+        "unlockHint": "1:Use [ I ] 烈風刃 2: Perform Critical Attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Flurry of Strikes: Hit with 20 attacks. Effect = Rampage Rate +20%.",
+        "pledge2": "Determination: Slightly lowered HP. Effect = Rampage Rate +30%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 烈風刃",
+        "unlockHint": "1:Use [ I ] 烈風刃 2: Perform Critical Attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Flurry of Strikes: Hit with 20 attacks. Effect = Rampage Rate +20%.",
+        "pledge2": "Determination: Slightly lowered HP. Effect = Rampage Rate +30%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-hummingbird-dance",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Air Attack",
+    "name": "Hummingbird Dance",
+    "jpName": "ハチドリの舞",
+    "description": "This Blood Art was added in GE2RB.Makes the normal attack to have an Oracle Edge and swiftly dance in the air.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ハチドリの舞",
+        "unlockHint": "???",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air. Effect = Rampage Rate +15%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ハチドリの舞",
+        "unlockHint": "1: Use [ I ] ハチドリの舞",
+        "pledge1": "Singing Hummingbird: Hit with 10 mid-air attacks. Effect = Rampage Rate +15%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ハチドリの舞",
+        "unlockHint": "1: Use [ II ] ハチドリの舞",
+        "pledge1": "Singing Hummingbird: Hit with 10 mid-air attacks. Effect = Rampage Rate +15%.",
+        "pledge2": "Elsie's Burden: Lowered Stamina. Effect = Rampage Rate +50%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ハチドリの舞",
+        "unlockHint": "1: Use [ III ] ハチドリの舞",
+        "pledge1": "Singing Hummingbird: Hit with 10 mid-air attacks. Effect = Rampage Rate +15%.",
+        "pledge2": "Elsie's Burden: Lowered stamina. Effect = Rampage Rate +50%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-flying-lotus",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Air Attack",
+    "name": "Flying Lotus",
+    "jpName": "フライングロータス",
+    "description": "Makes the 3rd attack push your character back and do a Oracle wave at the same time. On later rank, more Oracle waves are summoned making a X slash. The BA can be cancelled with Aerial Step, double jump or Triangle attacks.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] フライングロータス",
+        "unlockHint": "1: Use Square attack mid-air 2: Perform critical attacks",
+        "pledge1": "Rushing Cyclone: Hit with 50 mid-air attacks. Effect = Rampage Rate +35%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] フライングロータス",
+        "unlockHint": "1: Use [ I ] フライングロータス 2: Perform critical attacks",
+        "pledge1": "Rushing Cyclone: Hit with 50 mid-air attacks. Effect = Rampage Rate +35%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] フライングロータス",
+        "unlockHint": "1: Use [ II ] フライングロータス 2: Perform critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "|Rushing Cyclone: Hit with 50 mid-air attacks. Effect = Rampage Rate +35%.",
+        "pledge2": "Determination: Slightly lowered HP. Effect = Rampage Rate +30%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] フライングロータス",
+        "unlockHint": "1: Use [ III ] フライングロータス 2: Perform critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "|Rushing Cyclone: Hit with 50 mid-air attacks. Effect = Rampage Rate +35%.",
+        "pledge2": "Determination: Slightly lowered HP. Effect = Rampage Rate +30%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-sky-dancer",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Air Attack",
+    "name": "Sky Dancer",
+    "jpName": "ダンシングザッパー",
+    "description": "If the 3rd attack were to hit, your character will start to blink around, slashing the Aragami but it's not accurate for breaking an Aragami part. On rank I, the BA does 3 slashes (light blue), rank II 5 slashes (yellow), rank III 10 slashes (red) and rank IV 10 (red) slashes that ignore defences. Also, if the slashing were to hit a weak spot, circles will be shown. The BA can be cancelled with double jump, Aerial Step or guard.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ダンシングザッパー",
+        "unlockHint": "1: Use Square attack mid-air 2: Perform critical attacks",
+        "pledge1": "Pledge of Pursuit (Strong): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ダンシングザッパー",
+        "unlockHint": "1: Use [ I ] ダンシングザッパー 2: Perform critical attacks",
+        "pledge1": "Pledge of Pursuit (Strong): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ダンシングザッパー",
+        "unlockHint": "1: Use [ II ] ダンシングザッパー 2: Perform critical attacks",
+        "pledge1": "Pledge of Pursuit (Strong): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": "Rushing Cyclone: Hit with 50 mid-air attacks. Effect = Rampage Rate +35%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ダンシングザッパー",
+        "unlockHint": "1: Use [ III ] ダンシングザッパー 2: Perform critical attacks",
+        "pledge1": "Pledge of Pursuit (Strong): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": "Rushing Cyclone: Hit with 50 mid-air attacks. Effect = Rampage Rate +35%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-spiral-meteor",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Air Attack 1",
+    "name": "Spiral Meteor",
+    "jpName": "スパイラルメテオ",
+    "description": "Summons an Oracle meteor, falling down with you. Summon 2/3/4 more meteors on rank II/III/IV.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] スパイラルメテオ",
+        "unlockHint": "1: Use Triangle mid-air attack 2: perform critical attacks",
+        "pledge1": "Pledge of Pursuit (Strength): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] スパイラルメテオ",
+        "unlockHint": "1: Use [ I ] スパイラルメテオ 2: perform critical attacks 3: perform 3 critical attacks in mission",
+        "pledge1": "Pledge of Pursuit (Strength): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] スパイラルメテオ",
+        "unlockHint": "1: Use [ II ] スパイラルメテオ 2: perform critical attacks 3: perform 3 critical attacks in mission",
+        "pledge1": "Pledge of Pursuit (Strength): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 attacks. Effect = Rampage Rate +30%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] スパイラルメテオ",
+        "unlockHint": "1: Use [ III ] スパイラルメテオ 2: perform critical attacks 3: perform 3 critical attacks in mission",
+        "pledge1": "Pledge of Pursuit (Strength): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 attacks. Effect = Rampage Rate +30%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-astral-dive",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Air Attack 1",
+    "name": "Astral Dive",
+    "jpName": "アストラルダイヴ",
+    "description": "Changes Air Triangle to have a charging animation before dashing down diagonally as per normal. Does extra damage when you land a critical strike with this BA. Due to the inability to change directions when activated, it may be difficult to hit the weak point for a critical strike.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "[ IV ] アストラルダイヴ",
+        "pledge1": "0:Use [ III ] スパイラルメテオ 1: Use [ IV ] スパイラルメテオ Critical attacks 3 times in missions",
+        "pledge2": "Pledge of Pursuit (Absolute): Required damage +50%. Effect = Rampage Rate +70%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-kirin-dart",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Air Attack 1",
+    "name": "Kirin Dart",
+    "jpName": "麒麟駆け",
+    "description": "If the attack hits, your character will flip sideways back and an Oracle will explode from where the blade last hit. Consumes 10/10/7/7 stamina on hit. You can spam it but watch out for Aragami self defence attacks or other Aragami targeting you. The BA can be cancelled to Advanced Step when landing on the ground, Aerial Step or double jump. In addition, this skill resets the air square combo count to zero making it reusable.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 麒麟駆け",
+        "unlockHint": "1: Use Triangle mid-air attack 2: Perform Critical attacks",
+        "pledge1": "Pledge of Pursuit (Strength): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 麒麟駆け",
+        "unlockHint": "1: Use [ I ] 麒麟駆け 2: Perform Critical attacks 3: Perform 3 Consecutive Critical attacks",
+        "pledge1": "Pledge of Pursuit (Strength): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 麒麟駆け",
+        "unlockHint": "1: Use [ II ] 麒麟駆け 2: Perform Critical attacks 3: Perform 3 Consecutive Critical attacks",
+        "pledge1": "Vow of Pursuit (Strength): Required damage +30%. Effect = Rampage Rate +30%.",
+        "pledge2": "Singing Hummingbird: Perform 10 hits mid-air. Effect = Rampage Rate +15%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 麒麟駆け",
+        "unlockHint": "1: Use [ III ] 麒麟駆け 2: Perform Critical attacks 3: Perform 3 Consecutive Critical attacks",
+        "pledge1": "Vow of Pursuit (Strong): Required damage +30% damage",
+        "pledge2": "Flying Mocking Bird: Perform 20 hits mid-air"
+      }
+    ]
+  },
+  {
+    "id": "short-blade-gods-stitch",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Air Attack 2",
+    "name": "God's Stitch",
+    "jpName": "神縫い",
+    "description": "Change the normal attack to a downthrust. Blue circles appear when you hit a weak spot.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 神縫い",
+        "unlockHint": "1: Use Triangle Mid-air attack 2: perform critical attacks",
+        "pledge1": "Pledge of Pursuit (Truth): Required damage +40%. Effect = Evoke Rate +40%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 神縫い",
+        "unlockHint": "1: Use [ I ] 神縫い 2: perform critical attacks",
+        "pledge1": "Pledge of Pursuit (Truth): Required damage +40%. Effect = Evoke Rate +40%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 神縫い",
+        "unlockHint": "1: Use [ II ] 神縫い 2: perform critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Pledge of Pursuit (Truth): Required damage +40%. Effect = Rampage Rate +40%.",
+        "pledge2": "Mighty Wallop: Deal 1000 damage with a single attack. Effect = Rampage Rate +20%."
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 神縫い",
+        "unlockHint": "1: Use [ III ] 神縫い 2: perform critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Pledge of Pursuit (Truth): Required damage +40%. Effect = Rampage Rate +40%.",
+        "pledge2": "Champion's Strike: Deal 2500 damage with a single attack. Effect = Rampage Rate +25%."
+      }
+    ]
+  },
+  {
+    "id": "short-blade-dragonfly",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Air Attack 2",
+    "name": "Dragonfly",
+    "jpName": "ドラゴンフライ",
+    "description": "Changes the normal attack to a somersault slash which consume stamina each hit. You can use this BA again and again if you do Square attack then Triangle.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ドラゴンフライ",
+        "unlockHint": "1: Use Triangle Mid-air attack 2: perform critical attacks",
+        "pledge1": "Mockingbird Flight: Hit with 20 mid-air attacks. Effect = Evoke Rate +10%.",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ドラゴンフライ",
+        "unlockHint": "1: Use [ I ] ドラゴンフライ 2: perform critical attacks",
+        "pledge1": "Flying Mocking Bird: Perform 20 hits mid-air",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ドラゴンフライ",
+        "unlockHint": "1: Use [ I ] ドラゴンフライ 2: perform critical attacks 3: Perform 3 consecutive Critical attacks",
+        "pledge1": "Flying Mocking Bird: Perform 20 hits mid-air",
+        "pledge2": "Elmer's steps: Reduces max ST by 30%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ドラゴンフライ",
+        "unlockHint": "1: Use [ I ] ドラゴンフライ 2: perform critical attacks 3: Perform 3 consecutive Critical attacks",
+        "pledge1": "Flying Mocking Bird: Perform 20 hits mid-air",
+        "pledge2": "Elmer's steps: Reduces max ST by 30%"
+      }
+    ]
+  },
+  {
+    "id": "short-blade-rising-fa-ng",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Rising Edge",
+    "name": "Rising Fa​ng",
+    "jpName": "ライジングファング",
+    "description": "Creates oracle blades when using Rising Edge. Oracle blade hit 3 times from Rank III onwards.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ライジングファング",
+        "unlockHint": "1: Use Rising Edge (R+Square) 2: Perform Critical Attacks",
+        "pledge1": "Combo attack Execution: Generate 20 attack hits",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ライジングファング",
+        "unlockHint": "1: Use [ I ] ライジングファング 2: Perform Critical Attacks",
+        "pledge1": "Combo attack Execution: Generate 20 attack hits",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ライジングファング",
+        "unlockHint": "1: Use [ II ] ライジングファング 2: Perform Critical Attacks",
+        "pledge1": "Combo attack Execution: Generate 20 attack hits",
+        "pledge2": "Singing Hummingbird: Perform 10 hits mid-air"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ライジングファング",
+        "unlockHint": "1: Use [ III ] ライジングファング 2: Perform Critical Attacks",
+        "pledge1": "Combo attack Execution: Generate 20 attack hits",
+        "pledge2": "Singing Hummingbird: Perform 10 hits mid-air"
+      }
+    ]
+  },
+  {
+    "id": "short-blade-fatal-riser",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Rising Edge",
+    "name": "Fatal Riser",
+    "jpName": "フェイタルライザー",
+    "description": "Rising Edge action now charges for a short moment before becoming a powered-up version of the normal Rising Edge. Oracle blades hit 3 times from Rank III onwards.",
+    "ranks": [
+      {
+        "rank": "II",
+        "label": "[ II ] フェイタルライザー",
+        "unlockHint": "0: Use [ I ] ライジングファング 1: Critical attack 3 times during mission",
+        "pledge1": "Vow of Pursuit (Truth): Required damage +40% damage",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] フェイタルライザー",
+        "unlockHint": "1: Use [ II ] フェイタルライザー 2: Critical attack 3 times during mission",
+        "pledge1": "Vow of Pursuit (Truth): Required damage +40% damage",
+        "pledge2": "Singing Hummingbird: Perform 10 hits mid-air"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] フェイタルライザー",
+        "unlockHint": "1: Use [ III ] フェイタルライザー 2: Critical attack 3 times during mission",
+        "pledge1": "Vow of Pursuit (Truth): Required damage +40% damage",
+        "pledge2": "Singing Hummingbird: Perform 10 hits mid-air"
+      }
+    ]
+  },
+  {
+    "id": "short-blade-second-sunrise",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Rising Edge",
+    "name": "Second Sunrise",
+    "jpName": "セカンドサンライズ",
+    "description": "Allows a second use of Rising Edge in form of a somersault. Combo can be done in this way; Rising Edge -> Aerial Step/Double Jump/Air Square attacks -> Second Rise. Great way to damage and break parts out of reach. However when Second Rise is done, it cannot be cancelled into anything else so there is a huge window of vulnerability, so be careful when using.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] セカンドサンライズ",
+        "unlockHint": "1: Use Rising Edge (R+Square) 2: perform critical attacks",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] セカンドサンライズ",
+        "unlockHint": "1: Use [ I ] セカンドサンライズ 2: perform critical attacks",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] セカンドサンライズ",
+        "unlockHint": "1: Use [ II ] セカンドサンライズ 2: perform critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air",
+        "pledge2": "Strong person's single hit: Perform a 1000 one hit damage attack"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] セカンドサンライズ",
+        "unlockHint": "1: Use [ III ] セカンドサンライズ 2: perform critical attacks 3: Perform 3 Critical attacks in missions",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air",
+        "pledge2": "The Absolute's single hit: Perform a 5000 one hit damage attack"
+      }
+    ]
+  },
+  {
+    "id": "short-blade-swallow-ascent",
+    "weapon": "Short Blade",
+    "damageStyle": "Sunder / Pierce",
+    "attackSlot": "Rising Edge 2",
+    "name": "Swallow Ascent",
+    "jpName": "スワローライズ",
+    "description": "This Blood Art was added in GE2RB.Changes the vertical rise into exponential line rise.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] スワローライズ",
+        "unlockHint": "1: Use Rising Edge (R+Square)",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] スワローライズ",
+        "unlockHint": "1: Use [ I ] スワローライズ",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] スワローライズ",
+        "unlockHint": "1: Use [ II ] スワローライズ",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air",
+        "pledge2": "Elise's Waight: Max ST reduced by 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] スワローライズ",
+        "unlockHint": "1: Use [ III ] スワローライズ",
+        "pledge1": "Singing Hummingbird: Perform 10 hits mid-air",
+        "pledge2": "Elise's Waight: Max ST reduced by 50%"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-misty-moon",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 1",
+    "name": "Misty Moon",
+    "jpName": "朧月",
+    "description": "Enhances normal Square Attacks with a separate oracle slash, slightly increasing damage. The oracle slash has its own hitbox and hits slightly wider and further out, thus there might be some problems trying to get both to hit the same place.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 朧月",
+        "unlockHint": "1: Perform Square attacks 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 朧月",
+        "unlockHint": "1: Use [ I ] 朧月 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 朧月",
+        "unlockHint": "1: Use [ II ] 朧月 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 朧月",
+        "unlockHint": "1: Use [ III ] 朧月 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-sonic-caliber",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 1",
+    "name": "Sonic Caliber",
+    "jpName": "ソニックキャリバー",
+    "description": "Fires oracle blades during normal Square Attacks. Oracle blades travel a significant distance and have separate hitboxes. Does slightly less damage than Misty Moon.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ソニックキャリバー",
+        "unlockHint": "1: Perform square attacks 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ソニックキャリバー",
+        "unlockHint": "1: Use [ I ] ソニックキャリバー 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ソニックキャリバー",
+        "unlockHint": "1: Use [ II ] ソニックキャリバー 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Determination: Reduces Player's max HP by 20% Effect = Rampage rate 30%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ソニックキャリバー",
+        "unlockHint": "1: Use [ III ] ソニックキャリバー 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Determination: Reduces Player's max HP by 20% Effect = Rampage rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-arc-caliber",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 1",
+    "name": "Arc Caliber",
+    "jpName": "アークキァリバー*",
+    "description": "[ I ][ II ][ III ][ IV ] Does more damage if hit enemy's weak point.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] アークキャリバー",
+        "unlockHint": "1: Perform square attacks 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] アークキャリバー",
+        "unlockHint": "1: Use [ I ] アークキャリバー 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] アークキャリバー",
+        "unlockHint": "1: Use [ II ] アークキャリバー 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Determination: Reduces Player's max HP by 20% Effect = Rampage rate 30%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] アークキャリバー",
+        "unlockHint": "1: Use [ III ] アークキャリバー 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Determination: Reduces Player's max HP by 20% Effect = Rampage rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-iron-splitter",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 2",
+    "name": "Iron Splitter",
+    "jpName": "斬鉄",
+    "description": "Replaces the 4th Square Attack with a charged attack, and has increased area of effect at Rank III.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 斬鉄",
+        "unlockHint": "Already unlocked",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 斬鉄",
+        "unlockHint": "1: Use [ I ] 斬鉄 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 斬鉄",
+        "unlockHint": "1: Use [ II ] 斬鉄 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Supreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effect = Rampage Rate 25%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 斬鉄",
+        "unlockHint": "1: Use [ III ] 斬鉄 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "The Absolute's Single Hit: Provide a 5000 one hit damage attack Effect = Rampage Rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-vampiric-blade",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 2",
+    "name": "Vampiric Blade",
+    "jpName": "吸命刃",
+    "description": "Enhances the 4th Square Attack to recover HP if it hits. Recovers 5/10/12/15 HP from Rank I -IV.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 吸命刃",
+        "unlockHint": "1: Use Square to attack (4 stage combo) 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 吸命刃",
+        "unlockHint": "1: Use [ I ] 吸命刃 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 吸命刃",
+        "unlockHint": "1: Use [ II ] 吸命刃 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Bravery of price challenges: Challenges during, and medium to its own damage Effect = Rampage rate ???up [needs translation check]"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 吸命刃",
+        "unlockHint": "1: Use [ III ] 吸命刃 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Bravery of price challenges: Challenges during, and medium to its own damage Effect = Rampage rate ???up [needs translation check]"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-barrier-slide",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack",
+    "name": "Barrier Slide",
+    "jpName": "バリアスライド",
+    "description": "Grants a light super armor during Triangle Attacks and small Aragami Oracle attacks are absorbed harmlessly. The super armor gets a little bit stronger at Rank III.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] バリアスライド",
+        "unlockHint": "1: Use Triangle attacks 2: Perform critical attacks",
+        "pledge1": "Determination: Reduces Player's max HP by 20% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] バリアスライド",
+        "unlockHint": "1: Use [ I ] バリアスライド 2: Perform critical attacks",
+        "pledge1": "Determination: Reduces Player's max HP by 20% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] バリアスライド",
+        "unlockHint": "1: Use [ II ] バリアスライド 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Fatal Living: Reduces Player's max HP by 50% Effect = Rampage rate 40%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] バリアスライド",
+        "unlockHint": "1: Use [ I ] バリアスライド 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Fatal Living: Reduces Player's max HP by 50% Effect = Rampage rate 40%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-tornado-rush",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack",
+    "name": "Tornado Rush",
+    "jpName": "ドライブツイスター",
+    "description": "Changes the first Triangle Attack into a quick forward step, traveling about the same distance as a standard step. Upon contact with an enemy an upward swing will be done. If nothing is encountered, no stamina will be consumed, and can be chained into another quick forward step. Upon hitting the first Triangle Attack with the upward swing, the second Triangle Attack will be the second hit of the default Triangle Attack.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ドライブツイスター",
+        "unlockHint": "1: Use Triangle attacks 2: Perform critical attacks",
+        "pledge1": "Soldier's Single Hit: Provide a 500 one hit damage attack Effect = Rampage Rate 10%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ドライブツイスター",
+        "unlockHint": "1: Use [ I ] ドライブツイスター 2: Perform critical attacks",
+        "pledge1": "Soldier's Single Hit: Provide a 500 one hit damage attack Effect = Rampage Rate 10%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ドライブツイスター",
+        "unlockHint": "1: Use [ II ] ドライブツイスター 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Strong Person's Single Hit: Provide a 1000 one hit damage attack Effect = Rampage Rate 20%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ドライブツイスター",
+        "unlockHint": "1: Use [ III ] ドライブツイスター 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Supreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effect = Rampage Rate 25%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-secret-sword-rising-dragon",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack",
+    "name": "Secret Sword: Rising Dragon",
+    "jpName": "秘剣・昇り飛竜",
+    "description": "Changes Triangle Attack into a short forward step. Can be used up to three times, on the fourth press of the button, an upward slash with a short charging time will occur. As this does not consume stamina at all, it's very useful in dodging and repositioning. However the attack will only occur after the 3rd step, making this not as useful when going all out to attack a stationary enemy. Works very well with Selfless State skill (damage increased by 20% when stamina is below 25).",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] 秘剣・昇り飛竜",
+        "unlockHint": "0: Max [ III ] ドライブツイスター 1: Perform 5 consecutive hits Using [ IV ] ドライブツイスター 2: Perform 10 consecutive hits Using [ IV ] ドライブツイスター",
+        "pledge1": "Straight: Provide a 11111 one hit damage attack Effect = Rampage Rate 60%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-crashing-wave-cut",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 2*",
+    "name": "Crashing Wave Cut",
+    "jpName": "波濤斬り",
+    "description": "Enhances Triangle Attack power and distance traveled. It is essentially \"Gale Katana: Iron 【疾風ノ太刀・鉄】\" without the follow up slashes and travels further.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 波濤斬り",
+        "unlockHint": "1: Use Triangle attack 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 波濤斬り",
+        "unlockHint": "1: Use [ I ] 波濤斬り 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 波濤斬り",
+        "unlockHint": "1: Use [ II ] 波濤斬り 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 波濤斬り",
+        "unlockHint": "1: Use [ III ] 波濤斬り 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-aerial-caliber",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Air Attack",
+    "name": "Aerial Caliber",
+    "jpName": "エリアルキャリバー",
+    "description": "Fires medium-long-range Oracle blades when using Air Square. Fires two blades starting at Rank III. The blades fired out have separate hit boxes, and the blades do not recover OP upon hit. Horizontal angle can be adjusted slightly during firing.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] エリアルキャリバー",
+        "unlockHint": "1: Use Square attack in the air 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] エリアルキャリバー",
+        "unlockHint": "1: Use [ I ] エリアルキャリバー 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] エリアルキャリバー",
+        "unlockHint": "1: Use [ II ] エリアルキャリバー 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Flying Mockingbird: Generate 20 hits mid air Effect - Rampage Rate up 25%Up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] エリアルキャリバー",
+        "unlockHint": "1: Use [ III ] エリアルキャリバー 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Flying Mockingbird: Generate 20 hits mid air Effect - Rampage Rate up 25%Up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-slaughter-gear",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Air Attack",
+    "name": "Slaughter Gear",
+    "jpName": "ジェノサイドギア",
+    "description": "Changes Air Triangle into a stationary spinning attack in the air. Can be done extra times in the air (2~4 spins from Rank II to IV). As this attacks makes the player completely stationary, one might get hit either during the attack or when the player lands. On the other hand, staying in the air for so long allows easy dodging of ground based attacks. Excellent for destroying tall parts.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ジェノサイドギア",
+        "unlockHint": "1: Use Triangle attacks in the air 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ジェノサイドギア",
+        "unlockHint": "1: Use [ I ] ジェノサイドギア 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ジェノサイドギア",
+        "unlockHint": "1: Use [ II ] ジェノサイドギア 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Singing Hummingbird: Generate 10 hits mid air Effect - Rampage Rate up 15%Up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ジェノサイドギア",
+        "unlockHint": "1: Use [ III ] ジェノサイドギア 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Singing Hummingbird: Generate 10 hits mid air Effect - Rampage Rate up 15%Up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-skanda",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Air Attack",
+    "name": "Skanda",
+    "jpName": "韋駄天",
+    "description": "Enhances Air Triangle to travel a much, much greater distance in a short amount of time with increased damage. The movement can be used tactically. Consumes stamina.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 韋駄天",
+        "unlockHint": "1: Use Triangle attack in the air 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 韋駄天",
+        "unlockHint": "1: Use [ I ] 韋駄天 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 韋駄天",
+        "unlockHint": "1: Use [ II ] 韋駄天 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Singing Hummingbird: Generate 10 hits mid air Effect - Rampage Rate up 15%Up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 韋駄天",
+        "unlockHint": "1: Use [ III ] 韋駄天 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Singing Hummingbird: Generate 10 hits mid air Effect - Rampage Rate up 15%Up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-apsara-wheel",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Air Attack",
+    "name": "Apsara Wheel",
+    "jpName": "飛天車",
+    "description": "Allows multiple uses of Air Triangle, 3 times on Rank III, 4 times on Rank IV. The distance traveled is shorter than the default Air Triangle. Can change directions between each attack. Can be used to attack the same area, or to travel great distances. Hiten Wheel needs to be chained into the next spin quickly, so think quickly on which direction to spin.",
+    "ranks": [
+      {
+        "rank": "III",
+        "label": "[ III ] 飛天車",
+        "unlockHint": "0: Max [ II ] 韋駄天 1: Use [ II ] 韋駄天 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Singing Hummingbird: Generate 10 hits mid air Effect - Rampage Rate up 15%Up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 飛天車",
+        "unlockHint": "1: Use [ III ] 飛天車 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Singing Hummingbird: Generate 10 hits mid air Effect - Rampage Rate up 15%Up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-enduring-blade",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Zero Stance",
+    "name": "Enduring Blade",
+    "jpName": "【無尽ノ太刀・蒼】",
+    "description": "Upon using Zero Stance, the blade combo thereafter gains an azure edge, applying increased damage. While this Blood Art lacks the attack power compare to the other two, the constant increase in attack power makes it easily usable in all situations.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 無尽ノ太刀・蒼",
+        "unlockHint": "1: Use Square attack 2: Perform critical attacks",
+        "pledge1": "Diligent Study: generate 5 hits in succession using [ I ] 無尽ノ太刀・蒼",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 無尽ノ太刀・蒼",
+        "unlockHint": "1: Use [ I ] 無尽ノ太刀・蒼 2: Perform critical attacks",
+        "pledge1": "Diligent Study: generate 5 hits in succession using [ II ] 無尽ノ太刀・蒼",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 無尽ノ太刀・蒼",
+        "unlockHint": "1: Use [ II ] 無尽ノ太刀・蒼 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Quite: generate 15 hits in succession using [ III ] 無尽ノ太刀・蒼",
+        "pledge2": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 無尽ノ太刀・蒼",
+        "unlockHint": "1: Use [ III ] 無尽ノ太刀・蒼 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Flawless: generate 20 hits in succession using [ IV ] 無尽ノ太刀・蒼",
+        "pledge2": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-falling-petal",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Zero Stance",
+    "name": "Falling Petal",
+    "jpName": "【落花ノ太刀・紅】",
+    "description": "Upon using Zero Stance, the player will raise the sword and charge an attack. A small flash will indicate the slash is charged, and pressing Square again will release the concentrated attack. Does extreme damage on critical hits. Can be chained into a block or a step.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 落花ノ太刀・紅",
+        "unlockHint": "1: Use square attack 2: Perform critical attacks",
+        "pledge1": "Supreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effect = Rampage Rate 25%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 落花ノ太刀・紅",
+        "unlockHint": "1 Use [ I ] 落花ノ太刀・紅 2: Perform critical attacks",
+        "pledge1": "Strong Person's Single Hit: Provide a 1000 one hit damage attack Effect = Rampage Rate 20%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 落花ノ太刀・紅",
+        "unlockHint": "1 Use [ II ] 落花ノ太刀・紅 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Supreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effect = Rampage Rate 25%up",
+        "pledge2": "Cassellius Smash: Break down +1 Aragami part Effect = Rampage Rate 20%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 落花ノ太刀・紅",
+        "unlockHint": "1 Use [ III ] 落花ノ太刀・紅 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Bisection: Provide a 9999 one hit damage attack Effect = Rampage Rate 50%up",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "long-blade-galestrike",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Zero Stance",
+    "name": "Galestrike",
+    "jpName": "【疾風ノ太刀・鉄】",
+    "description": "Upon using Zero Stance, pressing Triangle will initiate the usual forward dash attack, upon hitting an enemy, 2/3/4/5 extra slashes will be done on the target, while the player dashes through as per normal. Can be used infinitely as long as the player performs Zero Stance after each attack.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 疾風ノ太刀・鉄",
+        "unlockHint": "1: Use Triangle attacks 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 疾風ノ太刀・鉄",
+        "unlockHint": "1: Use [ I ] 疾風ノ太刀・鉄 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 疾風ノ太刀・鉄",
+        "unlockHint": "1: Use [ II ] 疾風ノ太刀・鉄 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 疾風ノ太刀・鉄",
+        "unlockHint": "1: Use [ III ] 疾風ノ太刀・鉄 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Combo attack execution (Truth): Generate 50 attack hits Effect = Rampage rate 40%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-roaring-sunder",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Zero Stance 2*",
+    "name": "Roaring Sunder",
+    "jpName": "【轟破ノ太刀・金】",
+    "description": "Upon using Zero Stance, the player readies their blade in a charging stance. Pressing Triangle again will release the built-up energy in a thrust, dealing two hits (blade and aura). Deals additional aura hits (3 additional hits for a total of four hits) starting at level 3. Can also be used to reinforce the first hit of a square blade combo.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 轟破ノ太刀・金",
+        "unlockHint": "1: Use Triangle attack 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 轟破ノ太刀・金",
+        "unlockHint": "1: Use [ I ] 轟破ノ太刀・金 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 轟破ノ太刀・金",
+        "unlockHint": "1: Use [ II ] 轟破ノ太刀・金 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Supreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effect = Rampage Rate 25%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 轟破ノ太刀・金",
+        "unlockHint": "1: Use [ III ] 轟破ノ太刀・金 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "The Absolute's Single Hit: Provide a 5000 one hit damage attack Effect = Rampage Rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-halcyon-blade",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Zero Stance 2*",
+    "name": "Halcyon Blade",
+    "jpName": "【無想ノ太刀・黒】",
+    "description": "Upon using Zero Stance, the blade combo thereafter gains a purplish edge, applying increased damage. While this Blood Art is similar \"Infinite Katana: Azure 【無尽ノ太刀・蒼】\", it increases your damage further however it costs stamina now.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 無想ノ太刀・黒",
+        "unlockHint": "1: Use Square attack 2: Perform critical attacks",
+        "pledge1": "????: generate 5 hits in succession using [ I ] 無想ノ太刀・黒 Effect = Rampage Rate ??%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 無想ノ太刀・黒",
+        "unlockHint": "1: Use [ I ] 無想ノ太刀・黒 2: Perform critical attacks",
+        "pledge1": "????: generate 5 hits in succession using [ II ] 無想ノ太刀・黒 Effect = Rampage Rate ??%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 無想ノ太刀・黒",
+        "unlockHint": "1: Use [ II ] 無想ノ太刀・黒 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "????: generate 10 hits in succession using [ III ] 無想ノ太刀・黒 Effect = Rampage Rate ??%up",
+        "pledge2": "Elmer's steps: Reduces Player's Max ST by 30% Effect = rampage rate 30%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 無想ノ太刀・黒",
+        "unlockHint": "1: Use [ III ] 無想ノ太刀・黒 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "????: generate 15 hits in succession using [ IV ] 無想ノ太刀・黒 Effect = Rampage Rate ??%up",
+        "pledge2": "Elmer's steps: Reduces Player's Max ST by 30% Effect = rampage rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-ie-mk4-detonate",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Impulse Edge 1",
+    "name": "IE Mk4: Detonate",
+    "jpName": "【IE肆式・轟爆】",
+    "description": "Changes the standard IE to Explosion Type. As the explosion occurs slightly away from the player, it might miss the area right in front of the player. Does increased number of hits depending on level. Does Crush damage. Does not hit allies.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] IE肆式・轟爆",
+        "unlockHint": "1: Hit with Impulse Edge (R+Square) 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] IE肆式・轟爆",
+        "unlockHint": "1: Use [ I ] IE肆式・轟爆 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] IE肆式・轟爆",
+        "unlockHint": "1: Use [ II ] IE肆式・轟爆 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] IE肆式・轟爆",
+        "unlockHint": "1: Use [ III ] IE肆式・轟爆 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-ie-type0-slash",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Impulse Edge 1",
+    "name": "IE Type0: Slash",
+    "jpName": "【IE零式・斬】",
+    "description": "Changes the standard IE to Slash Type. Can be only activated 3 minutes into the mission (in Rage Burst, the first 3 minutes lock has been removed), and consumes 100 OP upon use. The skill will summon a oracle orb and slash it upward. Cannot be cancelled into anything else during the charging animation. If interrupted when the oracle orb has been summoned, the oracle orb stay there for a few seconds and will explode with contact.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] IE零式・斬",
+        "unlockHint": "0: Max [ III ] IE肆式・轟爆 1: Get 10 Critical attacks with [ IV ] IE肆式・轟爆",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": "Hagen's plan: Player's impulse edge prohibited Effect = rampage rate 45%up"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-ie-mk5-laser",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Impulse Edge 1",
+    "name": "IE Mk5: Laser",
+    "jpName": "【IE伍式・照射】",
+    "description": "Changes the standard IE to super large Laser Type. Does increasing number of hits as the Rank increases. Does Piercing damage. Does not hit allies.",
+    "ranks": [
+      {
+        "rank": "II",
+        "label": "[ II ] IE伍式・照射",
+        "unlockHint": "0: Max [ I ] IE肆式・轟爆 1: Use [ I ] IE肆式・轟爆 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] IE伍式・照射",
+        "unlockHint": "1: Use [ II ] IE伍式・照射 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] IE伍式・照射",
+        "unlockHint": "1: Use [ III ] IE伍式・照射 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-ie-mk1-chain-blast",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Impulse Edge 2",
+    "name": "IE Mk1: Chain Blast",
+    "jpName": "【IE壱式・連爆】",
+    "description": "Consumes lesser OP, does lesser damage, has lesser range than the standard Explosion Impact IE, but can be used in rapid succession. Does not consume stamina and does not hit allies.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] IE壱式・連爆",
+        "unlockHint": "1: Use Impulse edge (R+Square) 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] IE壱式・連爆",
+        "unlockHint": "1: Use [ I ] IE壱式・連爆 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] IE壱式・連爆",
+        "unlockHint": "1: Use [ II ] IE壱式・連爆 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] IE壱式・連爆",
+        "unlockHint": "1: Use [ III ] IE壱式・連爆 2: Perform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "long-blade-ie-mk2-rapid-fire",
+    "weapon": "Long Blade",
+    "damageStyle": "Sunder",
+    "attackSlot": "Impulse Edge 2",
+    "name": "IE Mk2: Rapid Fire",
+    "jpName": "IE弍式・速射",
+    "description": "Changes the standard IE to Rapid Fire Type. Has slight homing effect. OP cost is greatly reduced at Rank IV. Does not consume stamina and does not hit allies.",
+    "ranks": [
+      {
+        "rank": "II",
+        "label": "[ II ] IE弍式・速射",
+        "unlockHint": "0: Max [ I ] IE壱式・連爆 1: Use [ I ] IE壱式・連爆 2: Perform critical attacks 3: Critical attack 5 times in mission",
+        "pledge1": "Combo attack execution (strong): Generate 30 attack hits Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] IE弍式・速射",
+        "unlockHint": "1: Use [ II ] IE弍式・速射 2: Perform critical attacks 3: Critical attack 5 times in mission",
+        "pledge1": "Combo attack execution (strong): Generate 30 attack hits Effect = Rampage rate 30%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] IE弍式・速射",
+        "unlockHint": "1: Use [ III ] IE弍式・速射 2: Perform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Combo attack execution (strong): Generate 30 attack hits Effect = Rampage rate 30%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-riot-swing",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Attacks",
+    "name": "Riot Swing",
+    "jpName": "ライオットスイング",
+    "description": "Grants weak superarmor during □ attacks. Level III onwards grants a stronger superarmor and does more damage (red petals) against effective parts. Does not alter the standard attack pattern.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ライオットスイング",
+        "unlockHint": "1: Use Square attacks 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ライオットスイング",
+        "unlockHint": "1: Use [ I ] ライオットスイング 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ライオットスイング",
+        "unlockHint": "1: Use [ II ] ライオットスイング 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ライオットスイング",
+        "unlockHint": "1: Use [ III ] ライオットスイング 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-crush-wave",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Attacks",
+    "name": "Crush Wave",
+    "jpName": "クラックウェーブ",
+    "description": "Creates Oracle waves during □ attacks. Waves increase in size according to levels. No change from the standard attack pattern. Players reported that the waves extend slightly further than the sword's length and have seperate hitboxes.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] クラックウェーブ",
+        "unlockHint": "1: Use square attacks 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] クラックウェーブ",
+        "unlockHint": "1: Use [ I ] クラックウェーブ 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] クラックウェーブ",
+        "unlockHint": "1: Use [ II ] クラックウェーブ 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Combo attack execution (strong): Generate 30 attack hits Effect = Rampage rate 30%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] クラックウェーブ",
+        "unlockHint": "1: Use [ III ] クラックウェーブ 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Combo attack execution (strong): Generate 30 attack hits Effect = Rampage rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-alder-swing",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Attacks",
+    "name": "Alder Swing",
+    "jpName": "アルダースイング",
+    "description": "The power of the normal attack is significantly increased when the attribute effect occurs., <nowiki> </nowiki>As BA level of increases, also damage rise magnification becomes higher as the attributes ◎ often., Although without attribute inferior power even without BA, power than Riot swing under the same conditions if Rarere caused the attribute effect is high. (GE2RB Only) [needs translation check]",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] アルダースイング",
+        "unlockHint": "1: Use square attacks 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] アルダースイング",
+        "unlockHint": "1: Use [ I ] アルダースイング 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] アルダースイング",
+        "unlockHint": "1: Use [ II ] アルダースイング 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] アルダースイング",
+        "unlockHint": "1: Use [ III ] アルダースイング 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-benkei-killer",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Attack 1",
+    "name": "Benkei* Killer",
+    "jpName": "弁慶殺し",
+    "description": "Does increased damage when hitting weak point. Damage is increased on Archellis Killer III and above. No change from the standard attack pattern.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 弁慶殺し",
+        "unlockHint": "1: Use Triangle attacks 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 弁慶殺し",
+        "unlockHint": "1: Use [ I ] 弁慶殺し 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 弁慶殺し",
+        "unlockHint": "1: Use [ II ] 弁慶殺し",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "The well-honed fighting spirit challenge: Critical limited Effect: Rampage Rate ??Up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 弁慶殺し",
+        "unlockHint": "1: Use [ III ] 弁慶殺し",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "The well-honed fighting spirit challenge: Critical limited Effect: Rampage Rate ??Up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-steel-splitter",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Attack 1",
+    "name": "Steel Splitter",
+    "jpName": "一刀剛断",
+    "description": "Grants superarmor on the third hit of attack. Damage is increased on Steel Splitter III and above. Third hit of attack does not jump forward anymore, allowing to hit downed enemies with ease.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 一刀剛断",
+        "unlockHint": "1: Use Triangle attacks 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 一刀剛断",
+        "unlockHint": "1: Use [ I ] 一刀剛断 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 一刀剛断",
+        "unlockHint": "1: Use [ II ] 一刀剛断 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": "Elmer's steps: Reduces Player's Max ST by 30% Effect = rampage rate 30%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 一刀剛断",
+        "unlockHint": "1: Use [ III ] 一刀剛断 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": "Elmer's steps: Reduces Player's Max ST by 30% Effect = rampage rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-slash-raid",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Step Attacks",
+    "name": "Slash Raid",
+    "jpName": "スラッシュレイド",
+    "description": "Does increased damage when hitting weak points. Slash Raid III recovers 16 OP per hit, Slash Raid IV recovers 20 OP per hit.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] スラッシュレイド",
+        "unlockHint": "1: Use Square Step attack 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] スラッシュレイド",
+        "unlockHint": "1: Use [ I ] スラッシュレイド 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] スラッシュレイド",
+        "unlockHint": "1: Use [ II ] スラッシュレイド 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Kengeki essence challenges: 5 times or more critical Effect = Rampage rate ??up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] スラッシュレイド",
+        "unlockHint": "1: Use [ III ] スラッシュレイド 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Kengeki essence challenges: 5 times or more critical Effect = Rampage rate up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-gale-dash",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Air Attack [空中△ボタン攻撃]",
+    "name": "Gale Dash",
+    "jpName": "",
+    "description": "Air attack into a slap onto the ground, causing shockwaves. Capable of hitting multiple targets. Does a small backstep after the slam, which can be chained into a Parry or Step cancelled.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 烈風地走り",
+        "unlockHint": "1: Use Triangle air attack 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 烈風地走り",
+        "unlockHint": "1: Use [ I ] 烈風地走り 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 烈風地走り",
+        "unlockHint": "1: Use [ II ] 烈風地走り 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Combo attack execution (strong): Generate 30 attack hits Effect = Rampage rate 30%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 烈風地走り",
+        "unlockHint": "1: Use [ III ] 烈風地走り 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Combo attack execution (strong): Generate 30 attack hits Effect = Rampage rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-helm-splitter",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Air Attack [空中△ボタン攻撃]",
+    "name": "Helm Splitter",
+    "jpName": "脳天破壊斬り",
+    "description": "Using air attack will charge your sword in midair before slamming down. Does a small backstep after the slam, can be chained into a Parry or Step cancelled. Can be also jump cancelled, allowing an infinite loop.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 脳天破壊斬り",
+        "unlockHint": "1: Use Triangle air attack 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 脳天破壊斬り",
+        "unlockHint": "1: Use [ I ] 脳天破壊斬り 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 脳天破壊斬り",
+        "unlockHint": "1: Use [ II ] 脳天破壊斬り 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Surpreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effeck = Rampage Rate 25%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 脳天破壊斬り",
+        "unlockHint": "1: Use [ III ] 脳天破壊斬り 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "The Absolute's Single Hit: Provide a 5000 one hit damage attack Effeck = Rampage Rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cc-breaker",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Charge Crush 1",
+    "name": "CC • Breaker",
+    "jpName": "CC・ブレイカー",
+    "description": "Increase attack power, ignore target defense (weak and green attack become red), and shorter charge time.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] CC・ブレイカー",
+        "unlockHint": "already unlocked",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] CC・ブレイカー",
+        "unlockHint": "1: Use [ I ] CC・ブレイカー 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] CC・ブレイカー",
+        "unlockHint": "1: Use [ II ] CC・ブレイカー 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Break +1 aragami part Effect = Rampage rate 20%Up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] CC・ブレイカー",
+        "unlockHint": "1: Use [ III ] CC・ブレイカー 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Break +1 aragami part Effect = Rampage rate 20%Up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cc-boosted",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Charge Crush 1",
+    "name": "CC • Boosted",
+    "jpName": "CC・ブーステッド",
+    "description": "Allows a second level of Charge Crush (1st level = red, 2nd level = light purple). Does more damage when hitting weak points. CC.Boosted III gives superarmor while charging, making it much easier to get off your second charge.",
+    "ranks": [
+      {
+        "rank": "II",
+        "label": "[ II ] CC・ブーステッド",
+        "unlockHint": "0: Max [ I ] CC・ブレイカー 1: Use [ I ] CC・ブレイカー 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Surpreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effeck = Rampage Rate 25%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] CC・ブーステッド",
+        "unlockHint": "1: Use [ II ] CC・ブーステッド 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "The Absolute's Single Hit: Provide a 5000 one hit damage attack Effeck = Rampage Rate 30%up",
+        "pledge2": "Stake everything challenge: use except for the charge crash ban Effect = ???"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] CC・ブーステッド",
+        "unlockHint": "1: Use [ III ] CC・ブーステッド 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Straight: Provide a 11111 one hit damage attack Effeck = Rampage Rate 60%up",
+        "pledge2": "Stake everything challenge: use except for the charge crash ban Effect = ???"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cc-the-end",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Charge Crush 1",
+    "name": "CC • The End",
+    "jpName": "CC・ジ・エンド",
+    "description": "Can be only used in Burst Link level 3. Consumes about 75 stamina, and can be charged into second level like CC.Boosted. Not being able to use repeatedly makes it unreliable.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] CC・ジ・エンド",
+        "unlockHint": "0: Max [ III ] CC・ブーステッド 1: Use [ IV ] CC・ブーステッド 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Straight: Provide a 111111 one hit damage attack Effeck = Rampage Rate 60%up",
+        "pledge2": "Death Chukatsu challenge: own physical strength lowering effect: full recovery its own physical fitness"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cc-destruct",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Charge Crush 2",
+    "name": "CC • Destruct",
+    "jpName": "CC・デストラクト",
+    "description": "Small spikes appears from the ground on the point of impact of Charge Crush, dealing additional damage. CC.Destruct II creates pillars of light, while III has additional explosions. Very easy to train as the spikes and the pillars of light hit multiple times.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] CC・デストラクト",
+        "unlockHint": "1: Use charge attack 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] CC・デストラクト",
+        "unlockHint": "1: Use [ I ] CC・デストラクト 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] CC・デストラクト",
+        "unlockHint": "1: Use [ II ] CC・デストラクト 2: Peform critical attacks 3: Critical attack 5 times in mission",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] CC・デストラクト",
+        "unlockHint": "1: Use [ III ] CC・デストラクト 2: Peform critical attacks 3: Critical attack 5 times in mission",
+        "pledge1": "Vow of pursuit (Sever): Provide required damage +50% Effect = Rampage rate 70%up",
+        "pledge2": "Combo attack execution: Generate 20 attack hits Effect = Rampage rate 20%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cc-divider",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Charge Crush 2",
+    "name": "CC • Divider",
+    "jpName": "CC・ディバイダー",
+    "description": "Sends a ranged tall shockwave upon releasing your Charge Crush. Does increasing number of hits as rank increases. The shockwaves are rather tall allowing to hit high places like Sariel's skirt and Ouroboros' eye.",
+    "ranks": [
+      {
+        "rank": "III",
+        "label": "[ III ] CC・ディバイダー",
+        "unlockHint": "0: Max [ III ] CC・デストラクト 1: Use [ III ] CC・デストラクト 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Death Chukatsu challenge: own physical strength lowering effect: full recovery its own physical fitness (?)"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] CC・ディバイダー",
+        "unlockHint": "1: Use [ III ] CC・ディバイダー 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Strong): Provide required damage +30% Effect = Rampage rate 30%up",
+        "pledge2": "Death Chukatsu challenge: own physical strength lowering effect: full recovery its own physical fitness (?)"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cc-chaser",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Charge Crush 2",
+    "name": "CC • Chaser",
+    "jpName": "CC・チェイサー",
+    "description": "Upon finish charging, the character will start dashing very quickly for about a distance of 4 steps, before releasing the Charge Crush. The attack can be released prematurely by pressing square again, and direction of dash can be altered slightly by using left/right. However being hit while dashing will cancel the attack. CC.Chaser III grants super armor when dashing.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] CC・チェイサー",
+        "unlockHint": "1: Use charge crush 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] CC・チェイサー",
+        "unlockHint": "1: Use [ I ] CC・チェイサー 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] CC・チェイサー",
+        "unlockHint": "1: Use [ II ] CC・チェイサー 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "generate +1 BA hit effect = rampage rate 20%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] CC・チェイサー",
+        "unlockHint": "1: Use [ III ] CC・チェイサー 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "generate +1 BA hit effect = rampage rate 20%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cc-horizon",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Charge Crush 3",
+    "name": "CC • Horizon",
+    "jpName": "CC・ホライゾン",
+    "description": "Changes the standard vertical smash Charge Crush into a horizontal Charge Slash. Has increased horizontal reach and AOE. No change in charge time.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] CC・ホライゾン",
+        "unlockHint": "1: Use",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] CC・ホライゾン",
+        "unlockHint": "1: Use [ I ] CC・ホライゾン",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] CC・ホライゾン",
+        "unlockHint": "1: Use [ II ] CC・ホライゾン",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Surpreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effeck = Rampage Rate 25%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] CC・ホライゾン",
+        "unlockHint": "1: Use [ III ] CC・ホライゾン",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "The Absolute's Single Hit: Provide a 5000 one hit damage attack Effeck = Rampage Rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cc-ruiner",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Charge Crush 3",
+    "name": "CC • Ruiner",
+    "jpName": "CC・ルイナー",
+    "description": "Increased attack power against Aragami during 'Downed' state.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] CC・ルイナー",
+        "unlockHint": "1: Use",
+        "pledge1": "Surpreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effeck = Rampage Rate 25%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] CC・ルイナー",
+        "unlockHint": "1: Use [ I ] CC・ルイナー",
+        "pledge1": "The Absolute's Single Hit: Provide a 5000 one hit damage attack Effeck = Rampage Rate 30%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] CC・ルイナー",
+        "unlockHint": "1: Use [ II ] CC・ルイナー",
+        "pledge1": "Straight: Provide a 11111 one hit damage attack Effeck = Rampage Rate 60%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] CC・ルイナー",
+        "unlockHint": "1: Use [ III ] CC・ルイナー",
+        "pledge1": "Straight: Provide a 11111 one hit damage attack Effeck = Rampage Rate 60%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-brutal-upper",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Parrying Upper",
+    "name": "Brutal Upper",
+    "jpName": "ブルータルアッパー",
+    "description": "Increases attack power of Parrying, and grants weak superarmor. Grants stronger superarmor at rank III.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ブルータルアッパー",
+        "unlockHint": "1: Use 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ブルータルアッパー",
+        "unlockHint": "1: Use [ I ] ブルータルアッパー 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ブルータルアッパー",
+        "unlockHint": "1: Use [ II ] ブルータルアッパー 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Death Chukatsu challenge: own physical strength lowering effect: full recovery its own physical fitness (?)"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ブルータルアッパー",
+        "unlockHint": "1: Use [ III ] ブルータルアッパー 2: Peform critical attacks",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Death Chukatsu challenge: own physical strength lowering effect: full recovery its own physical fitness (?)"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-rage-counter",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Parrying Upper",
+    "name": "Rage Counter",
+    "jpName": "レイジカウンター",
+    "description": "Does a very strong counter attack upon successful Parry. Without a successful parry a normal counter will occur. Easy to level up even when not equipped.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] レイジカウンター",
+        "unlockHint": "1: Use 2: Peform critical attacks",
+        "pledge1": "Strong Person's Single Hit: Provide a 1000 one hit damage attack Effeck = Rampage Rate 20%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] レイジカウンター",
+        "unlockHint": "1: Use [ I ] レイジカウンター 2: Peform critical attacks 3: Critical attack 3 times in mission",
+        "pledge1": "Surpreme Ruler's Single Hit: Provide a 2500 one hit damage attack Effeck = Rampage Rate 25%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] レイジカウンター",
+        "unlockHint": "1: Use [ II ] レイジカウンター 2: Peform critical attacks 3: Critical attack 5 times in mission",
+        "pledge1": "The Absolute's Single Hit: Provide a 5000 one hit damage attack Effeck = Rampage Rate 30%up",
+        "pledge2": "Elmer's steps: Reduces Player's Max ST by 30% Effect = rampage rate 30%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] レイジカウンター",
+        "unlockHint": "1: Use [ III ] レイジカウンター 2: Peform critical attacks 3: Critical attack 5 times in mission",
+        "pledge1": "Straight: Provide a 11111 one hit damage attack Effeck = Rampage Rate 60%up",
+        "pledge2": "Elmer's steps: Reduces Player's Max ST by 30% Effect = rampage rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-last-revenger",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Parrying Upper",
+    "name": "Last Revenger",
+    "jpName": "ラストリベンジャー",
+    "description": "Does increased damage, ignores part of target's defence, greatly reduced recovery from falling down/flinching time, but reduces counter time, making it hard to use.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] ラストリベンジャー",
+        "unlockHint": "0: Max [ III ] レイジカウンター 1: Use [ IV ] レイジカウンター 2: Peform critical attacks 3: Critical attack 5 times in mission",
+        "pledge1": "Straight: Provide a 11111 one hit damage attack Effeck = Rampage Rate 60%up",
+        "pledge2": "Elsie's weight: Reduces Player's Max ST by 50% Effect = Rampage Rate 50%"
+      }
+    ]
+  },
+  {
+    "id": "buster-blade-cannon-counter",
+    "weapon": "Buster Blade",
+    "damageStyle": "Crush / Sunder",
+    "attackSlot": "Parrying Upper",
+    "name": "Cannon Counter",
+    "jpName": "キャノンカウンター",
+    "description": "Activates only on successful counter. Attacks with a shockwave that deals piercing damage throughout the Aragami's body. Due to the long range, it is possible to use this to strike from a distance, but doing so requires use of a dedicated bullet to trigger the counter. (GE2RB Only)",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] キャノンカウンター",
+        "unlockHint": "1: Use",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] キャノンカウンター",
+        "unlockHint": "1: Use [ I ] キャノンカウンター",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] キャノンカウンター",
+        "unlockHint": "1: Use[ II ] キャノンカウンター",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Elmer's steps: Reduces Player's Max ST by 30% Effect = rampage rate 30%up"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] キャノンカウンター",
+        "unlockHint": "1: Use [ III ] キャノンカウンター",
+        "pledge1": "Vow of pursuit (Truth): Provide required damage +40% Effect = Rampage rate 40%up",
+        "pledge2": "Elmer's steps: Reduces Player's Max ST by 30% Effect = rampage rate 30%up"
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-demon-slug-demon-swing",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Attacks 1",
+    "name": "Demon Slug (Demon Swing)",
+    "jpName": "デモンスラッグ",
+    "description": "Recovers stamina upon successful hits on ground. The recovery varies on ranks.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] デモンスラッグ",
+        "unlockHint": "1: Use",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] デモンスラッグ",
+        "unlockHint": "1: Use [ I ] デモンスラッグ",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] デモンスラッグ",
+        "unlockHint": "1: Use [ II ] デモンスラッグ",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": "Elsie's Burden: Lowered Stamina Blood Rage Damage Increased by 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] デモンスラッグ",
+        "unlockHint": "1: Use[ III ] Hit Crit Perform 3x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-angel-beat",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Attacks 1",
+    "name": "Angel Beat",
+    "jpName": "",
+    "description": "Recovers stamina upon successful hits on ground, and recovers more OP. Normally one hit recovers 5 OP, Angel Beat III recovers 8, IV recovers 10.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] エンジェルビート",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] エンジェルビート",
+        "unlockHint": "1: Use [ I ] エンジェルビート",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] エンジェルビート",
+        "unlockHint": "1: Use [ II ] エンジェルビート",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": "Elsie's Burden: Lowered Stamina Blood Rage Damage Increased by 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] エンジェルビート",
+        "unlockHint": "1: Use [ III ] エンジェルビート",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-dragon-pulse",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Attacks 2",
+    "name": "Dragon Pulse",
+    "jpName": "龍脈起こし",
+    "description": "Create Pillar after 3rd square attack. Dragon Pulse II and above create more pillar and increased damage pillar.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 龍脈起こし",
+        "unlockHint": "1: Use",
+        "pledge1": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 龍脈起こし",
+        "unlockHint": "1: Use [ I ] 龍脈起こし",
+        "pledge1": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 龍脈起こし",
+        "unlockHint": "1: Use [ II ] 龍脈起こし",
+        "pledge1": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 龍脈起こし",
+        "unlockHint": "1: Use [ III ] 龍脈起こし",
+        "pledge1": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-final-art-hurricane-exterminator",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Attacks 2",
+    "name": "Final Art-Hurricane Exterminator",
+    "jpName": "奥義・竜巻殺法",
+    "description": "Change the 3rd square attack to a spinning attack. The spinning attack is infinite and get faster to the peak after a couple of spins. Tap button to keep spinning. Then you can deliver the finishing blow with button. The finishing blow gets more powerful for every increasing speed of spinning attack. Beware, IF YOU DON'T HIT THE ENEMY AT THE FINISHING BLOW, YOUR HP WILL DROP TO 0 (YOU DIE). But the spinning attack can be canceled by not tapping the square button. This is not recommended for newbies as you might miss it.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] 奥義・竜巻殺法",
+        "unlockHint": "0: Max [ III ] 龍脈起こし 1: Use [ IV ] 龍脈起こし",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-divine-jaw-crusher",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Attacks 2",
+    "name": "Divine Jaw Crusher",
+    "jpName": "神顎砕",
+    "description": "Change the 3rd triangle attack to upward charging swing. Does more damage when leveled up.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 神顎砕",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 神顎砕",
+        "unlockHint": "1: Use [ I ] 神顎砕",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 神顎砕",
+        "unlockHint": "1: Use [ II ] 神顎砕",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 神顎砕",
+        "unlockHint": "1: Use [ III ] 神顎砕",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-accel-smash",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Step Attacks",
+    "name": "Accel Smash",
+    "jpName": "アクセルスマッシュ",
+    "description": "Extends range and damage of your step attacks. step attacks have further range, have faster execution (useful for travelling the field). Accel Smash II and above has superarmor against some attacks.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] アクセルスマッシュ",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] アクセルスマッシュ",
+        "unlockHint": "1: Use [ I ] アクセルスマッシュ",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] アクセルスマッシュ",
+        "unlockHint": "1: Use [ II ] アクセルスマッシュ",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] アクセルスマッシュ",
+        "unlockHint": "1: Use [ III ] アクセルスマッシュ",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-spinning-top",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Air / Attacks",
+    "name": "Spinning Top",
+    "jpName": "連砕独楽",
+    "description": "Increases no. of hits done in air. 4 hits at rank 4.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 連砕独楽",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 連砕独楽",
+        "unlockHint": "1: Use [ I ] 連砕独楽",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 連砕独楽",
+        "unlockHint": "1: Use [ II ] 連砕独楽",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 連砕独楽",
+        "unlockHint": "1: Use [ III ] 連砕独楽",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-gaia-pressure",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Air / Attacks",
+    "name": "Gaia Pressure",
+    "jpName": "ガイアプレッシャー",
+    "description": "Creates earth spires upon using Air triangle, Gaia pressure II, III, IV has increase number of spires foward. Spires cancel some Aragami oracle projectile.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ガイアプレッシャー",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ガイアプレッシャー",
+        "unlockHint": "1: Use [ I ] ガイアプレッシャー",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ガイアプレッシャー",
+        "unlockHint": "1: Use [ II ] ガイアプレッシャー",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ガイアプレッシャー",
+        "unlockHint": "1: Use [ III ] ガイアプレッシャー",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-blaze-heart",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Actions",
+    "name": "Blaze Heart",
+    "jpName": "ブレイズハート",
+    "description": "Increased attack for all Boost actions from the first level, Stamina reduction for all Boost actions from Blaze Heart III onwards.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ブレイズハート",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ブレイズハート",
+        "unlockHint": "1: Use [ I ] ブレイズハート",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ブレイズハート",
+        "unlockHint": "1: Use [ II ] ブレイズハート",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ブレイズハート",
+        "unlockHint": "1: Use [ III ] ブレイズハート",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-iron-heart",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Actions",
+    "name": "Iron Heart",
+    "jpName": "アイアンハート",
+    "description": "Grants super-armor against attacks during all Boost attack actions, slight increase in attack power. Grants even stronger superarmor from Iron Heart III onwards. you still can get hit with slight time between attack.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] アイアンハート",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] アイアンハート",
+        "unlockHint": "1: Use [ I ] アイアンハート",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] アイアンハート",
+        "unlockHint": "1: Use [ II ] アイアンハート",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] アイアンハート",
+        "unlockHint": "1: Use [ III ] アイアンハート",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-tenderizer",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Rush",
+    "name": "Tenderizer",
+    "jpName": "テンダライザー",
+    "description": "Increases attack speed and damage of Boost Rush.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] テンダライザー",
+        "unlockHint": "1: Use",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] テンダライザー",
+        "unlockHint": "1: Use [ I ] テンダライザー",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] テンダライザー",
+        "unlockHint": "1: Use [ II ] テンダライザー",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%"
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] テンダライザー",
+        "unlockHint": "1: Use [ III ] テンダライザー",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%"
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-fatal-flail",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Rush",
+    "name": "Fatal Flail",
+    "jpName": "絶命乱れ打ち",
+    "description": "Increases damage and critical hit damage when making critical hits.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 絶命乱れ打ち",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 絶命乱れ打ち",
+        "unlockHint": "1: Use [ I ] 絶命乱れ打ち",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 絶命乱れ打ち",
+        "unlockHint": "1: Use [ II ] 絶命乱れ打ち",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 絶命乱れ打ち",
+        "unlockHint": "1: Use [ III ] 絶命乱れ打ち",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-turbulent-hope",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost rush 2",
+    "name": "Turbulent Hope",
+    "jpName": "光明乱れ打ち ====",
+    "description": "Increases Boost Rush's power when attacking with the Aragami's elemental weakness. As the level of this Blood Art rises, so too does the increase in damage. (GE2RB only)",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 光明乱れ打ち",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 光明乱れ打ち",
+        "unlockHint": "1: Use [ I ] 光明乱れ打ち",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 光明乱れ打ち",
+        "unlockHint": "1: Use [ II ] 光明乱れ打ち",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 光明乱れ打ち",
+        "unlockHint": "1: Use [ III ] 光明乱れ打ち",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-bad-juggler",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost rush 2",
+    "name": "Bad Juggler",
+    "jpName": "バッドジャグラー",
+    "description": "Fires orbs of energy forward with each swing of Boost Rush. The orbs emerge at an upwards angle and arc forwards. With each level, damage as well as number of orbs increase. (GE2RB only)",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] バッドジャグラー",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] バッドジャグラー",
+        "unlockHint": "1: Use [ I ] バッドジャグラー",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] バッドジャグラー",
+        "unlockHint": "1: Use [ II ] バッドジャグラー",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] バッドジャグラー",
+        "unlockHint": "1: Use [ III ] バッドジャグラー",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-hard-chaser",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Drive",
+    "name": "Hard Chaser",
+    "jpName": "ハードチェイサー",
+    "description": "Grants super-armor and damage against some attacks.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ハードチェイサー",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ハードチェイサー",
+        "unlockHint": "1: Use [ I ] ハードチェイサー",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ハードチェイサー",
+        "unlockHint": "1: Use [ II ] ハードチェイサー",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ハードチェイサー",
+        "unlockHint": "1: Use [ III ] ハードチェイサー",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-pinwheel",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Drive",
+    "name": "Pinwheel",
+    "jpName": "ネズミハナビ",
+    "description": "Rescues stamina consumption, reduces dash distance , increases damage. Good for adjusting placement for Boost Rush. Pinwheel III further reduces stamina consumption. Dashing action is much faster, allowing you to use this as good source of damage.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ネズミハナビ",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ネズミハナビ",
+        "unlockHint": "1: Use [ I ] ネズミハナビ",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ネズミハナビ",
+        "unlockHint": "1: Use [ II ] ネズミハナビ",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ネズミハナビ",
+        "unlockHint": "1: Use [ III ] ネズミハナビ",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-stork-comet",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Drive",
+    "name": "Stork Comet",
+    "jpName": "ストークコメット",
+    "description": "Modifies Boost Drive into a dashing attack similar to Drive Twister (Long Blade's Blood Art). The user dashes forward, not attacking unless the path of the Boost Drive meets an enemy. Upon contact, a spinning attack will be executed. This spinning attack can be chained infinitely as long as stamina remains. Does increased damage on critical hits. (GE2RB only)",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ストークコメット",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ストークコメット",
+        "unlockHint": "1: Use [ I ] ストークコメット",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ストークコメット",
+        "unlockHint": "1: Use [ II ] ストークコメット",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ストークコメット",
+        "unlockHint": "1: Use [ III ] ストークコメット",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-final-blow",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Impact",
+    "name": "Final Blow",
+    "jpName": "終ノ一撃",
+    "description": "Power up the attack with considerable amount. Final Blow III ignores a part of the target's defense.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 終ノ一撃",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 終ノ一撃",
+        "unlockHint": "1: Use [ I ] 終ノ一撃",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 終ノ一撃",
+        "unlockHint": "1: Use [ II ] 終ノ一撃",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 終ノ一撃",
+        "unlockHint": "1: Use [ III ] 終ノ一撃",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-god-killer",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Impact",
+    "name": "God Killer",
+    "jpName": "神殺",
+    "description": "Boost Impact consumes the whole stamina (even boosted by Skills) but it works well with Selfless State and Calm Breather. You can still step away once after the smash before you become out of breath. If you have Link Support Device that reduce stamina usage, Stamina M and L, and two of the named skills above, you still have stamina left for other actions.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] 神殺",
+        "unlockHint": "0: Max [ III ] 終ノ一撃 1: Use [ IV ] 終ノ一撃",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-prominence",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Impact",
+    "name": "Prominence",
+    "jpName": "プロミネンス",
+    "description": "Change into an upward swing, allowing ease of hitting parts like legs and claws. Does more damage upon critical hits. Prominence III increases base attack power.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] プロミネンス",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] プロミネンス",
+        "unlockHint": "1: Use [ I ] プロミネンス",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] プロミネンス",
+        "unlockHint": "1: Use [ II ] プロミネンス",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] プロミネンス",
+        "unlockHint": "1: Use [ III ] プロミネンス",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "boost-hammer-double-impact",
+    "weapon": "Boost Hammer",
+    "damageStyle": "Crush",
+    "attackSlot": "Boost Impact",
+    "name": "Double Impact",
+    "jpName": "ダブルインパクト",
+    "description": "Changes the standard Boost Impact to a two-hit spinning attack. Consumes a high amount of stamina, but in exchange the attack power is greatly boosted. (GE2RB only)",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ダブルインパクト",
+        "unlockHint": "1: Use",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ダブルインパクト",
+        "unlockHint": "1: Use [ I ] ダブルインパクト",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ダブルインパクト",
+        "unlockHint": "1: Use [ II ] ダブルインパクト",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ダブルインパクト",
+        "unlockHint": "1: Use [ III ] ダブルインパクト",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-hurricane-type-a",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack",
+    "name": "Hurricane Type A",
+    "jpName": "暴風圏・甲",
+    "description": "Turns Square Attack into an infinite combo that consumes stamina. Attacking angle can be adjusted slightly by using the . Can be cancelled into a devour. Can be chained in from Charge Slide or Air . If Hurricane Type A & B III is unlocked, pressing will become its finishing move (a forward stab). Hurricane Type-A IV appears to ignore a part of the target's defence.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 暴風圏・甲",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 暴風圏・甲",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 暴風圏・甲",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 暴風圏・甲",
+        "unlockHint": "Flurry of Strikes (Strong): Hit with 30 attacks",
+        "pledge1": "Determination: Slightly lowered HP Effect: Fully restore HP",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-hurricane-type-b",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack",
+    "name": "Hurricane Type B",
+    "jpName": "暴風圏・乙",
+    "description": "It's the same as Type B but this one recovers more OP.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 暴風圏・乙",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 暴風圏・乙",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 暴風圏・乙",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 暴風圏・乙",
+        "unlockHint": "Flurry of Strikes (Strong): Hit with 30 attacks",
+        "pledge1": "Pledge of Pursuit (Truth): Required damage: +40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-crescent-arc",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack",
+    "name": "Crescent Arc",
+    "jpName": "クレセントアーチ",
+    "description": "This Blood Art was added in GE2RB. Fires off a crescent blade that flies in an arc with different vertical angle for each attacks.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] クレセントアーチ",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] クレセントアーチ",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] クレセントアーチ",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] クレセントアーチ",
+        "unlockHint": "Flurry of Strikes (Strong): Hit with 30 attacks",
+        "pledge1": "Determination: Slightly lowered HP Effect: Fully restore HP",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-gatling-spike",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Gatling Spike",
+    "jpName": "ガトリングスパイク",
+    "description": "Adds Oracle spears to triangle attacks.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ガトリングスパイク",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ガトリングスパイク",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ガトリングスパイク",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ガトリングスパイク",
+        "unlockHint": "Pledge of Pursuit (Strength): Required damage: +30%",
+        "pledge1": "Flurry of Strikes (True): Hit with 50 attacks",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-pain-stinger",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Pain Stinger",
+    "jpName": "ペインスティンガー",
+    "description": "Increases damage on critical hits. A small yellow circle will appear when there's an increase in damage.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ペインスティンガー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ペインスティンガー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ペインスティンガー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ペインスティンガー",
+        "unlockHint": "Pledge of Pursuit (Truth): Required damage: +40%",
+        "pledge1": "Sharp Spirit: Critical Limit",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-argo-stinger",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack 1",
+    "name": "Argo Stinger",
+    "jpName": "アルゴスティンガー",
+    "description": "This Blood Art was added in GE2RB. It's the same as Pain Stinger but instead of increasing damage of critical hits, this one increase damage if your blade have elemental stats.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] アルゴスティンガー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] アルゴスティンガー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] アルゴスティンガー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] アルゴスティンガー",
+        "unlockHint": "Pledge of Pursuit (Truth): Required damage: +40%",
+        "pledge1": "Flurry of Strikes: Hit with 20 attacks",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-twilight-covenant-testament-of-the-remanent-rays",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack 2",
+    "name": "Twilight Covenant (Testament of the Remanent Rays)",
+    "jpName": "残光のテスタメント",
+    "description": "4th hit creates a sphere that travels from the core of your God Arc to the tip of the spear. If the sphere hits, a red explosion happens after a few moment. This Blood Art makes you do a slow back hop.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 残光のテスタメント",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 残光のテスタメント",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 残光のテスタメント",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 残光のテスタメント",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-piercing-blur-briar",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack 2",
+    "name": "Piercing Blur Briar",
+    "jpName": "穿ツ蒼ノ荊",
+    "description": "This is a Black Blood Art.. Dealing more hits and damage. Can only be used if in Burst level 3. The Burst restriction is lowered in GE2RB to only required level 1 Burst.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] 穿ツ蒼ノ荊",
+        "unlockHint": "Damage required +50%",
+        "pledge1": "Lowered HP",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-galewind-step-gale-stab-teleportation",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Attack 2",
+    "name": "Galewind Step (Gale Stab-Teleportation)",
+    "jpName": "疾風突き・縮地",
+    "description": "4th hit becomes a quick forward lunge, roughly 2 Step lengths. It also give a superarmor during the lunge.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 疾風突き・縮地",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 疾風突き・縮地",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 疾風突き・縮地",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 疾風突き・縮地",
+        "unlockHint": "Champion's Strike: Deal 2500 damage with one attack",
+        "pledge1": "Determination: Slightly lowered HP Effect: Fully restore HP",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-skyfish",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Aerial Attack",
+    "name": "Skyfish",
+    "jpName": "スカイフィッシュ",
+    "description": "First attack becomes a forward sweeping attack, then continues the standard air □ attack while in the air. Sky Fissure III and above will deploy a weak barrier which deflect incoming oracle (ranged) attacks. In GE2RB, the player can press + to twirl backward and continue the Blood Art again, allowing infinite air attack.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] スカイフィッシュ",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] スカイフィッシュ",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] スカイフィッシュ",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] スカイフィッシュ",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-dragon-fang",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Aerial Attack",
+    "name": "Dragon Fang",
+    "jpName": "ドラゴントゥース",
+    "description": "Shoots out oracle blades. Fires out more blades and has longer range (longer than short range bullets) the higher the level of this Blood Art. Blades on hit does not recover OP as they are oracle blades. Can be used again upon double jump. Equipping Double Jump (空中ジャンプ), or being in Burst Mode allows effective usage of this skill. Blades fires off exactly at your height.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ドラゴントゥース",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ドラゴントゥース",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ドラゴントゥース",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ドラゴントゥース",
+        "unlockHint": "Mockingbird Flight: Hit with 20 mid-air attacks",
+        "pledge1": "Elmer's Steps: Slightly lowered stamina",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-floating-cyclone",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Aerial Attack",
+    "name": "Floating Cyclone",
+    "jpName": "",
+    "description": "Air □ attack becomes a sweeping attack, which hits multiple times (3 times on II, 4 on III, 5 hits on level IV). This attack makes you stay in the air for a long time, be careful not to get hit.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] フロートサイクロン",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] フロートサイクロン",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] フロートサイクロン",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] フロートサイクロン",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-hail-down",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Aerial Attack",
+    "name": "Hail Down",
+    "jpName": "ヘイルダウン",
+    "description": "Creates oracle spears while doing the standard downward rush. Creates 2 spears on II, 3 spears on III. The summoning also does damage.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ヘイルダウン",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ヘイルダウン",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ヘイルダウン",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ヘイルダウン",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-sky-fall",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Aerial Attack",
+    "name": "Sky Fall",
+    "jpName": "スカイフォール",
+    "description": "Dives directly downwards and does area of effect damage upon contact with the ground (1 hit). The spear downthrust ignore part defence, but the AoE (Area of Effect) circle doesn't. Increasing level of this Art increases AoE.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] スカイフォール",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] スカイフォール",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] スカイフォール",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] スカイフォール",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-crimson-glide",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Charge Glide 1",
+    "name": "Crimson Glide",
+    "jpName": "クリムゾングライド",
+    "description": "Creates a red aura while dashing. Hits multiple times on Crimson Glide III and above. Useful against long/large enemies.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] クリムゾングライド",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] クリムゾングライド",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] クリムゾングライド",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] クリムゾングライド",
+        "unlockHint": "Pledge of Pursuit (Truth): Required damage: +40%",
+        "pledge1": "Wings of Poluwat: Make 20 spear mode hits",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-crescendo-evolution",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Charge Glide 1",
+    "name": "Crescendo (Evolution)",
+    "jpName": "エヴォリューション",
+    "description": "This is a Black Blood Art. Slowly increases dashing speed, and does extra damage based on how fast one was dashing before. Movement speed is slightly slowly during the charging, making it difficult to aim at fast moving Aragami. However this does huge damage, making it easy to break parts or down enemies. This Blood Art does 3 damage; first initial activation, mid glide and the end of the glide.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ] エヴォリューション",
+        "unlockHint": "Straight: Deal 11,111 damage with one attack",
+        "pledge1": "Fatal Action: Lowered HP Effect: Fully restore HP",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-dolphin-glide",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Charge Glide 1",
+    "name": "Dolphin Glide",
+    "jpName": "ドルフィングライド",
+    "description": "Upon hitting with Charge Glide, does a back somersault to put some distance between target and you. A small explosion will occur on the part which you did the initial hit. Normal air actions can be done during the somersault, so if going for a rushdown feel free to chain it into Air .",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] ドルフィングライド",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] ドルフィングライド",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] ドルフィングライド",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] ドルフィングライド",
+        "unlockHint": "Flurry of Strikes: Hit with 20 attacks",
+        "pledge1": "Wings of Poluwat: Make 20 spear mode hits",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-charge-driver",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Charge Glide 2",
+    "name": "Charge Driver",
+    "jpName": "チャージドライバー",
+    "description": "Alters ground Charge Glide into a single forward stab that does 3 hits. Damage is amplified on critical hits. Unlike the regular Charge Glide, the stab does not generate any noise. Can be chained into the second part of a combo for increased damage with the sharpened edge.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] チャージドライバー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] チャージドライバー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] チャージドライバー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] チャージドライバー",
+        "unlockHint": "Pledge of Pursuit (Absolute): Required damage: +50%",
+        "pledge1": "Wings of Poluwat: Make 20 spear mode hits",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-comet-strike",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Charge Glide 2",
+    "name": "Comet Strike",
+    "jpName": "彗星衝",
+    "description": "This Blood Art was added in GE2RB. Air Charge Glide change. If the glide hits an enemy, press to do a special, multiple attacks. The combo is finished with a lunge that pass through the enemy.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] 彗星衝",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] 彗星衝",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] 彗星衝",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] 彗星衝",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "charge-spear-ray-driver",
+    "weapon": "Charge Spear",
+    "damageStyle": "Pierce",
+    "attackSlot": "Charge Glide 2",
+    "name": "Ray Driver",
+    "jpName": "レイドライバー",
+    "description": "This Blood Art was added in GE2RB and it was a \"Forbidden One.Similar to Charge Driver but this one fires a slow cone-like aura. The aura move relatively 65-70 degrees.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ] レイドライバー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ] レイドライバー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ] レイドライバー",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ] レイドライバー",
+        "unlockHint": "Pledge of Pursuit (Truth): Required damage: +40%",
+        "pledge1": "Determination: Slighty lowered HP Effect: Fully restore HP",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-phantom-razor",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack",
+    "name": "Phantom Razor",
+    "jpName": "ファントムレイザー",
+    "description": "Each attack is followed up by an Oracle blade. It's similar to Misty Moon (Long Blade's Blood Art).",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%"
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-will-o-wisp-cutter",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack",
+    "name": "Will-o-Wisp Cutter",
+    "jpName": "鬼火刈リ",
+    "description": "Increase the damage of the weakest attribute. For example, if an Aragami's part is strong against Blaze, the Blood Art will increase the damage after counting the damage reduction first.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Flurry of Strikes: Hit with 20 Attacks Blood Rage Damage Increased by 20%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-gusty-edge",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack",
+    "name": "Gusty Edge",
+    "jpName": "ガスティエッジ",
+    "description": "Normal attacks now move forward. You can face the other way after each attack.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "Determination: Slightly Lower HP Blood Rage Damage Increased by 30%, Fully Restore HP",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 5x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": "Determination: Slightly Lower HP Blood Rage Damage Increased by 30%, Fully Restore HP"
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-turbulence",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 2",
+    "name": "Turbulence",
+    "jpName": "タービユランス",
+    "description": "Change the 4th attack into a stationary, infinite attack. The attack becomes stronger the longer you use it (indicated by increasing brightness of the attack).",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Absolute): Required Damage +50%Blood Rage Damage increased by 50%",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%)",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-decapitation-kill-executioner-chop",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 2",
+    "name": "Decapitation Kill (Executioner Chop)",
+    "jpName": "断頭殺",
+    "description": "Change the 4th attack into a jumping, downward slash. It does normal damage but if it used on a Downed Aragami, the damage is significantly increased.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%)",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%)",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%)",
+        "pledge1": "Master's Blow: Deal 5000 damage with one attack Blood Rage Damage increased by 25%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 3x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Absolute): Required Damage +50% Blood Rage Damage increased by 50%)",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-soul-eater-soul-devourer",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 1",
+    "name": "Soul Eater (Soul Devourer)",
+    "jpName": "魂喰らい",
+    "description": "Increase OP obsorbtion.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Flurry of Strikes: Hit with 20 Attacks Blood Rage Damage Increased by 20%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Flurry of Strikes: Hit with 20 Attacks Blood Rage Damage Increased by 20%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Flurry of Strikes: Hit with 20 Attacks Blood Rage Damage Increased by 20%",
+        "pledge1": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Flurry of Strikes: Hit with 20 Attacks Blood Rage Damage Increased by 20%",
+        "pledge1": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-shearing-scar",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Attack 1",
+    "name": "Shearing Scar",
+    "jpName": "シアリングスカー",
+    "description": "Increases the damage of critical hits.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Sword's Soul (Strong): Deal 10 Critical Hits Blood Rage Damage increased by 20%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Crit Perform 10x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-blunt-cutter-surprise-attack",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Step Attack",
+    "name": "Blunt Cutter (Surprise Attack)",
+    "jpName": "咢刈リ",
+    "description": "Inflicts greater damage against weak points. Upon successful attack, the player somersaults into the air, allowing the chaining of an air combo.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Warrior's Slam: Deal 500 Damage with one attack Blood Rage Damage increased by",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Mighty Wallop: Deal 1000 Damage with one attack Blood Rage Damage increased by 20%",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Champion's Strike: Deal 2500 Damage with one attack Blood Rage Damage increased by 25%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-mad-orbit",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Air / Attack",
+    "name": "Mad Orbit",
+    "jpName": "マッドオービット",
+    "description": "Increase all of the attack's damage.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "Hummingbird Song: Hit with 10 mid-air Attacks",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Hit",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-spin-pendulum-spinning-pendulum",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Air / Attack",
+    "name": "Spin Pendulum (Spinning Pendulum)",
+    "jpName": "スピンペンデュラム",
+    "description": "Reverse the attack, doing a upward swing instead of downward swing. Can be chained up to 3x at Level 4.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "Mockingbird Flight: Hit with 20 mid-air Attacks Blood Rage Damage Increased by 25%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Hit",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-windmill-drop",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Air / Attack",
+    "name": "Windmill Drop",
+    "jpName": "風車落とし",
+    "description": "Somersaults and moves the player forward into a rapid drop. Restores stamina on hit.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Hit",
+        "pledge1": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Pledge of Pursuit (Strength): Required Damage +30% Blood Rage Damage increased by 30%",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-savage-bite",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Blade Expansion State (Fang Deployment)",
+    "name": "Savage Bite",
+    "jpName": "サーベジバイト",
+    "description": "Increases power of Extend Bite Mode. Reduces stamina cost from level 3.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-bloodstain-of-zanna-blood-drenched-fang",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Blade Expansion State (Fang Deployment)",
+    "name": "Bloodstain of Zanna (Blood Drenched Fang)",
+    "jpName": "血濡れのツァンナ",
+    "description": "Consumes HP, but greatly increases damage.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Perform 10x in a Mission: Hit Perform 10x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Required Damage +40%) Blood Rage Damage Increased by 40%",
+        "pledge2": "Sleeping Dragon (Do not use Fang Deployment) Blood Rage Damage Increased by 60%"
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-glutton-fang",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Blade Expansion State (Fang Deployment)",
+    "name": "Glutton Fang",
+    "jpName": "グラットンファング",
+    "description": "Recover stamina on each hit. Weaker than Savage Bite.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Elsie's Burden: Lowered Stamina Blood Rage Damage Increased by 50%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Elsie's Burden: Lowered Stamina Blood Rage Damage Increased by 50%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-dead-wielder-death-harvest",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Round Fang 1",
+    "name": "Dead Wielder (Death Harvest)",
+    "jpName": "デッドウィーダー",
+    "description": "Increases damage and number of hits. (4 total hits by rank 4).",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Flurry of Strikes (True): Hit with 50 Attacks Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Flurry of Strikes (True): Hit with 50 Attacks Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Flurry of Strikes (True): Hit with 50 Attacks Blood Rage Damage increased by 40%",
+        "pledge1": "Elmer's Steps: Slightly Lowered Stamina Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Hit",
+        "pledge1": "Flurry of Strikes (True): Hit with 50 Attacks Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-god-slicer-god-razor",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Round Fang 1",
+    "name": "God Slicer (God Razor)",
+    "jpName": "神削ぎ",
+    "description": "Change the normal Round Fang into a small, concentrated upward swing.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Flurry of Strikes (True): Hit with 50 Attacks Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Flurry of Strikes (True): Hit with 50 Attacks Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Flurry of Strikes (True): Hit with 50 Attacks Blood Rage Damage increased by 40%",
+        "pledge1": "Determination: Slightly Lower HP Blood Rage Damage Increased by 30%, Fully Restore HP",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Crit",
+        "pledge1": "Flurry of Strikes (True): Hit with 50 Attacks Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-mortal-divider-mortal-divide",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Cleave Fang 1",
+    "name": "Mortal Divider (Mortal Divide)",
+    "jpName": "モータルディバイド",
+    "description": "Increase the damage on weak points and OP obsorbtion.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Flurry of Strikes (Strong): Hit with 30 Attacks Blood Rage Damage increased by 30%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Crit",
+        "pledge1": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-execution",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Cleave Fang 1",
+    "name": "Execution",
+    "jpName": "エクスキューション",
+    "description": "Press + when the gold/red effect appear to do insanely high damage.",
+    "ranks": [
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Perform 10x in a Mission: Hit Perform 10x in a Mission: Crit",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-harvest-fang",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Cleave Fang 2",
+    "name": "Harvest Fang",
+    "jpName": "ハーベストファング",
+    "description": "Recovers health when Cleave Fang hits an Aragami.",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "Valor's Reward: Take medium damage during pledge. Blood Rage Damage Increased by 15%",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Hit",
+        "pledge1": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge2": ""
+      }
+    ]
+  },
+  {
+    "id": "variant-scythe-circular-circular-fang",
+    "weapon": "Variant Scythe",
+    "damageStyle": "Sunder",
+    "attackSlot": "Cleave Fang 2",
+    "name": "Circular (Circular Fang)",
+    "jpName": "サーキュラー",
+    "description": "Change Cleve Fang into Round Fang. More additional spin can be done as the Blood Art ranks up",
+    "ranks": [
+      {
+        "rank": "I",
+        "label": "[ I ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "II",
+        "label": "[ II ]",
+        "unlockHint": "Pledge of Pursuit (Truth): Required Damage +40% Blood Rage Damage increased by 40%",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "III",
+        "label": "[ III ]",
+        "unlockHint": "Hit Crit Perform 10x in a Mission: Hit",
+        "pledge1": "",
+        "pledge2": ""
+      },
+      {
+        "rank": "IV",
+        "label": "[ IV ]",
+        "unlockHint": "",
+        "pledge1": "",
+        "pledge2": ""
+      }
+    ]
+  }
+]
