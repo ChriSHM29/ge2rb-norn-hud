@@ -27,12 +27,14 @@ import uvicorn
 OVERLAY_DIR = Path(__file__).resolve().parent
 ROOT_DIR = OVERLAY_DIR.parent
 DATA_DIR = ROOT_DIR / "src" / "data"
+PUBLIC_DIR = ROOT_DIR / "public"
 DIST_DIR = ROOT_DIR / "dist"
 CONFIG_PATH = OVERLAY_DIR / "overlay_config.json"
 
 sys.path.insert(0, str(OVERLAY_DIR))
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
+from tactical_advisor import build_native_briefing  # noqa: E402
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "x": None,
@@ -59,7 +61,10 @@ class OverlayBridgeState:
     def __init__(self):
         self.missions = json.loads((DATA_DIR / "missions.json").read_text(encoding="utf-8"))
         self.aragami = json.loads((DATA_DIR / "aragami.json").read_text(encoding="utf-8"))
+        self.blood_arts = json.loads((DATA_DIR / "bloodArts.json").read_text(encoding="utf-8"))
         self.missions_by_id = {m["id"]: m for m in self.missions}
+        self.aragami_by_id = {a["id"]: a for a in self.aragami}
+        self.blood_arts_by_id = {b["id"]: b for b in self.blood_arts}
         self.reader = Ge2rbTelemetryReader(self.missions, self.aragami, OVERLAY_DIR / "ocr_worker.ps1")
         self.dps = Ge2rbDpsTracker(OVERLAY_DIR / "observer")
 
@@ -138,6 +143,20 @@ class OverlayBridgeState:
             pass
 
     def snapshot(self) -> dict[str, Any]:
+        active_mission = self.missions_by_id.get(self.active_mission_id)
+        briefing = build_native_briefing(
+            mission=active_mission,
+            aragami_by_id=self.aragami_by_id,
+            blood_arts_by_id=self.blood_arts_by_id,
+            blade_name=self.config["blade"],
+            gun_name=self.config["gun"],
+            state_mode=self.config["stateMode"],
+            show_small_enemies=bool(self.config.get("showSmallEnemies", False)),
+            auto_equip=bool(self.config.get("autoEquip", True)),
+            equipped=self.equipped,
+            field=self.field,
+            public_dir=PUBLIC_DIR,
+        )
         return {
             "activeMissionId": self.active_mission_id,
             "detectionSource": self.detection_source,
@@ -166,6 +185,7 @@ class OverlayBridgeState:
             "showDps": self.config.get("showDps", True),
             "dpsOnly": self.config.get("dpsOnly", False),
             "combat": self.dps.snapshot(),
+            "briefing": briefing,
             "statusText": self.status_text,
             "updatedAt": self.updated_at,
         }
@@ -470,6 +490,32 @@ async def api_dps_detach(_request: Request):
     return JSONResponse({"detached": True})
 
 
+async def api_search_missions(request: Request):
+    q = (request.query_params.get("q") or "").strip().lower()
+    if len(q) < 2:
+        return JSONResponse({"results": []})
+    hits = []
+    for m in state.missions:
+        hit_title = q in m["name"].lower()
+        hit_enemy = any(
+            q in (state.aragami_by_id.get(tid, {}).get("name", "").lower())
+            for tid in (m.get("targetIds") or [])
+        )
+        if hit_title or hit_enemy:
+            r = m.get("rank")
+            hits.append(
+                {
+                    "id": m["id"],
+                    "rankLabel": f"R{r:02d}" if isinstance(r, int) else "R--",
+                    "name": m["name"],
+                    "field": m.get("field", ""),
+                }
+            )
+            if len(hits) >= 7:
+                break
+    return JSONResponse({"results": hits})
+
+
 async def api_select_mission(request: Request):
     body = await request.json()
     mid = body.get("missionId")
@@ -556,6 +602,7 @@ async def lifespan(_app: Starlette):
 routes = [
     Route("/api/state", api_state, methods=["GET"]),
     Route("/api/window-geometry", api_window_geometry, methods=["GET"]),
+    Route("/api/search-missions", api_search_missions, methods=["GET"]),
     Route("/api/config", api_config, methods=["POST"]),
     Route("/api/select-mission", api_select_mission, methods=["POST"]),
     Route("/api/rescan", api_rescan, methods=["POST"]),

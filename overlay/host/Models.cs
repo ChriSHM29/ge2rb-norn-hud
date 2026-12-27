@@ -1,0 +1,252 @@
+using System.Text.Json.Serialization;
+
+namespace NornOverlayHost;
+
+public sealed class TelemetryState
+{
+    public string ActiveMissionId { get; set; } = "";
+    public string DetectionSource { get; set; } = "standby";
+    public int Confidence { get; set; }
+    public double LatencyMs { get; set; }
+    public int? RawGameMissionId { get; set; }
+    public string RawGameTitle { get; set; } = "";
+    public bool GameRunning { get; set; }
+    public int? GamePid { get; set; }
+    public bool GameForeground { get; set; }
+    public bool Pinned { get; set; }
+    public bool ClickThrough { get; set; }
+    public bool HpBarMoveMode { get; set; }
+    public string Blade { get; set; } = "Short Blade";
+    public string Gun { get; set; } = "Sniper";
+    public bool AutoEquip { get; set; } = true;
+    public bool AutoCombatMode { get; set; } = true;
+    public bool ShowSmallEnemies { get; set; }
+    public string StateMode { get; set; } = "Normal";
+    public double Opacity { get; set; } = 0.92;
+    public bool Compact { get; set; }
+    public bool DpsEnabled { get; set; } = true;
+    public bool ShowDps { get; set; } = true;
+    public bool DpsOnly { get; set; }
+    public string StatusText { get; set; } = "Connecting to NORN Bridge...";
+    public double UpdatedAt { get; set; }
+    public EquippedInfo? Equipped { get; set; }
+    public FieldState? Field { get; set; }
+    public CombatDps? Combat { get; set; }
+    public BriefingData? Briefing { get; set; }
+}
+
+public sealed class EquippedInfo
+{
+    public bool Synced { get; set; }
+    public string? BladeClass { get; set; }
+    public string BladeName { get; set; } = "";
+    public List<string> BladeElements { get; set; } = new();
+    public string? GunClass { get; set; }
+    public string GunName { get; set; } = "";
+    public List<string> GunElements { get; set; } = new();
+    public string? ShieldClass { get; set; }
+    public string ShieldName { get; set; } = "";
+}
+
+public sealed class LiveBond
+{
+    public int Idx { get; set; }
+    public string Label { get; set; } = "";
+    public int Hp { get; set; }
+    public int MaxHp { get; set; }
+    public double Pct { get; set; }
+    public bool Broken { get; set; }
+}
+
+public sealed class LiveStatus
+{
+    public string Id { get; set; } = "";
+    public string Label { get; set; } = "";
+    public double Sec { get; set; }
+    public double Pct { get; set; }
+}
+
+public sealed class LiveEnemy
+{
+    public int Uid { get; set; }
+    public long Ptr { get; set; }
+    public int DbId { get; set; }
+    public string Name { get; set; } = "";
+    public string RawName { get; set; } = "";
+    public string? AragamiId { get; set; }
+    public string Size { get; set; } = "Medium";
+    public int Hp { get; set; }
+    public int MaxHp { get; set; }
+    public double HpPct { get; set; }
+    public bool Alive { get; set; }
+    public bool LowHp { get; set; }
+    public bool Enraged { get; set; }
+    public List<LiveBond> Bonds { get; set; } = new();
+    public List<LiveStatus> Statuses { get; set; } = new();
+    public bool AnyBondBroken { get; set; }
+    public bool AllBondsBroken { get; set; }
+}
+
+public sealed class FieldState
+{
+    public bool InField { get; set; }
+    public int MissionTimeLimitSec { get; set; }
+    public int SurvivalPhase { get; set; }
+    public int SurvivalTotal { get; set; }
+    public List<LiveEnemy> Enemies { get; set; } = new();
+    public int AliveCount { get; set; }
+    public int TotalCount { get; set; }
+}
+
+public sealed class DpsMember
+{
+    public int Slot { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsLocal { get; set; }
+    public string Color { get; set; } = "#E63946";
+    public long TotalDamage { get; set; }
+    public long BladeDamage { get; set; }
+    public long GunDamage { get; set; }
+    public double SharePct { get; set; }
+    public double Dps { get; set; }
+    public double BurstDps { get; set; }
+    public int Hits { get; set; }
+    public double CritRatePct { get; set; }
+    public long MaxHit { get; set; }
+}
+
+public sealed class CombatDps
+{
+    public bool Enabled { get; set; } = true;
+    public string Status { get; set; } = "idle";
+    public string Detail { get; set; } = "";
+    public bool InCombat { get; set; }
+    public bool IsLastHunt { get; set; }
+    public string LastHuntMission { get; set; } = "";
+    public double ElapsedSec { get; set; }
+    public long TotalDamage { get; set; }
+    public double PartyDps { get; set; }
+    public List<DpsMember> Members { get; set; } = new();
+}
+
+public sealed class BriefingData
+{
+    public BriefingMission? Mission { get; set; }
+    public BriefingFlagship? Flagship { get; set; }
+    public List<ResistedAlert> ResistedAlerts { get; set; } = new();
+    public List<ElementScore> BestElements { get; set; } = new();
+    public List<IncomingThreat> Incoming { get; set; } = new();
+    public List<PhysicalCount> PhysicalTypes { get; set; } = new();
+    public RecommendedArt? RecommendedArt { get; set; }
+    public List<BriefingTarget> Targets { get; set; } = new();
+    public int HiddenSmallCount { get; set; }
+    public int DefeatedCount { get; set; }
+    public bool AllDefeatedInField { get; set; }
+    public int TotalTargets { get; set; }
+}
+
+public sealed class BriefingMission
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string RankLabel { get; set; } = "R--";
+    public string Category { get; set; } = "";
+    public string Field { get; set; } = "";
+    public bool IsSurvival { get; set; }
+    public int SurvivalPhase { get; set; }
+    public int SurvivalTotal { get; set; }
+}
+
+public sealed class BriefingFlagship
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Size { get; set; } = "";
+    public string PrimaryElement { get; set; } = "None";
+    public string ImagePath { get; set; } = "";
+    public string ImageUrl { get; set; } = "";
+    public int ExtraCount { get; set; }
+}
+
+public sealed class ResistedAlert
+{
+    public string Element { get; set; } = "";
+    public List<string> Slots { get; set; } = new();
+    public List<string> ResistedBy { get; set; } = new();
+}
+
+public sealed class ElementScore
+{
+    public string Element { get; set; } = "";
+    public int Weak { get; set; }
+    public int Resist { get; set; }
+    public int Score { get; set; }
+}
+
+public sealed class IncomingThreat
+{
+    public string Element { get; set; } = "";
+    public int Count { get; set; }
+}
+
+public sealed class PhysicalCount
+{
+    public string Type { get; set; } = "";
+    public string Label { get; set; } = "";
+    public int Count { get; set; }
+}
+
+public sealed class RecommendedArt
+{
+    public string Name { get; set; } = "";
+    public string Role { get; set; } = "";
+    public string Reason { get; set; } = "";
+}
+
+public sealed class HitSpot
+{
+    public string Part { get; set; } = "";
+    public bool IsBond { get; set; }
+    public string Type { get; set; } = "";
+    public int? DmgPct { get; set; }
+    public string Mult { get; set; } = "";
+}
+
+public sealed class BriefingTarget
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Size { get; set; } = "Medium";
+    public string InstanceTag { get; set; } = "";
+    public bool Enraged { get; set; }
+    public string StateUsed { get; set; } = "Normal";
+    public bool AutoSwitched { get; set; }
+    public List<string> Weaknesses { get; set; } = new();
+    public List<HitSpot> BladeHits { get; set; } = new();
+    public List<HitSpot> BladeAvoid { get; set; } = new();
+    public List<HitSpot> GunHits { get; set; } = new();
+    public List<string> Bonds { get; set; } = new();
+}
+
+public sealed class MissionSearchHit
+{
+    public string Id { get; set; } = "";
+    public string RankLabel { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Field { get; set; } = "";
+}
+
+public sealed class SearchResponse
+{
+    public List<MissionSearchHit> Results { get; set; } = new();
+}
+
+public sealed class WsEnvelope
+{
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "";
+
+    [JsonPropertyName("data")]
+    public TelemetryState? Data { get; set; }
+}

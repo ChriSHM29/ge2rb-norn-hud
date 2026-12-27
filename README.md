@@ -8,10 +8,10 @@ A **Relink-Frameless** tactical overlay (**NORN HUD** + **Boss HP Strip**) and l
 
 This repository maintains **two overlay architectures** sharing the exact same Python telemetry bridge (`overlay/overlay_server.py`), memory reader (`overlay/ge2rb_reader.py`), and 32-bit observer DLL (`overlay/observer/`):
 
-| Branch / Tag | Host Architecture | Processes | Private RAM | Dedicated VRAM | CPU (Idle → Combat) |
+| Branch / Tag | Host Architecture | Processes | Private RAM | Dedicated VRAM | CPU (Idle → Active) |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **`main`** (`v1-webview2`) | WPF + 2× `WebView2CompositionControl` (Chromium / React UI) | 10 | ~540–650 MB | ~384–480 MB | 0.85% → 3.1% |
-| **`lightweight-wpf`** (`v2-lightweight-wpf`) | **Pure Native WPF XAML/C#** (Zero Chromium / Zero WebView2) | **2** | **~85–120 MB** | **~15–35 MB** | **0.8% → 1.8%** |
+| **`main`** (`v1-webview2`) | WPF + 2× `WebView2CompositionControl` (Chromium / React UI) | 10 | ~540–631 MB *(~840 MB WS)* | ~384–480 MB | 0.85% → 3.13% |
+| **`lightweight-wpf`** (`v2-lightweight-wpf`) | **Pure Native WPF XAML/C#** (Zero Chromium / Zero WebView2) | **3** | **~120–128 MB** *(~227 MB WS)* | **~7.8–8.2 MB** *(−98%)* | **0.71% → 0.78%** |
 
 - Switch to the WebView2 version: `git checkout main`
 - Switch to the ultra-lightweight native WPF version: `git checkout lightweight-wpf`

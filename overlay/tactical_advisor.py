@@ -52,13 +52,32 @@ def pick_hitzone_state(aragami: dict, desired_state: str = "Normal") -> Optional
     for st in states:
         if st["state"].lower() == low:
             return st
-    if low == "enraged":
+    if "unb" in low and "enr" in low:
         for st in states:
-            if "enraged" in st["state"].lower():
+            sl = st["state"].lower()
+            if "unb" in sl and "enr" in sl:
                 return st
-    if low == "unbound":
         for st in states:
-            if "unbound" in st["state"].lower():
+            if "enr" in st["state"].lower():
+                return st
+        for st in states:
+            if "unb" in st["state"].lower():
+                return st
+    if "enr" in low:
+        for st in states:
+            sl = st["state"].lower()
+            if "enr" in sl and "unb" not in sl:
+                return st
+        for st in states:
+            if "enr" in st["state"].lower():
+                return st
+    if "unb" in low:
+        for st in states:
+            sl = st["state"].lower()
+            if "unb" in sl and "enr" not in sl:
+                return st
+        for st in states:
+            if "unb" in st["state"].lower():
                 return st
     return states[0]
 
@@ -208,6 +227,271 @@ WEAPON_BLOOD_ARTS = {
         ("variant-scythe-execution", "Slash Finisher", []),
     ],
 }
+
+
+BLOOD_ART_REASONS = {
+    "short-blade-astral-dive": lambda n, _e: f"Charged aerial dive locks onto {n}'s high weakpoints with fast recovery.",
+    "short-blade-killer-bee-stab": lambda n, _e: f"Backstep-lunge precision thrust dodges {n}'s counterattacks cleanly.",
+    "short-blade-raider-stab": lambda _n, _e: "Heals HP on pierce lunges — reduces healing item drain in Survival missions.",
+    "short-blade-windcutter-barrage": lambda _n, _e: "Rapid slicing Oracle waves sweep packs of small and medium Aragami.",
+    "short-blade-piercing-ray": lambda n, _e: f"Extended Oracle thrust reaches {n}'s weakpoints safely.",
+    "long-blade-aerial-caliber": lambda n, _e: f"Midair Oracle blades keep consistent Slash pressure on flying {n}.",
+    "long-blade-vampiric-blade": lambda _n, _e: "Drains HP on combo finishers to stay healthy through long Survival phases.",
+    "long-blade-falling-petal": lambda n, _e: f"Charged Zero Stance finisher punishes {n}'s stagger and down states.",
+    "long-blade-arc-caliber": lambda n, _e: f"Extra critical multiplier rewards targeting {n}'s Slash weakpoints.",
+    "buster-blade-cc-breaker": lambda n, _e: f"Ignores heavy defense — melts {n}'s armor and hard bond parts.",
+    "buster-blade-rage-counter": lambda n, _e: f"Turns {n}'s aggressive rush charges into massive counter-crush openings.",
+    "buster-blade-cc-the-end": lambda n, _e: f"Maximum Burst-3 Charge Crush deletes {n} during staggered windows.",
+    "buster-blade-crush-wave": lambda _n, _e: "Oracle waves extend Crush range to control clustered Aragami safely.",
+    "buster-blade-cc-divider": lambda n, _e: f"High-reach Oracle wave cleaves {n}'s elevated weakpoints cleanly.",
+    "boost-hammer-angel-beat": lambda _n, _e: "Restores HP & stamina on hit — keeps you going across multi-phase Survival waves.",
+    "boost-hammer-prominence": lambda n, _e: f"Upward Boost Impact reaches {n}'s elevated head and floating core.",
+    "boost-hammer-final-blow": lambda n, _e: f"High-multiplier Boost Impact shatters {n}'s Crush weakpoints quickly.",
+    "boost-hammer-tenderizer": lambda n, _e: f"Accelerated Boost Rush punishes {n}'s exposed head and bonds.",
+    "charge-spear-comet-strike": lambda n, _e: f"Aerial Charge Glide intercepts {n} midair and hits high floating weakpoints.",
+    "charge-spear-crimson-glide": lambda n, _e: f"Multi-hit Charge Glide shreds {n}'s Pierce-vulnerable weakpoints.",
+    "charge-spear-pain-stinger": lambda n, _e: f"Boosted critical thrust maximizes damage on {n}'s exposed core/head.",
+    "variant-scythe-harvest-fang": lambda _n, _e: "Recovers HP on Cleave Fang hits — ideal durability for endurance missions.",
+    "variant-scythe-savage-bite": lambda n, _e: f"Long-range Extend Bite slashes {n} safely outside close-range hazards.",
+    "variant-scythe-will-o-wisp-cutter": lambda n, e: (
+        f"Amplifies {e} elemental damage — huge synergy against {n}'s {e} weakness."
+        if e
+        else f"Amplifies elemental weakness output across {n}'s vulnerable parts."
+    ),
+    "variant-scythe-execution": lambda n, _e: f"Huge Slash multiplier bursts down {n} whenever a weakpoint opens.",
+}
+
+
+def _resolve_local_image(public_dir, rel_url: Optional[str]) -> str:
+    if not rel_url or not public_dir:
+        return ""
+    cleaned = rel_url.lstrip("/").replace("/", "\\")
+    candidate = public_dir / cleaned
+    return str(candidate) if candidate.exists() else ""
+
+
+def build_native_briefing(
+    mission: Optional[dict],
+    aragami_by_id: dict[str, dict],
+    blood_arts_by_id: dict[str, dict],
+    blade_name: str,
+    gun_name: str,
+    state_mode: str,
+    show_small_enemies: bool,
+    auto_equip: bool,
+    equipped: dict,
+    field: dict,
+    public_dir=None,
+) -> dict:
+    """
+    Computes the complete, UI-ready tactical briefing payload for the lightweight Native WPF HUD.
+    Reuses 100% of GE2RB mission/hitzone/Blood Art intelligence without needing Chromium/React.
+    """
+    if not mission:
+        return {
+            "mission": None,
+            "flagship": None,
+            "resistedAlerts": [],
+            "bestElements": [],
+            "incoming": [],
+            "physicalTypes": [],
+            "recommendedArt": None,
+            "targets": [],
+            "hiddenSmallCount": 0,
+            "defeatedCount": 0,
+            "allDefeatedInField": False,
+            "totalTargets": 0,
+        }
+
+    in_field = bool(field.get("inField"))
+    is_survival = bool(mission.get("isSurvival"))
+    phases = mission.get("phases") or []
+    surv_phase = int(field.get("survivalPhase") or 0) if (is_survival and in_field) else 0
+    surv_total = (
+        int(field.get("survivalTotal") or 0)
+        if (is_survival and int(field.get("survivalTotal") or 0) > 1)
+        else len(phases)
+    )
+
+    raw_ids = mission.get("targetIds") or []
+    if surv_phase > 0 and 1 <= surv_phase <= len(phases):
+        p_ids = phases[surv_phase - 1].get("targetIds") or []
+        if p_ids:
+            raw_ids = p_ids
+
+    static_targets = [aragami_by_id[aid] for aid in raw_ids if aid in aragami_by_id]
+    static_targets.sort(key=lambda a: SIZE_PRIORITY.get(a.get("size", ""), 0), reverse=True)
+
+    rank = mission.get("rank")
+    rank_label = f"R{rank:02d}" if isinstance(rank, int) else "R--"
+    num = mission.get("number")
+    title = f"{num}. {mission['name']}" if num else mission["name"]
+
+    # Base briefing from full mission targets
+    all_mission_targets = [aragami_by_id[aid] for aid in (mission.get("targetIds") or []) if aid in aragami_by_id]
+    base = compute_overlay_briefing(
+        all_mission_targets or static_targets,
+        blade_name,
+        gun_name,
+        blood_arts_by_id,
+        is_survival=is_survival,
+        state_mode=state_mode,
+    )
+
+    flagship_obj = static_targets[0] if (surv_phase > 0 and static_targets) else base.get("flagship")
+    flagship_payload = None
+    if flagship_obj:
+        att_els = [e for e in (flagship_obj.get("attackElements") or []) if e and e != "None"]
+        wk_els = flagship_obj.get("weaknesses") or []
+        primary_el = att_els[0] if att_els else (wk_els[0] if wk_els else "None")
+        img_path = _resolve_local_image(public_dir, flagship_obj.get("bannerImage")) or _resolve_local_image(
+            public_dir, flagship_obj.get("image")
+        )
+        img_url = flagship_obj.get("wikiBannerUrl") or flagship_obj.get("wikiImageUrl") or ""
+        flagship_payload = {
+            "id": flagship_obj["id"],
+            "name": flagship_obj["name"],
+            "size": flagship_obj.get("size", ""),
+            "primaryElement": primary_el,
+            "imagePath": img_path,
+            "imageUrl": img_url,
+            "extraCount": max(0, len(static_targets) - 1),
+        }
+
+    # Resisted element alerts on synced equipped gear
+    resisted_alerts = []
+    if auto_equip and equipped.get("synced") and static_targets:
+        major_targets = [t for t in static_targets if t.get("size") != "Small"]
+        check_targets = major_targets or static_targets
+        slots_by_el: dict[str, list[str]] = {}
+        for el in equipped.get("bladeElements") or []:
+            slots_by_el.setdefault(el, []).append("Blade")
+        for el in equipped.get("gunElements") or []:
+            lst = slots_by_el.setdefault(el, [])
+            if "Gun" not in lst:
+                lst.append("Gun")
+        for el, slots in slots_by_el.items():
+            resisted_by = [t["name"] for t in check_targets if el in (t.get("resistances") or [])]
+            if resisted_by:
+                resisted_alerts.append({"element": el, "slots": slots, "resistedBy": resisted_by[:2]})
+
+    # Recommended Blood Art with tailored reason
+    rec_art_payload = None
+    rec_art = base.get("recommendedArt")
+    if rec_art and rec_art.get("art"):
+        art = rec_art["art"]
+        f_name = flagship_obj["name"] if flagship_obj else (static_targets[0]["name"] if static_targets else "target")
+        best_el = base["bestElements"][0]["element"] if base["bestElements"] else None
+        reason_fn = BLOOD_ART_REASONS.get(art["id"])
+        reason = reason_fn(f_name, best_el) if reason_fn else f"Tailored for {blade_name} against {f_name}."
+        rec_art_payload = {
+            "name": art["name"],
+            "role": rec_art.get("role", ""),
+            "reason": reason,
+        }
+
+    # Visible target cards (live field enemies vs static lobby targets)
+    live_enemies = field.get("enemies") or []
+    visible_cards = []
+    hidden_small = 0
+    defeated_count = 0
+    all_defeated = False
+
+    if in_field and live_enemies:
+        alive = [e for e in live_enemies if e.get("alive")]
+        defeated_count = len(live_enemies) - len(alive)
+        all_defeated = len(alive) == 0
+        has_major = any(e.get("size") != "Small" for e in alive)
+        filtered = alive if (show_small_enemies or not has_major) else [e for e in alive if e.get("size") != "Small"]
+        hidden_small = (len(alive) - len(filtered)) if (has_major and not show_small_enemies) else 0
+
+        totals: dict[str, int] = {}
+        for e in filtered:
+            totals[e["name"]] = totals.get(e["name"], 0) + 1
+        seen: dict[str, int] = {}
+        for e in filtered:
+            seen[e["name"]] = seen.get(e["name"], 0) + 1
+            ar = aragami_by_id.get(e.get("aragamiId") or "")
+            enraged = bool(e.get("enraged"))
+            any_broken = bool(e.get("anyBondBroken"))
+            if enraged and any_broken:
+                eff_state = "Unbound-Enraged"
+            elif enraged:
+                eff_state = "Enraged"
+            elif any_broken:
+                eff_state = "Unbound"
+            else:
+                eff_state = "Normal"
+            guide = compute_weapon_hit_guide(ar, blade_name, gun_name, eff_state) if ar else None
+            st_used = (guide or {}).get("stateUsed", "Normal")
+            auto_sw = bool(guide and st_used.lower() not in ("normal", "norm", "qualitative"))
+            visible_cards.append(
+                {
+                    "key": f"live-{e.get('uid')}-{e.get('ptr')}",
+                    "name": e["name"],
+                    "size": e.get("size", "Medium"),
+                    "instanceTag": f"#{seen[e['name']]}" if totals[e["name"]] > 1 else "",
+                    "enraged": enraged,
+                    "stateUsed": st_used,
+                    "autoSwitched": auto_sw,
+                    "weaknesses": (ar.get("weaknesses") or []) if ar else [],
+                    "bladeHits": (guide or {}).get("bladeHits", [])[:3],
+                    "bladeAvoid": (guide or {}).get("bladeAvoid", [])[:2],
+                    "gunHits": (guide or {}).get("gunHits", [])[:2],
+                    "bonds": [],
+                }
+            )
+    else:
+        has_major = any(a.get("size") != "Small" for a in static_targets)
+        filtered = (
+            static_targets
+            if (show_small_enemies or not has_major)
+            else [a for a in static_targets if a.get("size") != "Small"]
+        )
+        hidden_small = (len(static_targets) - len(filtered)) if (has_major and not show_small_enemies) else 0
+        for ar in filtered:
+            guide = compute_weapon_hit_guide(ar, blade_name, gun_name, state_mode)
+            visible_cards.append(
+                {
+                    "key": f"static-{ar['id']}",
+                    "name": ar["name"],
+                    "size": ar.get("size", "Medium"),
+                    "instanceTag": "",
+                    "enraged": False,
+                    "stateUsed": guide.get("stateUsed", "Normal"),
+                    "autoSwitched": False,
+                    "weaknesses": ar.get("weaknesses") or [],
+                    "bladeHits": guide.get("bladeHits", [])[:3],
+                    "bladeAvoid": guide.get("bladeAvoid", [])[:2],
+                    "gunHits": guide.get("gunHits", [])[:2],
+                    "bonds": ar.get("breakableParts") or [],
+                }
+            )
+
+    return {
+        "mission": {
+            "id": mission["id"],
+            "title": title,
+            "name": mission["name"],
+            "rankLabel": rank_label,
+            "category": mission.get("category", ""),
+            "field": mission.get("field", ""),
+            "isSurvival": is_survival,
+            "survivalPhase": surv_phase,
+            "survivalTotal": surv_total,
+        },
+        "flagship": flagship_payload,
+        "resistedAlerts": resisted_alerts,
+        "bestElements": base["bestElements"],
+        "incoming": base["incoming"],
+        "physicalTypes": base["physicalTypes"],
+        "recommendedArt": rec_art_payload,
+        "targets": visible_cards,
+        "hiddenSmallCount": hidden_small,
+        "defeatedCount": defeated_count,
+        "allDefeatedInField": all_defeated,
+        "totalTargets": len(all_mission_targets) or len(static_targets),
+    }
 
 
 def compute_overlay_briefing(

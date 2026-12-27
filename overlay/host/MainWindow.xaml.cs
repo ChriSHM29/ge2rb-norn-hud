@@ -1,20 +1,28 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
-using System.Net.Http;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
-using Microsoft.Web.WebView2.Core;
 
 namespace NornOverlayHost;
 
 public partial class MainWindow : Window
 {
     private const int Port = 17420;
-    private static readonly string BridgeBase = $"http://127.0.0.1:{Port}";
+
+    private static readonly string[] BladeOptions =
+        { "Short Blade", "Long Blade", "Buster Blade", "Boost Hammer", "Charge Spear", "Variant Scythe" };
+    private static readonly string[] GunOptions =
+        { "Sniper", "Assault", "Blast", "Shotgun" };
+    private static readonly string[] StateOptions =
+        { "Normal", "Unbound", "Enraged" };
 
     // Win32 Extended Styles & Global Hotkeys
     private const int GWL_EXSTYLE = -20;
@@ -38,19 +46,26 @@ public partial class MainWindow : Window
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOACTIVATE = 0x0010;
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(2) };
-
+    private readonly TelemetryClient _client = new(Port);
+    private readonly string _repoRoot;
     private IntPtr _hwnd = IntPtr.Zero;
     private HwndSource? _hwndSource;
     private Process? _bridgeProc;
     private DispatcherTimer? _topmostTimer;
     private HpBarWindow? _hpBarWindow;
+
+    private TelemetryState _state = new();
     private bool _clickThrough;
     private bool _isHidden;
     private bool _isCompact;
     private bool _isDpsOnly;
-    private bool _webReady;
-    private string _repoRoot = "";
+    private bool _settingsOpen;
+    private bool _searchOpen;
+    private bool _gearOverrideOpen;
+    private bool _suppressUiEvents;
+    private List<MissionSearchHit> _searchResults = new();
+    private CancellationTokenSource? _searchCts;
+    private DateTime _lastOpacityPost = DateTime.MinValue;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
@@ -78,6 +93,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _repoRoot = ResolveRepoRoot();
+
+        _suppressUiEvents = true;
+        foreach (var b in BladeOptions) BladeCombo.Items.Add(b);
+        foreach (var g in GunOptions) GunCombo.Items.Add(g);
+        BladeCombo.SelectedItem = "Short Blade";
+        GunCombo.SelectedItem = "Sniper";
+        _suppressUiEvents = false;
     }
 
     private static string ResolveRepoRoot()
@@ -85,10 +107,8 @@ public partial class MainWindow : Window
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         for (int i = 0; i < 8 && dir != null; i++)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "overlay", "overlay_server.py")))
-            {
+            if (File.Exists(System.IO.Path.Combine(dir.FullName, "overlay", "overlay_server.py")))
                 return dir.FullName;
-            }
             dir = dir.Parent;
         }
         return Environment.CurrentDirectory;
@@ -118,26 +138,25 @@ public partial class MainWindow : Window
 
         await EnsureBridgeRunningAsync();
         await ApplyInitialGeometryAsync();
-        await InitializeWebViewAsync();
+
+        _client.StateUpdated += OnStateUpdated;
+        _client.Start();
+        await _client.FetchStateOnceAsync();
+
+        _hpBarWindow = new HpBarWindow(_client);
+        _hpBarWindow.Show();
     }
 
     private async Task EnsureBridgeRunningAsync()
     {
-        if (await IsBridgeAliveAsync())
-        {
-            return;
-        }
+        if (await _client.IsBridgeAliveAsync()) return;
 
-        string scriptPath = Path.Combine(_repoRoot, "overlay", "overlay_server.py");
-        if (!File.Exists(scriptPath))
-        {
-            return;
-        }
+        string scriptPath = System.IO.Path.Combine(_repoRoot, "overlay", "overlay_server.py");
+        if (!File.Exists(scriptPath)) return;
 
-        string pythonExe = FindPythonExecutable();
         var psi = new ProcessStartInfo
         {
-            FileName = pythonExe,
+            FileName = FindPythonExecutable(),
             Arguments = $"\"{scriptPath}\" {Port}",
             WorkingDirectory = _repoRoot,
             UseShellExecute = false,
@@ -156,10 +175,7 @@ public partial class MainWindow : Window
 
         for (int i = 0; i < 40; i++)
         {
-            if (await IsBridgeAliveAsync())
-            {
-                return;
-            }
+            if (await _client.IsBridgeAliveAsync()) return;
             await Task.Delay(150);
         }
     }
@@ -175,25 +191,9 @@ public partial class MainWindow : Window
         };
         foreach (var c in candidates)
         {
-            if (!c.Contains('\\') || File.Exists(c))
-            {
-                return c;
-            }
+            if (!c.Contains('\\') || File.Exists(c)) return c;
         }
         return "python.exe";
-    }
-
-    private static async Task<bool> IsBridgeAliveAsync()
-    {
-        try
-        {
-            using var resp = await Http.GetAsync($"{BridgeBase}/api/state");
-            return resp.IsSuccessStatusCode;
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     private async Task ApplyInitialGeometryAsync()
@@ -204,52 +204,38 @@ public partial class MainWindow : Window
         double? savedY = null;
         int[]? gameRect = null;
 
-        try
+        using (var doc = await _client.GetWindowGeometryAsync())
         {
-            var json = await Http.GetStringAsync($"{BridgeBase}/api/window-geometry");
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("saved", out var saved))
+            if (doc != null)
             {
-                if (saved.TryGetProperty("dpsOnly", out var dp) && dp.ValueKind == JsonValueKind.True)
+                if (doc.RootElement.TryGetProperty("saved", out var saved))
                 {
-                    _isDpsOnly = true;
+                    if (saved.TryGetProperty("dpsOnly", out var dp) && dp.ValueKind == JsonValueKind.True)
+                        _isDpsOnly = true;
+                    if (saved.TryGetProperty("compact", out var cmp) && cmp.ValueKind == JsonValueKind.True)
+                    {
+                        _isCompact = true;
+                        targetW = _isDpsOnly ? 332 : 344;
+                        targetH = _isDpsOnly ? 216 : 380;
+                    }
+                    if (saved.TryGetProperty("x", out var sx) && sx.ValueKind == JsonValueKind.Number)
+                        savedX = sx.GetDouble();
+                    if (saved.TryGetProperty("y", out var sy) && sy.ValueKind == JsonValueKind.Number)
+                        savedY = sy.GetDouble();
                 }
-                if (saved.TryGetProperty("compact", out var cmp) && cmp.ValueKind == JsonValueKind.True)
+                if (doc.RootElement.TryGetProperty("game", out var game) &&
+                    game.TryGetProperty("rect", out var gr) &&
+                    gr.ValueKind == JsonValueKind.Array &&
+                    gr.GetArrayLength() == 4)
                 {
-                    _isCompact = true;
-                    targetW = _isDpsOnly ? 332 : 344;
-                    targetH = _isDpsOnly ? 216 : 380;
-                }
-                if (saved.TryGetProperty("x", out var sx) && sx.ValueKind == JsonValueKind.Number)
-                {
-                    savedX = sx.GetDouble();
-                }
-                if (saved.TryGetProperty("y", out var sy) && sy.ValueKind == JsonValueKind.Number)
-                {
-                    savedY = sy.GetDouble();
+                    gameRect = new[] { gr[0].GetInt32(), gr[1].GetInt32(), gr[2].GetInt32(), gr[3].GetInt32() };
                 }
             }
-            if (doc.RootElement.TryGetProperty("game", out var game) &&
-                game.TryGetProperty("rect", out var gr) &&
-                gr.ValueKind == JsonValueKind.Array &&
-                gr.GetArrayLength() == 4)
-            {
-                gameRect = new[]
-                {
-                    gr[0].GetInt32(),
-                    gr[1].GetInt32(),
-                    gr[2].GetInt32(),
-                    gr[3].GetInt32(),
-                };
-            }
-        }
-        catch
-        {
-            // Use fallback placement
         }
 
         Width = targetW;
         Height = targetH;
+        ShellBorder.MaxHeight = targetH - 10;
 
         var dpiScale = VisualTreeHelperDpiScale();
         double workW = SystemParameters.VirtualScreenWidth;
@@ -309,27 +295,16 @@ public partial class MainWindow : Window
     private async Task ResetPositionsToSafeDockAsync()
     {
         int[]? gameRect = null;
-        try
+        using (var doc = await _client.GetWindowGeometryAsync())
         {
-            var json = await Http.GetStringAsync($"{BridgeBase}/api/window-geometry");
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("game", out var game) &&
+            if (doc != null &&
+                doc.RootElement.TryGetProperty("game", out var game) &&
                 game.TryGetProperty("rect", out var gr) &&
                 gr.ValueKind == JsonValueKind.Array &&
                 gr.GetArrayLength() == 4)
             {
-                gameRect = new[]
-                {
-                    gr[0].GetInt32(),
-                    gr[1].GetInt32(),
-                    gr[2].GetInt32(),
-                    gr[3].GetInt32(),
-                };
+                gameRect = new[] { gr[0].GetInt32(), gr[1].GetInt32(), gr[2].GetInt32(), gr[3].GetInt32() };
             }
-        }
-        catch
-        {
-            // Fallback to primary work area
         }
 
         var (safeL, safeT) = ComputeSafeDock(gameRect, Width, Height, VisualTreeHelperDpiScale());
@@ -352,109 +327,7 @@ public partial class MainWindow : Window
         return (1.0, 1.0);
     }
 
-    private async Task InitializeWebViewAsync()
-    {
-        string userData = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "NornOverlayGE2RB",
-            "WebView2"
-        );
-        Directory.CreateDirectory(userData);
-
-        var env = await CoreWebView2Environment.CreateAsync(null, userData);
-        await HudWebView.EnsureCoreWebView2Async(env);
-
-        HudWebView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
-        HudWebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
-        HudWebView.CoreWebView2.Settings.AreDevToolsEnabled = false;
-        HudWebView.CoreWebView2.Settings.IsStatusBarEnabled = false;
-        HudWebView.CoreWebView2.Settings.IsZoomControlEnabled = false;
-        HudWebView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
-
-        _webReady = true;
-        long v = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        HudWebView.CoreWebView2.Navigate($"{BridgeBase}/?mode=overlay&v={v}");
-
-        // Launch companion transparent Top-Center Boss HP Strip sharing the same WebView2 environment
-        _hpBarWindow = new HpBarWindow(BridgeBase, env);
-        _hpBarWindow.Show();
-    }
-
-    private void CoreWebView2_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
-    {
-        try
-        {
-            string raw = e.TryGetWebMessageAsString();
-            using var doc = JsonDocument.Parse(raw);
-            if (!doc.RootElement.TryGetProperty("type", out var tProp))
-            {
-                return;
-            }
-
-            string? msgType = tProp.GetString();
-            switch (msgType)
-            {
-                case "drag":
-                    if (!_clickThrough)
-                    {
-                        try
-                        {
-                            DragMove();
-                            _ = SavePositionAsync();
-                        }
-                        catch
-                        {
-                            // Ignore if mouse button already released
-                        }
-                    }
-                    break;
-
-                case "set-compact":
-                    if (doc.RootElement.TryGetProperty("compact", out var cProp))
-                    {
-                        ApplyLayoutSize(cProp.GetBoolean(), _isDpsOnly);
-                    }
-                    break;
-
-                case "set-layout":
-                    {
-                        bool nextCompact = doc.RootElement.TryGetProperty("compact", out var lcProp)
-                            ? lcProp.GetBoolean()
-                            : _isCompact;
-                        bool nextDpsOnly = doc.RootElement.TryGetProperty("dpsOnly", out var ldProp)
-                            ? ldProp.GetBoolean()
-                            : _isDpsOnly;
-                        ApplyLayoutSize(nextCompact, nextDpsOnly);
-                    }
-                    break;
-
-                case "toggle-clickthrough":
-                    ToggleClickThrough();
-                    break;
-
-                case "set-hpbar-move":
-                    if (doc.RootElement.TryGetProperty("enabled", out var hpMoveProp))
-                    {
-                        _hpBarWindow?.SetMoveMode(hpMoveProp.GetBoolean());
-                    }
-                    break;
-
-                case "reset-positions":
-                    _ = ResetPositionsToSafeDockAsync();
-                    break;
-
-                case "close":
-                    Close();
-                    break;
-            }
-        }
-        catch
-        {
-            // Ignore malformed messages
-        }
-    }
-
-    private void ApplyLayoutSize(bool compact, bool dpsOnly)
+    private void ApplyLayoutSize(bool compact, bool dpsOnly, bool save = true)
     {
         double targetW = !compact ? 436 : (dpsOnly ? 332 : 344);
         double targetH = !compact ? 640 : (dpsOnly ? 216 : 380);
@@ -470,10 +343,11 @@ public partial class MainWindow : Window
         double bottomEdge = Top + Height;
         double midY = Top + Height / 2.0;
         double screenMidY = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight / 2.0;
+
         Width = targetW;
         Height = targetH;
+        ShellBorder.MaxHeight = targetH - 10;
 
-        // Keep right-edge anchored cleanly; anchor bottom edge when in lower half so Prep -> Combat collapses below GE2RB minimap
         double minL = SystemParameters.VirtualScreenLeft + 6;
         double maxL = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width - 6;
         double minT = SystemParameters.VirtualScreenTop + 4;
@@ -481,7 +355,1859 @@ public partial class MainWindow : Window
         Left = Math.Clamp(rightEdge - Width, minL, Math.Max(minL, maxL));
         double nextTop = midY > screenMidY ? (bottomEdge - Height) : Top;
         Top = Math.Clamp(nextTop, minT, Math.Max(minT, maxT));
-        _ = SavePositionAsync();
+        if (save) _ = SavePositionAsync();
+    }
+
+    private void OnStateUpdated(TelemetryState st)
+    {
+        _state = st;
+        if (st.Compact != _isCompact || st.DpsOnly != _isDpsOnly)
+        {
+            ApplyLayoutSize(st.Compact, st.DpsOnly, save: false);
+        }
+        RenderAll();
+    }
+
+    private void RenderAll()
+    {
+        var st = _state;
+        double alpha = Math.Clamp(st.Opacity, 0.0, 0.95);
+        bool isGhostGlass = alpha < 0.16;
+        bool isGhostText = alpha < 0.30;
+        byte shellA = (byte)Math.Round(alpha * 255);
+        byte hitHeaderA = _clickThrough ? shellA : Math.Max((byte)1, shellA);
+
+        ShellBorder.Background = NornPalette.Freeze(Color.FromArgb(shellA, 8, 11, 16));
+        HeaderBorder.Background = NornPalette.Freeze(Color.FromArgb(hitHeaderA, 8, 11, 16));
+        ShellBorder.CornerRadius = new CornerRadius(st.Compact ? 8 : 11);
+        ShellBorder.BorderBrush = _clickThrough
+            ? NornPalette.BorderLock
+            : (isGhostGlass ? NornPalette.BorderGhost : NornPalette.BorderGlass);
+        ShellBorder.BorderThickness = new Thickness(_clickThrough || !isGhostGlass ? 1 : 0);
+
+        if (st.Compact)
+        {
+            SettingsDrawer.Visibility = Visibility.Collapsed;
+            SearchDrawer.Visibility = Visibility.Collapsed;
+            GearSection.Visibility = Visibility.Collapsed;
+            FooterBorder.Visibility = Visibility.Collapsed;
+            RenderCombatHeader(st, isGhostText);
+            RenderCombatBody(st, isGhostText);
+        }
+        else
+        {
+            GearSection.Visibility = Visibility.Visible;
+            FooterBorder.Visibility = Visibility.Visible;
+            SettingsDrawer.Visibility = _settingsOpen ? Visibility.Visible : Visibility.Collapsed;
+            SearchDrawer.Visibility = _searchOpen ? Visibility.Visible : Visibility.Collapsed;
+            RenderPrepHeader(st, isGhostText);
+            if (_settingsOpen) RenderSettingsDrawer(st, isGhostText);
+            if (_searchOpen) RenderSearchResults(isGhostText);
+            RenderGearSection(st, isGhostText);
+            RenderPrepBody(st, isGhostText);
+            RenderFooter(st, isGhostText);
+        }
+    }
+
+    private (string label, SolidColorBrush dot, SolidColorBrush fg) GetStatusMeta(TelemetryState st)
+    {
+        if (st.Pinned) return ("PINNED", NornPalette.Amber400, NornPalette.Amber300);
+        if (st.DetectionSource == "memory")
+            return (st.Field?.InField == true ? "FIELD" : "MEM", NornPalette.Emerald400, NornPalette.Emerald300);
+        if (st.DetectionSource == "ocr")
+            return ($"OCR {st.Confidence}%", NornPalette.Sky400, NornPalette.Sky300);
+        if (st.GameRunning) return ("LINKED", NornPalette.Cyan300, NornPalette.Cyan300);
+        return (_client.Connected ? "OFFLINE" : "PREVIEW", NornPalette.Slate400, NornPalette.Slate400);
+    }
+
+    // =========================================================================
+    // HEADERS (COMBAT + PREP)
+    // =========================================================================
+    private void RenderCombatHeader(TelemetryState st, bool ghostText)
+    {
+        HeaderBorder.Padding = new Thickness(9, 5, 9, 5);
+        HeaderLeftContent.Children.Clear();
+        HeaderRightButtons.Children.Clear();
+
+        var (_, dotBrush, _) = GetStatusMeta(st);
+        var mission = st.Briefing?.Mission;
+        bool inField = st.Field?.InField == true;
+
+        HeaderLeftContent.Children.Add(new Ellipse
+        {
+            Width = 6,
+            Height = 6,
+            Fill = inField ? NornPalette.Emerald400 : dotBrush,
+            Margin = new Thickness(0, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        HeaderLeftContent.Children.Add(new NornText
+        {
+            Text = mission?.Title ?? "NORN HUD",
+            FontFamily = NornPalette.FontDisplay,
+            FontSize = 13,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.White,
+            GhostOutline = ghostText,
+            MaxWidth = st.DpsOnly ? 175 : 195,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        string badge = (mission != null && mission.SurvivalPhase > 0)
+            ? $"P{mission.SurvivalPhase}/{mission.SurvivalTotal}"
+            : (mission?.RankLabel ?? "R--");
+        HeaderLeftContent.Children.Add(new NornText
+        {
+            Text = badge,
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            FontWeight = (mission?.SurvivalPhase ?? 0) > 0 ? FontWeights.Bold : FontWeights.Normal,
+            Foreground = (mission?.SurvivalPhase ?? 0) > 0 ? NornPalette.Amber300 : NornPalette.Muted(ghostText),
+            GhostOutline = ghostText,
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        if (_clickThrough)
+        {
+            HeaderRightButtons.Children.Add(NornPalette.MakePill(
+                "LOCK F9",
+                NornPalette.Amber300,
+                NornPalette.Freeze(Color.FromArgb(65, 245, 158, 11)),
+                ghostText,
+                fontSize: 9));
+        }
+        else
+        {
+            var mv = NornPalette.MakeClickablePill(
+                "HP",
+                st.HpBarMoveMode ? NornPalette.Amber200 : NornPalette.Slate200,
+                st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 245, 158, 11)) : NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                () => _ = _client.PostConfigAsync(new { hpBarMoveMode = !st.HpBarMoveMode }),
+                st.HpBarMoveMode ? "Lock Boss HP Strip" : "Move Boss HP Strip",
+                fontSize: 9);
+            mv.Margin = new Thickness(0, 0, 4, 0);
+            HeaderRightButtons.Children.Add(mv);
+
+            var lk = NornPalette.MakeClickablePill(
+                "F9",
+                NornPalette.Amber300,
+                NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                ToggleClickThrough,
+                "Click-Through Lock (F9)",
+                fontSize: 9);
+            lk.Margin = new Thickness(0, 0, 4, 0);
+            HeaderRightButtons.Children.Add(lk);
+
+            HeaderRightButtons.Children.Add(NornPalette.MakeClickablePill(
+                "F8",
+                NornPalette.White,
+                NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                () => _ = _client.PostConfigAsync(new { compact = false }),
+                "Expand to Prep HUD (F8)",
+                fontSize: 9));
+        }
+    }
+
+    private void RenderPrepHeader(TelemetryState st, bool ghostText)
+    {
+        HeaderBorder.Padding = new Thickness(11, 7, 11, 7);
+        HeaderLeftContent.Children.Clear();
+        HeaderRightButtons.Children.Clear();
+
+        // Compact Crimson Fenrir Diamond Emblem
+        var emblem = new Border
+        {
+            Width = 16,
+            Height = 16,
+            CornerRadius = new CornerRadius(4),
+            Background = NornPalette.Freeze(Color.FromArgb(220, 230, 57, 70)),
+            Margin = new Thickness(0, 0, 7, 0),
+            Child = new TextBlock
+            {
+                Text = "N",
+                FontFamily = NornPalette.FontDisplay,
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        HeaderLeftContent.Children.Add(emblem);
+        HeaderLeftContent.Children.Add(new NornText
+        {
+            Text = "NORN HUD",
+            FontFamily = NornPalette.FontDisplay,
+            FontSize = 14,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.White,
+            GhostOutline = ghostText,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var (stLabel, stDot, stFg) = GetStatusMeta(st);
+        HeaderLeftContent.Children.Add(new Ellipse
+        {
+            Width = 6,
+            Height = 6,
+            Fill = stDot,
+            Margin = new Thickness(8, 0, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        HeaderLeftContent.Children.Add(new NornText
+        {
+            Text = stLabel,
+            FontFamily = NornPalette.FontMono,
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = ghostText && stFg == NornPalette.Slate400 ? NornPalette.Slate200 : stFg,
+            GhostOutline = ghostText,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var btnBg = NornPalette.SubtlePillBg(ghostText);
+        bool hasActive = st.HpBarMoveMode || st.Pinned || _clickThrough;
+
+        var searchBtn = NornPalette.MakeClickablePill(
+            "⌕",
+            _searchOpen ? NornPalette.Rose200 : NornPalette.Slate100,
+            _searchOpen ? NornPalette.Freeze(Color.FromArgb(90, 230, 57, 70)) : btnBg,
+            ghostText,
+            () =>
+            {
+                _searchOpen = !_searchOpen;
+                _settingsOpen = false;
+                RenderAll();
+                if (_searchOpen) Dispatcher.BeginInvoke(() => SearchBox.Focus());
+            },
+            "Search missions or Aragami",
+            fontSize: 11,
+            padding: new Thickness(7, 2, 7, 2));
+        searchBtn.Margin = new Thickness(0, 0, 4, 0);
+        HeaderRightButtons.Children.Add(searchBtn);
+
+        var gearBtn = NornPalette.MakeClickablePill(
+            "⚙",
+            (_settingsOpen || hasActive) ? NornPalette.Amber200 : NornPalette.Slate100,
+            (_settingsOpen || hasActive) ? NornPalette.Freeze(Color.FromArgb(80, 245, 158, 11)) : btnBg,
+            ghostText,
+            () =>
+            {
+                _settingsOpen = !_settingsOpen;
+                _searchOpen = false;
+                RenderAll();
+            },
+            "Settings: Move HP Bar, Safe Dock, Auto-HUD, Pin, Rescan, Lock F9, Opacity",
+            fontSize: 11,
+            padding: new Thickness(7, 2, 7, 2));
+        gearBtn.Margin = new Thickness(0, 0, 4, 0);
+        HeaderRightButtons.Children.Add(gearBtn);
+
+        var miniBtn = NornPalette.MakeClickablePill(
+            "F8",
+            NornPalette.Slate100,
+            btnBg,
+            ghostText,
+            () => _ = _client.PostConfigAsync(new { compact = true }),
+            "Switch to Combat Micro-HUD (F8)",
+            fontSize: 10,
+            padding: new Thickness(7, 2.5, 7, 2.5));
+        miniBtn.Margin = new Thickness(0, 0, 4, 0);
+        HeaderRightButtons.Children.Add(miniBtn);
+
+        HeaderRightButtons.Children.Add(NornPalette.MakeClickablePill(
+            "✕",
+            NornPalette.Slate200,
+            btnBg,
+            ghostText,
+            Close,
+            "Close NORN HUD",
+            fontSize: 10,
+            padding: new Thickness(7, 2.5, 7, 2.5)));
+    }
+
+    // =========================================================================
+    // SETTINGS & SEARCH DRAWERS
+    // =========================================================================
+    private void RenderSettingsDrawer(TelemetryState st, bool ghostText)
+    {
+        SettingsDrawer.Background = NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 185 : 90), 8, 11, 16));
+        SettingsButtonsWrap.Children.Clear();
+        var baseBg = NornPalette.SubtlePillBg(ghostText);
+
+        void AddBtn(string label, Brush fg, Brush bg, Action click, string tip)
+        {
+            var b = NornPalette.MakeClickablePill(label, fg, bg, ghostText, click, tip, fontSize: 9.5, padding: new Thickness(7, 3, 7, 3));
+            b.Margin = new Thickness(0, 0, 5, 5);
+            SettingsButtonsWrap.Children.Add(b);
+        }
+
+        AddBtn(
+            st.HpBarMoveMode ? "Lock HP Bar" : "Move HP Bar",
+            st.HpBarMoveMode ? NornPalette.Amber200 : NornPalette.Amber300,
+            st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 245, 158, 11)) : baseBg,
+            () => _ = _client.PostConfigAsync(new { hpBarMoveMode = !st.HpBarMoveMode }),
+            "Drag & position the Bottom-Center Boss HP Strip");
+
+        AddBtn(
+            "Safe Dock",
+            NornPalette.Sky200,
+            baseBg,
+            () => _ = ResetPositionsToSafeDockAsync(),
+            "Snap NORN HUD (Mid-Right below minimap) and Boss HP Strip (Bottom-Center) to GE2RB zero-collision zones");
+
+        AddBtn(
+            $"Auto-HUD {(st.AutoCombatMode ? "ON" : "OFF")}",
+            st.AutoCombatMode ? NornPalette.Emerald300 : NornPalette.Slate300,
+            st.AutoCombatMode ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : baseBg,
+            () => _ = _client.PostConfigAsync(new { autoCombatMode = !st.AutoCombatMode }),
+            "Auto-switch Prep <-> Combat Micro-HUD when entering/exiting a mission");
+
+        AddBtn(
+            $"DPS {(st.ShowDps ? "ON" : "OFF")}",
+            st.ShowDps ? NornPalette.Emerald300 : NornPalette.Slate300,
+            st.ShowDps ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : baseBg,
+            () => _ = _client.PostConfigAsync(new { showDps = !st.ShowDps }),
+            "Show or hide the per-character DPS meter");
+
+        AddBtn(
+            st.Pinned ? "Unpin" : "Pin",
+            st.Pinned ? NornPalette.Amber200 : NornPalette.Slate200,
+            st.Pinned ? NornPalette.Freeze(Color.FromArgb(75, 245, 158, 11)) : baseBg,
+            () => _ = _client.PostConfigAsync(new { pinned = !st.Pinned }),
+            "Pin current mission briefing");
+
+        AddBtn(
+            "Rescan",
+            NornPalette.Slate100,
+            baseBg,
+            () => _ = _client.RescanAsync(true),
+            "Force memory rescan / OCR fallback (Shift+F8)");
+
+        AddBtn(
+            _clickThrough ? "Locked F9" : "Lock F9",
+            NornPalette.Amber300,
+            _clickThrough ? NornPalette.Freeze(Color.FromArgb(95, 245, 158, 11)) : baseBg,
+            ToggleClickThrough,
+            "Toggle Click-Through Lock (F9)");
+
+        _suppressUiEvents = true;
+        if (Math.Abs(OpacitySlider.Value - st.Opacity) > 0.005)
+            OpacitySlider.Value = Math.Clamp(st.Opacity, 0.0, 0.95);
+        OpacityPctText.Text = $"{Math.Round(st.Opacity * 100)}%";
+        _suppressUiEvents = false;
+    }
+
+    private void RenderSearchResults(bool ghostText)
+    {
+        SearchResultsPanel.Children.Clear();
+        foreach (var hit in _searchResults)
+        {
+            var dp = new DockPanel { LastChildFill = true };
+            var fieldTxt = new NornText
+            {
+                Text = hit.Field,
+                FontSize = 10,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+            };
+            DockPanel.SetDock(fieldTxt, Dock.Right);
+            dp.Children.Add(fieldTxt);
+
+            var left = new StackPanel { Orientation = Orientation.Horizontal };
+            left.Children.Add(new NornText
+            {
+                Text = hit.RankLabel,
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Sky400,
+                GhostOutline = ghostText,
+                Margin = new Thickness(0, 0, 6, 0),
+            });
+            left.Children.Add(new NornText
+            {
+                Text = hit.Name,
+                FontSize = 11.5,
+                FontWeight = FontWeights.Medium,
+                Foreground = NornPalette.Slate100,
+                GhostOutline = ghostText,
+                MaxWidth = 240,
+            });
+            dp.Children.Add(left);
+
+            var row = new Border
+            {
+                Background = NornPalette.Freeze(Color.FromArgb(30, 255, 255, 255)),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 0, 0, 3),
+                Cursor = Cursors.Hand,
+                Child = dp,
+            };
+            string missionId = hit.Id;
+            row.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                _searchOpen = false;
+                _searchResults.Clear();
+                SearchBox.Text = "";
+                _ = _client.SelectMissionAsync(missionId);
+                RenderAll();
+            };
+            SearchResultsPanel.Children.Add(row);
+        }
+    }
+
+    // =========================================================================
+    // PREP GEAR STRIP + RESISTED ELEMENT WARNING
+    // =========================================================================
+    private void RenderGearSection(TelemetryState st, bool ghostText)
+    {
+        GearLeftSummary.Children.Clear();
+        GearRightHint.Children.Clear();
+
+        bool synced = st.AutoEquip && st.Equipped?.Synced == true;
+        string bladeLabel = (st.AutoEquip && !string.IsNullOrEmpty(st.Equipped?.BladeName)) ? st.Equipped!.BladeName : st.Blade;
+        string gunLabel = (st.AutoEquip && !string.IsNullOrEmpty(st.Equipped?.GunName)) ? st.Equipped!.GunName : st.Gun;
+        string shieldLabel = (st.AutoEquip && !string.IsNullOrEmpty(st.Equipped?.ShieldName)) ? st.Equipped!.ShieldName : "";
+
+        GearLeftSummary.Children.Add(new NornText
+        {
+            Text = st.AutoEquip ? "AUTO" : "MAN",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = synced ? NornPalette.Emerald400 : (st.AutoEquip ? NornPalette.Cyan300 : NornPalette.Amber300),
+            GhostOutline = ghostText,
+            Margin = new Thickness(0, 0, 6, 0),
+        });
+        GearLeftSummary.Children.Add(new NornText
+        {
+            Text = bladeLabel,
+            FontFamily = NornPalette.FontMono,
+            FontSize = 10,
+            Foreground = NornPalette.Amber300,
+            GhostOutline = ghostText,
+            MaxWidth = 125,
+        });
+        GearLeftSummary.Children.Add(new NornText
+        {
+            Text = " · ",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 10,
+            Foreground = NornPalette.Faint(ghostText),
+            GhostOutline = ghostText,
+        });
+        GearLeftSummary.Children.Add(new NornText
+        {
+            Text = gunLabel,
+            FontFamily = NornPalette.FontMono,
+            FontSize = 10,
+            Foreground = NornPalette.Sky300,
+            GhostOutline = ghostText,
+            MaxWidth = 110,
+        });
+        if (!string.IsNullOrEmpty(shieldLabel))
+        {
+            GearLeftSummary.Children.Add(new NornText
+            {
+                Text = $" · {shieldLabel}",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+                MaxWidth = 85,
+            });
+        }
+
+        if (st.StateMode != "Normal")
+        {
+            GearRightHint.Children.Add(new NornText
+            {
+                Text = st.StateMode == "Unbound" ? "UNBND " : "ENRGD ",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Rose300,
+                GhostOutline = ghostText,
+            });
+        }
+        GearRightHint.Children.Add(new NornText
+        {
+            Text = _gearOverrideOpen ? "Override ▴" : "Override ▾",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            Foreground = NornPalette.Muted(ghostText),
+            GhostOutline = ghostText,
+        });
+
+        // Prep-Mode Resisted Element Warning Strip
+        var alerts = st.Briefing?.ResistedAlerts;
+        if (alerts != null && alerts.Count > 0)
+        {
+            ResistedAlertBorder.Visibility = Visibility.Visible;
+            ResistedAlertDock.Children.Clear();
+
+            var first = alerts[0];
+            var rightTxt = new NornText
+            {
+                Text = $"{string.Join("+", first.Slots)} vs {string.Join(", ", first.ResistedBy)}",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9,
+                Foreground = NornPalette.Amber300,
+                GhostOutline = ghostText,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            DockPanel.SetDock(rightTxt, Dock.Right);
+            ResistedAlertDock.Children.Add(rightTxt);
+
+            string summary = string.Join(" · ", alerts.Select(a => $"⚠ {a.Element.ToUpperInvariant()} RESISTED"));
+            ResistedAlertDock.Children.Add(new NornText
+            {
+                Text = summary,
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Amber200,
+                GhostOutline = ghostText,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+        else
+        {
+            ResistedAlertBorder.Visibility = Visibility.Collapsed;
+        }
+
+        // Manual Override Drawer
+        GearOverrideDrawer.Visibility = _gearOverrideOpen ? Visibility.Visible : Visibility.Collapsed;
+        if (_gearOverrideOpen)
+        {
+            AutoEquipBtnHost.Child = NornPalette.MakeClickablePill(
+                st.AutoEquip ? "AUTO ON" : "SYNC AUTO",
+                st.AutoEquip ? NornPalette.Emerald300 : NornPalette.Slate200,
+                st.AutoEquip ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                () => _ = _client.PostConfigAsync(new { autoEquip = !st.AutoEquip }),
+                "Toggle automatic equipped weapon sync from GE2RB.exe",
+                fontSize: 9,
+                padding: new Thickness(6, 4, 6, 4));
+
+            _suppressUiEvents = true;
+            BladeCombo.SelectedItem = st.Blade;
+            GunCombo.SelectedItem = st.Gun;
+            _suppressUiEvents = false;
+
+            StateModeButtons.Children.Clear();
+            foreach (var opt in StateOptions)
+            {
+                bool active = string.Equals(st.StateMode, opt, StringComparison.OrdinalIgnoreCase);
+                string shortLbl = opt == "Normal" ? "NORM" : (opt == "Unbound" ? "UNBND" : "ENRGD");
+                string captured = opt;
+                var b = NornPalette.MakeClickablePill(
+                    shortLbl,
+                    active ? NornPalette.White : NornPalette.Slate300,
+                    active ? NornPalette.Crimson : NornPalette.Freeze(Color.FromArgb(130, 0, 0, 0)),
+                    ghostText,
+                    () => _ = _client.PostConfigAsync(new { stateMode = captured }),
+                    $"Preview hitzones for {opt} state",
+                    fontSize: 9,
+                    padding: new Thickness(6, 3.5, 6, 3.5));
+                b.Margin = new Thickness(0, 0, 3, 0);
+                StateModeButtons.Children.Add(b);
+            }
+        }
+    }
+
+    // =========================================================================
+    // DPS METER SECTION (SHARED BETWEEN COMBAT + DPS-ONLY + PREP)
+    // =========================================================================
+    private UIElement BuildDpsSection(TelemetryState st, bool compact, bool ghostText)
+    {
+        var combat = st.Combat ?? new CombatDps();
+        bool isLive = combat.Status == "active";
+        bool isLastHunt = combat.IsLastHunt && combat.TotalDamage > 0;
+        var root = new StackPanel();
+
+        // Header line
+        var hdr = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 5) };
+        if (!_clickThrough)
+        {
+            var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var subBg = NornPalette.SubtlePillBg(ghostText);
+
+            var onlyBtn = NornPalette.MakeClickablePill(
+                st.DpsOnly ? "FULL" : "ONLY",
+                st.DpsOnly ? NornPalette.Sky100 : NornPalette.Slate100,
+                st.DpsOnly ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : subBg,
+                ghostText,
+                () =>
+                {
+                    if (compact)
+                        _ = _client.PostConfigAsync(new { dpsOnly = !st.DpsOnly, showDps = true });
+                    else
+                        _ = _client.PostConfigAsync(new { compact = true, dpsOnly = true, showDps = true });
+                },
+                st.DpsOnly ? "Exit DPS-Only mode" : "Switch to ultra-compact DPS-Only mode",
+                fontSize: 8.5,
+                padding: new Thickness(5, 1.5, 5, 1.5));
+            onlyBtn.Margin = new Thickness(0, 0, 4, 0);
+            btns.Children.Add(onlyBtn);
+
+            var rstBtn = NornPalette.MakeClickablePill(
+                "↺",
+                NornPalette.Slate100,
+                subBg,
+                ghostText,
+                () => _ = _client.ResetDpsAsync(),
+                "Reset combat DPS parse",
+                fontSize: 9.5,
+                padding: new Thickness(5, 1, 5, 1));
+            rstBtn.Margin = new Thickness(0, 0, 4, 0);
+            btns.Children.Add(rstBtn);
+
+            btns.Children.Add(NornPalette.MakeClickablePill(
+                combat.Enabled ? "ON" : "OFF",
+                combat.Enabled ? NornPalette.Emerald200 : NornPalette.Slate300,
+                combat.Enabled
+                    ? NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 185 : 55), 16, 185, 129))
+                    : subBg,
+                ghostText,
+                () => _ = _client.PostConfigAsync(new { dpsEnabled = !combat.Enabled }),
+                combat.Enabled ? "Pause observer (restores stock bytes)" : "Enable live DPS observer",
+                fontSize: 8.5,
+                padding: new Thickness(5, 1.5, 5, 1.5)));
+
+            DockPanel.SetDock(btns, Dock.Right);
+            hdr.Children.Add(btns);
+        }
+
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var dotColor = combat.InCombat
+            ? NornPalette.Emerald400
+            : (isLastHunt ? NornPalette.Amber400 : (isLive ? NornPalette.Sky400 : (combat.Status == "error" ? NornPalette.Rose500 : NornPalette.Slate500)));
+        left.Children.Add(new Ellipse
+        {
+            Width = 6,
+            Height = 6,
+            Fill = dotColor,
+            Margin = new Thickness(0, 0, 5, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        left.Children.Add(new NornText
+        {
+            Text = "DPS",
+            FontFamily = NornPalette.FontDisplay,
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.Slate200,
+            GhostOutline = ghostText,
+            Margin = new Thickness(0, 0, 5, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        if (isLastHunt)
+        {
+            var lh = NornPalette.MakePill(
+                "LAST HUNT",
+                NornPalette.Amber200,
+                NornPalette.Freeze(Color.FromArgb(75, 245, 158, 11)),
+                ghostText,
+                fontSize: 8,
+                padding: new Thickness(5, 1, 5, 1));
+            lh.Margin = new Thickness(0, 0, 5, 0);
+            if (!string.IsNullOrEmpty(combat.LastHuntMission))
+                lh.ToolTip = $"Frozen final parse from {combat.LastHuntMission}";
+            left.Children.Add(lh);
+        }
+        left.Children.Add(new NornText
+        {
+            Text = NornPalette.FormatTimer(combat.ElapsedSec),
+            FontFamily = NornPalette.FontMono,
+            FontSize = 10,
+            Foreground = NornPalette.Muted(ghostText),
+            GhostOutline = ghostText,
+            Margin = new Thickness(0, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        if (combat.TotalDamage > 0)
+        {
+            left.Children.Add(new NornText
+            {
+                Text = $"{NornPalette.FormatCompactNum(combat.TotalDamage)} · {Math.Round(combat.PartyDps)}/s",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Amber300,
+                GhostOutline = ghostText,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+        hdr.Children.Add(left);
+        root.Children.Add(hdr);
+
+        // Member rows
+        var members = combat.Members ?? new List<DpsMember>();
+        if (members.Count == 0)
+        {
+            var emptyDock = new DockPanel { LastChildFill = true };
+            var hint = new NornText
+            {
+                Text = "Hit an Aragami",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9.5,
+                Foreground = NornPalette.Faint(ghostText),
+                GhostOutline = ghostText,
+            };
+            DockPanel.SetDock(hint, Dock.Right);
+            emptyDock.Children.Add(hint);
+            emptyDock.Children.Add(new NornText
+            {
+                Text = string.IsNullOrEmpty(combat.Detail) ? "Waiting for GE2RB.exe" : combat.Detail,
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9.5,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+            });
+            root.Children.Add(new Border
+            {
+                Background = NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 110 : 12), 0, 0, 0)),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(8, 5, 8, 5),
+                Child = emptyDock,
+            });
+        }
+        else
+        {
+            long maxDmg = Math.Max(1, members.Max(m => m.TotalDamage));
+            double approxRowW = compact ? (st.DpsOnly ? 298 : 310) : 398;
+
+            for (int idx = 0; idx < members.Count; idx++)
+            {
+                var m = members[idx];
+                double barPct = combat.TotalDamage > 0 ? Math.Max(0.04, (double)m.TotalDamage / maxDmg) : 0;
+                int bladePct = m.TotalDamage > 0 ? (int)Math.Round(m.BladeDamage * 100.0 / m.TotalDamage) : 0;
+
+                var rowContainer = new Border
+                {
+                    Background = NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 115 : 14), 0, 0, 0)),
+                    CornerRadius = new CornerRadius(4),
+                    Margin = new Thickness(0, 0, 0, 3),
+                    ClipToBounds = true,
+                };
+                var rowGrid = new Grid();
+
+                if (barPct > 0)
+                {
+                    var barGrad = new LinearGradientBrush(
+                        NornPalette.FromHex(m.Color, 82).Color,
+                        NornPalette.FromHex(m.Color, 22).Color,
+                        0);
+                    barGrad.Freeze();
+                    rowGrid.Children.Add(new Border
+                    {
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Width = approxRowW * barPct,
+                        Background = barGrad,
+                        BorderBrush = NornPalette.FromHex(m.Color, 205),
+                        BorderThickness = new Thickness(0, 0, 2, 0),
+                    });
+                }
+
+                var rowStack = new StackPanel { Margin = new Thickness(7, 3.5, 7, 3.5) };
+                var topLine = new DockPanel { LastChildFill = true };
+
+                var rightNums = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                rightNums.Children.Add(new NornText
+                {
+                    Text = NornPalette.FormatCompactNum(m.TotalDamage),
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = NornPalette.White,
+                    GhostOutline = ghostText,
+                    Margin = new Thickness(0, 0, 7, 0),
+                });
+                rightNums.Children.Add(new NornText
+                {
+                    Text = $"{Math.Round(m.Dps)}/s",
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 10,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = NornPalette.Amber200,
+                    GhostOutline = ghostText,
+                    Width = 44,
+                    TextAlignment = TextAlignment.Right,
+                    Margin = new Thickness(0, 0, 6, 0),
+                });
+                rightNums.Children.Add(new NornText
+                {
+                    Text = $"{m.SharePct:0}%",
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 9,
+                    Foreground = NornPalette.Slate300,
+                    GhostOutline = ghostText,
+                    Width = 28,
+                    TextAlignment = TextAlignment.Right,
+                });
+                DockPanel.SetDock(rightNums, Dock.Right);
+                topLine.Children.Add(rightNums);
+
+                var leftName = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                leftName.Children.Add(new NornText
+                {
+                    Text = (idx + 1).ToString(CultureInfo.InvariantCulture),
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 9,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = NornPalette.FromHex(m.Color),
+                    GhostOutline = ghostText,
+                    Width = 12,
+                });
+                leftName.Children.Add(new NornText
+                {
+                    Text = m.Name,
+                    FontFamily = NornPalette.FontDisplay,
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = NornPalette.White,
+                    GhostOutline = ghostText,
+                    MaxWidth = 118,
+                });
+                if (m.IsLocal)
+                {
+                    var you = NornPalette.MakePill(
+                        "YOU",
+                        NornPalette.Slate200,
+                        NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
+                        ghostText,
+                        fontSize: 8,
+                        padding: new Thickness(4, 0.5, 4, 0.5));
+                    you.Margin = new Thickness(5, 0, 0, 0);
+                    leftName.Children.Add(you);
+                }
+                topLine.Children.Add(leftName);
+                rowStack.Children.Add(topLine);
+
+                if (!compact && m.Hits > 0)
+                {
+                    var sub = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 1, 0, 0) };
+                    var rSub = new NornText
+                    {
+                        Text = $"Max {NornPalette.FormatCompactNum(m.MaxHit)} · {m.Hits} hits",
+                        FontFamily = NornPalette.FontMono,
+                        FontSize = 8.5,
+                        Foreground = NornPalette.Muted(ghostText),
+                        GhostOutline = ghostText,
+                    };
+                    DockPanel.SetDock(rSub, Dock.Right);
+                    sub.Children.Add(rSub);
+                    sub.Children.Add(new NornText
+                    {
+                        Text = $"B:{bladePct}% · G:{100 - bladePct}% · Crit {m.CritRatePct:0}%",
+                        FontFamily = NornPalette.FontMono,
+                        FontSize = 8.5,
+                        Foreground = NornPalette.Muted(ghostText),
+                        GhostOutline = ghostText,
+                    });
+                    rowStack.Children.Add(sub);
+                }
+
+                rowGrid.Children.Add(rowStack);
+                rowContainer.Child = rowGrid;
+                root.Children.Add(rowContainer);
+            }
+        }
+
+        return root;
+    }
+
+    // =========================================================================
+    // COMBAT MICRO-HUD BODY
+    // =========================================================================
+    private void RenderCombatBody(TelemetryState st, bool ghostText)
+    {
+        BodyScroll.Padding = new Thickness(9, 7, 9, 7);
+        BodyStack.Children.Clear();
+
+        if (st.ShowDps || st.DpsOnly)
+        {
+            BodyStack.Children.Add(BuildDpsSection(st, compact: true, ghostText));
+        }
+
+        if (st.DpsOnly) return;
+
+        var b = st.Briefing;
+        if (b == null) return;
+
+        BodyStack.Children.Add(new Border
+        {
+            Height = 1,
+            Background = NornPalette.Divider,
+            Margin = new Thickness(0, 6, 0, 6),
+        });
+
+        // Sub-strip: Blade · Gun + defeated + Small toggle
+        var subStrip = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 6) };
+        if (!_clickThrough && (b.HiddenSmallCount > 0 || st.ShowSmallEnemies))
+        {
+            var smallBtn = NornPalette.MakeClickablePill(
+                st.ShowSmallEnemies ? "All ON" : $"+{b.HiddenSmallCount} Small",
+                st.ShowSmallEnemies ? NornPalette.Sky100 : NornPalette.Slate100,
+                st.ShowSmallEnemies ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                () => _ = _client.PostConfigAsync(new { showSmallEnemies = !st.ShowSmallEnemies }),
+                "Show or hide Small Aragami mobs",
+                fontSize: 8.5,
+                padding: new Thickness(5, 1.5, 5, 1.5));
+            DockPanel.SetDock(smallBtn, Dock.Right);
+            subStrip.Children.Add(smallBtn);
+        }
+
+        var gearSp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        gearSp.Children.Add(new NornText
+        {
+            Text = st.Blade,
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            Foreground = NornPalette.Amber300,
+            GhostOutline = ghostText,
+        });
+        gearSp.Children.Add(new NornText
+        {
+            Text = " · ",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            Foreground = NornPalette.Faint(ghostText),
+            GhostOutline = ghostText,
+        });
+        gearSp.Children.Add(new NornText
+        {
+            Text = st.Gun,
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            Foreground = NornPalette.Sky300,
+            GhostOutline = ghostText,
+        });
+        if (b.DefeatedCount > 0)
+        {
+            gearSp.Children.Add(new NornText
+            {
+                Text = $"  {b.DefeatedCount} down",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9,
+                Foreground = NornPalette.Emerald400,
+                GhostOutline = ghostText,
+            });
+        }
+        subStrip.Children.Add(gearSp);
+        BodyStack.Children.Add(subStrip);
+
+        if (b.AllDefeatedInField)
+        {
+            BodyStack.Children.Add(new NornText
+            {
+                Text = $"ALL TARGETS DEFEATED · {b.DefeatedCount} DOWN",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Emerald300,
+                GhostOutline = ghostText,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 6, 0, 4),
+            });
+        }
+        else if (b.Targets.Count == 0)
+        {
+            BodyStack.Children.Add(new NornText
+            {
+                Text = "No Aragami targets linked.",
+                FontSize = 10.5,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 6, 0, 4),
+            });
+        }
+        else
+        {
+            foreach (var t in b.Targets)
+            {
+                BodyStack.Children.Add(BuildCombatTargetRow(t, ghostText));
+            }
+        }
+    }
+
+    private static UIElement BuildCombatTargetRow(BriefingTarget t, bool ghostText)
+    {
+        var railBrush = t.Enraged
+            ? NornPalette.Rose500
+            : (t.AutoSwitched ? NornPalette.Amber400 : NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)));
+
+        var outer = new Border
+        {
+            BorderBrush = railBrush,
+            BorderThickness = new Thickness(2, 0, 0, 0),
+            Background = t.Enraged ? NornPalette.Freeze(Color.FromArgb(28, 244, 63, 94)) : Brushes.Transparent,
+            Padding = new Thickness(8, 3, 4, 3),
+            Margin = new Thickness(0, 0, 0, 5),
+        };
+        var sp = new StackPanel();
+
+        // Line 1: Name + Tag + Enraged/State + Element Short Codes
+        var line1 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 2) };
+        if (t.Weaknesses.Count > 0)
+        {
+            var els = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var w in t.Weaknesses.Take(3))
+            {
+                var (code, _, fg, _) = NornPalette.ElementStyle(w);
+                els.Children.Add(new NornText
+                {
+                    Text = code,
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 9,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = fg,
+                    GhostOutline = ghostText,
+                    Margin = new Thickness(5, 0, 0, 0),
+                });
+            }
+            DockPanel.SetDock(els, Dock.Right);
+            line1.Children.Add(els);
+        }
+
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(new NornText
+        {
+            Text = t.Name,
+            FontFamily = NornPalette.FontDisplay,
+            FontSize = 13,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.White,
+            GhostOutline = ghostText,
+            MaxWidth = 175,
+        });
+        if (!string.IsNullOrEmpty(t.InstanceTag))
+        {
+            var tg = NornPalette.MakePill(
+                t.InstanceTag,
+                NornPalette.Slate200,
+                NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
+                ghostText,
+                fontSize: 8.5,
+                padding: new Thickness(4, 0, 4, 0));
+            tg.Margin = new Thickness(5, 0, 0, 0);
+            left.Children.Add(tg);
+        }
+        if (t.Enraged)
+        {
+            left.Children.Add(new NornText
+            {
+                Text = "ENRGD",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Rose300,
+                GhostOutline = ghostText,
+                Margin = new Thickness(6, 0, 0, 0),
+            });
+        }
+        else if (t.AutoSwitched)
+        {
+            left.Children.Add(new NornText
+            {
+                Text = t.StateUsed,
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Amber300,
+                GhostOutline = ghostText,
+                Margin = new Thickness(6, 0, 0, 0),
+            });
+        }
+        line1.Children.Add(left);
+        sp.Children.Add(line1);
+
+        // Line 2: Combined Blade + Gun Weakpoints on ONE crisp line
+        var line2 = new WrapPanel();
+        var topBlades = t.BladeHits.Take(2).ToList();
+        var topGun = t.GunHits.FirstOrDefault();
+
+        if (topBlades.Count > 0)
+        {
+            line2.Children.Add(new NornText
+            {
+                Text = "⚔ ",
+                FontFamily = NornPalette.FontUi,
+                FontSize = 10,
+                Foreground = NornPalette.Amber300,
+                GhostOutline = ghostText,
+            });
+            for (int i = 0; i < topBlades.Count; i++)
+            {
+                var h = topBlades[i];
+                if (i > 0)
+                {
+                    line2.Children.Add(new NornText
+                    {
+                        Text = " · ",
+                        FontFamily = NornPalette.FontMono,
+                        FontSize = 10,
+                        Foreground = NornPalette.Faint(ghostText),
+                        GhostOutline = ghostText,
+                    });
+                }
+                int pct = h.DmgPct ?? 0;
+                var fg = pct >= 70 ? NornPalette.CritGold : (pct >= 50 ? NornPalette.Emerald300 : NornPalette.Slate200);
+                line2.Children.Add(new NornText
+                {
+                    Text = h.DmgPct.HasValue ? $"{h.Part} {h.DmgPct}%" : h.Part,
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 10,
+                    FontWeight = pct >= 50 ? FontWeights.Bold : FontWeights.Normal,
+                    Foreground = fg,
+                    GhostOutline = ghostText,
+                });
+            }
+        }
+        if (topBlades.Count > 0 && topGun != null)
+        {
+            line2.Children.Add(new NornText
+            {
+                Text = "  |  ",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                Foreground = NornPalette.Faint(ghostText),
+                GhostOutline = ghostText,
+            });
+        }
+        if (topGun != null)
+        {
+            int gpct = topGun.DmgPct ?? 0;
+            line2.Children.Add(new NornText
+            {
+                Text = "◎ ",
+                FontFamily = NornPalette.FontUi,
+                FontSize = 10,
+                Foreground = NornPalette.Sky400,
+                GhostOutline = ghostText,
+            });
+            line2.Children.Add(new NornText
+            {
+                Text = topGun.DmgPct.HasValue ? $"{topGun.Part} {topGun.DmgPct}%" : topGun.Part,
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                FontWeight = gpct >= 70 ? FontWeights.Bold : FontWeights.Normal,
+                Foreground = gpct >= 70 ? NornPalette.Sky200 : NornPalette.Sky300,
+                GhostOutline = ghostText,
+            });
+        }
+        sp.Children.Add(line2);
+        outer.Child = sp;
+        return outer;
+    }
+
+    // =========================================================================
+    // PREP / LOBBY BRIEFING BODY
+    // =========================================================================
+    private void RenderPrepBody(TelemetryState st, bool ghostText)
+    {
+        BodyScroll.Padding = new Thickness(11, 9, 11, 9);
+        BodyStack.Children.Clear();
+
+        // 1. Expanded DPS Meter
+        if (st.ShowDps)
+        {
+            BodyStack.Children.Add(BuildDpsSection(st, compact: false, ghostText));
+            BodyStack.Children.Add(new Border
+            {
+                Height = 1,
+                Background = NornPalette.Divider,
+                Margin = new Thickness(0, 8, 0, 9),
+            });
+        }
+
+        var b = st.Briefing;
+        var m = b?.Mission;
+        if (b == null || m == null)
+        {
+            BodyStack.Children.Add(new NornText
+            {
+                Text = "Connecting to NORN tactical database...",
+                FontSize = 11.5,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 14, 0, 14),
+            });
+            return;
+        }
+
+        // 2. Mission Header + Angled Flagship Cut-In Banner
+        var mHeader = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 10) };
+        if (b.Flagship != null)
+        {
+            var banner = BuildFlagshipCutIn(b.Flagship, RenderAll);
+            DockPanel.SetDock(banner, Dock.Right);
+            mHeader.Children.Add(banner);
+        }
+
+        var mInfo = new StackPanel { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        var metaSp = new StackPanel { Orientation = Orientation.Horizontal };
+        metaSp.Children.Add(new NornText
+        {
+            Text = $"{m.RankLabel} {m.Category}",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.Sky300,
+            GhostOutline = ghostText,
+        });
+        if (m.IsSurvival)
+        {
+            metaSp.Children.Add(new NornText
+            {
+                Text = m.SurvivalPhase > 0 ? $" · PHASE {m.SurvivalPhase}/{m.SurvivalTotal}" : $" · {m.SurvivalTotal}P SURVIVAL",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Amber300,
+                GhostOutline = ghostText,
+            });
+        }
+        if (st.Field?.InField == true)
+        {
+            metaSp.Children.Add(new NornText
+            {
+                Text = " · IN FIELD",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Emerald300,
+                GhostOutline = ghostText,
+            });
+        }
+        mInfo.Children.Add(metaSp);
+        mInfo.Children.Add(new NornText
+        {
+            Text = m.Title,
+            FontFamily = NornPalette.FontDisplay,
+            FontSize = 18,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.White,
+            GhostOutline = ghostText,
+            Margin = new Thickness(0, 1, 0, 1),
+        });
+        mInfo.Children.Add(new NornText
+        {
+            Text = m.Field,
+            FontSize = 11,
+            Foreground = NornPalette.Muted(ghostText),
+            GhostOutline = ghostText,
+        });
+        mHeader.Children.Add(mInfo);
+        BodyStack.Children.Add(mHeader);
+
+        if (b.TotalTargets == 0)
+        {
+            BodyStack.Children.Add(new NornText
+            {
+                Text = "Training / cutscene mission — no Aragami combat dossier linked.",
+                FontSize = 11.5,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 12, 0, 12),
+            });
+            return;
+        }
+
+        // 3. Crimson-Rail Loadout Summary (WEAK / DEF / DMG / Blood Art)
+        var loadoutOuter = new Border
+        {
+            BorderBrush = NornPalette.Freeze(Color.FromArgb(220, 230, 57, 70)),
+            BorderThickness = new Thickness(2, 0, 0, 0),
+            Padding = new Thickness(9, 1, 0, 1),
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        var loadoutStack = new StackPanel();
+
+        // WEAK row
+        var weakRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 5) };
+        var weakLbl = new NornText
+        {
+            Text = "WEAK",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.Emerald400,
+            GhostOutline = ghostText,
+            Width = 44,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(weakLbl, Dock.Left);
+        weakRow.Children.Add(weakLbl);
+        var weakWrap = new WrapPanel();
+        if (b.BestElements.Count > 0)
+        {
+            foreach (var rec in b.BestElements.Take(3))
+            {
+                var (_, _, fg, bg) = NornPalette.ElementStyle(rec.Element);
+                string resTag = rec.Resist > 0 ? $" (-{rec.Resist})" : "";
+                var pill = NornPalette.MakePill(
+                    $"{rec.Element} {rec.Weak}/{b.TotalTargets}{resTag}",
+                    fg,
+                    bg,
+                    ghostText,
+                    fontSize: 10,
+                    padding: new Thickness(6, 1.5, 6, 1.5));
+                pill.Margin = new Thickness(0, 0, 5, 3);
+                weakWrap.Children.Add(pill);
+            }
+        }
+        else
+        {
+            weakWrap.Children.Add(new NornText
+            {
+                Text = "Non-Elemental",
+                FontSize = 11,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+            });
+        }
+        weakRow.Children.Add(weakWrap);
+        loadoutStack.Children.Add(weakRow);
+
+        // DEF row
+        var defRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 5) };
+        var defLbl = new NornText
+        {
+            Text = "DEF",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.Rose300,
+            GhostOutline = ghostText,
+            Width = 44,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(defLbl, Dock.Left);
+        defRow.Children.Add(defLbl);
+        var defWrap = new WrapPanel();
+        if (b.Incoming.Count > 0)
+        {
+            foreach (var inc in b.Incoming)
+            {
+                var (code, _, fg, bg) = NornPalette.ElementStyle(inc.Element);
+                var pill = NornPalette.MakePill(code, fg, bg, ghostText, fontSize: 9.5, padding: new Thickness(6, 1.5, 6, 1.5));
+                pill.Margin = new Thickness(0, 0, 5, 3);
+                defWrap.Children.Add(pill);
+            }
+        }
+        else
+        {
+            defWrap.Children.Add(new NornText
+            {
+                Text = "Physical only",
+                FontSize = 11,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+            });
+        }
+        defRow.Children.Add(defWrap);
+        loadoutStack.Children.Add(defRow);
+
+        // DMG row
+        var dmgRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 5) };
+        var dmgLbl = new NornText
+        {
+            Text = "DMG",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.Muted(ghostText),
+            GhostOutline = ghostText,
+            Width = 44,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(dmgLbl, Dock.Left);
+        dmgRow.Children.Add(dmgLbl);
+        var dmgWrap = new WrapPanel();
+        foreach (var pt in b.PhysicalTypes)
+        {
+            var (lbl, fg, bg) = NornPalette.PhysicalStyle(pt.Type);
+            var pill = NornPalette.MakePill(lbl, fg, bg, ghostText, fontSize: 9.5, padding: new Thickness(6, 1.5, 6, 1.5));
+            pill.Margin = new Thickness(0, 0, 5, 3);
+            dmgWrap.Children.Add(pill);
+        }
+        dmgRow.Children.Add(dmgWrap);
+        loadoutStack.Children.Add(dmgRow);
+
+        // Recommended Blood Art
+        if (b.RecommendedArt != null)
+        {
+            var artSp = new StackPanel { Margin = new Thickness(0, 2, 0, 0) };
+            var artTop = new StackPanel { Orientation = Orientation.Horizontal };
+            artTop.Children.Add(new NornText
+            {
+                Text = $"★ {b.RecommendedArt.Name}",
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = NornPalette.Amber200,
+                GhostOutline = ghostText,
+            });
+            if (!string.IsNullOrEmpty(b.RecommendedArt.Role))
+            {
+                artTop.Children.Add(new NornText
+                {
+                    Text = $" · {b.RecommendedArt.Role}",
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 9,
+                    Foreground = NornPalette.Amber300,
+                    GhostOutline = ghostText,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                });
+            }
+            artSp.Children.Add(artTop);
+            if (!string.IsNullOrEmpty(b.RecommendedArt.Reason))
+            {
+                artSp.Children.Add(new NornText
+                {
+                    Text = b.RecommendedArt.Reason,
+                    FontSize = 10,
+                    Foreground = NornPalette.Muted(ghostText),
+                    GhostOutline = ghostText,
+                    Wrap = true,
+                    Margin = new Thickness(0, 1, 0, 0),
+                });
+            }
+            loadoutStack.Children.Add(artSp);
+        }
+
+        loadoutOuter.Child = loadoutStack;
+        BodyStack.Children.Add(loadoutOuter);
+
+        // 4. WHERE TO HIT Section
+        BodyStack.Children.Add(new Border
+        {
+            Height = 1,
+            Background = NornPalette.Divider,
+            Margin = new Thickness(0, 0, 0, 7),
+        });
+
+        var wthHeader = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 7) };
+        if (b.HiddenSmallCount > 0 || st.ShowSmallEnemies)
+        {
+            var smallBtn = NornPalette.MakeClickablePill(
+                st.ShowSmallEnemies ? "All ON" : $"+{b.HiddenSmallCount} Small",
+                st.ShowSmallEnemies ? NornPalette.Sky100 : NornPalette.Slate100,
+                st.ShowSmallEnemies ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                () => _ = _client.PostConfigAsync(new { showSmallEnemies = !st.ShowSmallEnemies }),
+                "Show or hide Small Aragami mobs",
+                fontSize: 9,
+                padding: new Thickness(6, 2, 6, 2));
+            DockPanel.SetDock(smallBtn, Dock.Right);
+            wthHeader.Children.Add(smallBtn);
+        }
+        wthHeader.Children.Add(new NornText
+        {
+            Text = $"WHERE TO HIT · {st.Blade.ToUpperInvariant()} + {st.Gun.ToUpperInvariant()}",
+            FontFamily = NornPalette.FontDisplay,
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.Gold,
+            GhostOutline = ghostText,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        BodyStack.Children.Add(wthHeader);
+
+        if (b.AllDefeatedInField)
+        {
+            BodyStack.Children.Add(new NornText
+            {
+                Text = $"ALL TARGETS DEFEATED · {b.DefeatedCount} DOWN",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Emerald300,
+                GhostOutline = ghostText,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 8, 0, 6),
+            });
+        }
+        else
+        {
+            foreach (var t in b.Targets)
+            {
+                BodyStack.Children.Add(BuildPrepTargetRow(t, ghostText));
+            }
+        }
+    }
+
+    private static UIElement BuildFlagshipCutIn(BriefingFlagship f, Action onImageReady)
+    {
+        var (_, elColor, _, _) = NornPalette.ElementStyle(f.PrimaryElement);
+        var host = new Grid
+        {
+            Width = 132,
+            Height = 50,
+            Clip = new PathGeometry(new[]
+            {
+                new PathFigure(
+                    new Point(10, 0),
+                    new PathSegment[]
+                    {
+                        new LineSegment(new Point(132, 0), true),
+                        new LineSegment(new Point(132, 50), true),
+                        new LineSegment(new Point(0, 50), true),
+                        new LineSegment(new Point(0, 36), true),
+                    },
+                    closed: true),
+            }),
+        };
+
+        var grad = new LinearGradientBrush(Color.FromArgb(80, elColor.R, elColor.G, elColor.B), Color.FromRgb(13, 20, 31), 35);
+        grad.Freeze();
+        host.Children.Add(new Border { Background = grad });
+
+        var bmp = NornPalette.LoadCachedImage(f.ImagePath, f.ImageUrl, onImageReady);
+        if (bmp != null)
+        {
+            host.Children.Add(new Image
+            {
+                Source = bmp,
+                Stretch = Stretch.UniformToFill,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+
+        // Bottom vignette overlay
+        var vig = new LinearGradientBrush(Color.FromArgb(30, 7, 10, 16), Color.FromArgb(235, 7, 10, 16), 90);
+        vig.Freeze();
+        host.Children.Add(new Border { Background = vig });
+
+        // Left angled element rail
+        var railGrad = new LinearGradientBrush(Color.FromRgb(242, 183, 5), elColor, 90);
+        railGrad.Freeze();
+        host.Children.Add(new Border
+        {
+            Width = 3,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Background = railGrad,
+        });
+
+        if (f.ExtraCount > 0)
+        {
+            var extra = NornPalette.MakePill(
+                $"+{f.ExtraCount}",
+                NornPalette.Amber300,
+                NornPalette.Freeze(Color.FromArgb(195, 0, 0, 0)),
+                ghostText: false,
+                fontSize: 8.5,
+                padding: new Thickness(4, 0.5, 4, 0.5));
+            extra.HorizontalAlignment = HorizontalAlignment.Right;
+            extra.VerticalAlignment = VerticalAlignment.Top;
+            extra.Margin = new Thickness(0, 2, 3, 0);
+            host.Children.Add(extra);
+        }
+
+        var bottomName = new NornText
+        {
+            Text = f.Name,
+            FontFamily = NornPalette.FontDisplay,
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.White,
+            GhostOutline = true,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(8, 0, 6, 2),
+        };
+        host.Children.Add(bottomName);
+        return host;
+    }
+
+    private static UIElement BuildPrepTargetRow(BriefingTarget t, bool ghostText)
+    {
+        var railBrush = t.Enraged
+            ? NornPalette.Rose500
+            : (t.AutoSwitched ? NornPalette.Amber400 : NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)));
+
+        var outer = new Border
+        {
+            BorderBrush = railBrush,
+            BorderThickness = new Thickness(2, 0, 0, 0),
+            Background = t.Enraged ? NornPalette.Freeze(Color.FromArgb(26, 244, 63, 94)) : Brushes.Transparent,
+            Padding = new Thickness(9, 4, 4, 4),
+            Margin = new Thickness(0, 0, 0, 7),
+        };
+        var sp = new StackPanel();
+
+        // Title + Weaknesses + Size/State
+        var top = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
+        var sizeState = new NornText
+        {
+            Text = $"{t.Size} · {t.StateUsed}",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            FontWeight = t.AutoSwitched ? FontWeights.Bold : FontWeights.Normal,
+            Foreground = t.AutoSwitched ? (t.Enraged ? NornPalette.Rose300 : NornPalette.Amber300) : NornPalette.Faint(ghostText),
+            GhostOutline = ghostText,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(sizeState, Dock.Right);
+        top.Children.Add(sizeState);
+
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(new NornText
+        {
+            Text = t.Name,
+            FontFamily = NornPalette.FontDisplay,
+            FontSize = 14,
+            FontWeight = FontWeights.Bold,
+            Foreground = NornPalette.White,
+            GhostOutline = ghostText,
+            MaxWidth = 175,
+        });
+        if (!string.IsNullOrEmpty(t.InstanceTag))
+        {
+            var tg = NornPalette.MakePill(t.InstanceTag, NornPalette.Slate200, NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)), ghostText, 8.5);
+            tg.Margin = new Thickness(5, 0, 0, 0);
+            left.Children.Add(tg);
+        }
+        foreach (var w in t.Weaknesses.Take(3))
+        {
+            var (code, _, fg, bg) = NornPalette.ElementStyle(w);
+            var wp = NornPalette.MakePill(code, fg, bg, ghostText, fontSize: 8.5, padding: new Thickness(5, 1, 5, 1));
+            wp.Margin = new Thickness(5, 0, 0, 0);
+            left.Children.Add(wp);
+        }
+        top.Children.Add(left);
+        sp.Children.Add(top);
+
+        // BLADE hits
+        if (t.BladeHits.Count > 0)
+        {
+            var bRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 3) };
+            var lbl = new NornText
+            {
+                Text = "BLADE",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Amber300,
+                GhostOutline = ghostText,
+                Width = 42,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            DockPanel.SetDock(lbl, Dock.Left);
+            bRow.Children.Add(lbl);
+            var wrap = new WrapPanel();
+            foreach (var h in t.BladeHits.Take(3))
+            {
+                int pct = h.DmgPct ?? 0;
+                var bg = pct >= 70
+                    ? NornPalette.Freeze(Color.FromArgb(75, 230, 57, 70))
+                    : (pct >= 50 ? NornPalette.Freeze(Color.FromArgb(52, 16, 185, 129)) : NornPalette.SubtlePillBg(ghostText));
+                var fg = pct >= 70 ? NornPalette.CritGold : (pct >= 50 ? NornPalette.Emerald200 : NornPalette.Slate200);
+                string txt = h.DmgPct.HasValue ? $"{h.Part} {h.Type.ToUpperInvariant()} {h.DmgPct}%" : $"{h.Part} {h.Type.ToUpperInvariant()}";
+                var pill = NornPalette.MakePill(txt, fg, bg, ghostText, fontSize: 9.5, weight: pct >= 50 ? FontWeights.Bold : FontWeights.Normal);
+                pill.Margin = new Thickness(0, 0, 4, 2);
+                wrap.Children.Add(pill);
+            }
+            bRow.Children.Add(wrap);
+            sp.Children.Add(bRow);
+        }
+
+        // GUN hits
+        if (t.GunHits.Count > 0)
+        {
+            var gRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 3) };
+            var lbl = new NornText
+            {
+                Text = "GUN",
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Sky300,
+                GhostOutline = ghostText,
+                Width = 42,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            DockPanel.SetDock(lbl, Dock.Left);
+            gRow.Children.Add(lbl);
+            var wrap = new WrapPanel();
+            foreach (var h in t.GunHits.Take(2))
+            {
+                int pct = h.DmgPct ?? 0;
+                var bg = pct >= 70 ? NornPalette.Freeze(Color.FromArgb(62, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText);
+                var fg = pct >= 70 ? NornPalette.Sky100 : NornPalette.Sky200;
+                string txt = h.DmgPct.HasValue ? $"{h.Part} {h.Type.ToUpperInvariant()} {h.DmgPct}%" : $"{h.Part} {h.Type.ToUpperInvariant()}";
+                var pill = NornPalette.MakePill(txt, fg, bg, ghostText, fontSize: 9.5, weight: pct >= 70 ? FontWeights.Bold : FontWeights.Normal);
+                pill.Margin = new Thickness(0, 0, 4, 2);
+                wrap.Children.Add(pill);
+            }
+            gRow.Children.Add(wrap);
+            sp.Children.Add(gRow);
+        }
+
+        // AVOID + BONDS 1-liner
+        if (t.BladeAvoid.Count > 0 || t.Bonds.Count > 0)
+        {
+            var info = new WrapPanel { Margin = new Thickness(0, 1, 0, 0) };
+            if (t.BladeAvoid.Count > 0)
+            {
+                string avoidStr = string.Join(" · ", t.BladeAvoid.Select(x => $"{x.Part} {x.DmgPct}%"));
+                info.Children.Add(new NornText
+                {
+                    Text = $"AVOID {avoidStr}",
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 9,
+                    Foreground = NornPalette.Muted(ghostText),
+                    GhostOutline = ghostText,
+                    Margin = new Thickness(0, 0, 10, 0),
+                });
+            }
+            if (t.Bonds.Count > 0)
+            {
+                info.Children.Add(new NornText
+                {
+                    Text = $"BONDS {string.Join(" · ", t.Bonds)}",
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 9,
+                    Foreground = NornPalette.Amber200,
+                    GhostOutline = ghostText,
+                });
+            }
+            sp.Children.Add(info);
+        }
+
+        outer.Child = sp;
+        return outer;
+    }
+
+    private void RenderFooter(TelemetryState st, bool ghostText)
+    {
+        FooterLeftHost.Margin = new Thickness(0, 0, 10, 0);
+        FooterLeftHost.Child = new NornText
+        {
+            Text = st.StatusText,
+            FontFamily = NornPalette.FontMono,
+            FontSize = 8.5,
+            Foreground = NornPalette.Faint(ghostText),
+            GhostOutline = ghostText,
+            MaxWidth = 220,
+        };
+        FooterRightHost.Child = new NornText
+        {
+            Text = "F8 Mini · F9 Lock · F10 Hide",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 8.5,
+            Foreground = NornPalette.Faint(ghostText),
+            GhostOutline = ghostText,
+        };
+    }
+
+    // =========================================================================
+    // UI EVENTS & HOTKEYS
+    // =========================================================================
+    private void HeaderBorder_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_clickThrough) return;
+        try
+        {
+            DragMove();
+            _ = SavePositionAsync();
+        }
+        catch
+        {
+            // Ignore
+        }
+    }
+
+    private void GearLineBorder_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _gearOverrideOpen = !_gearOverrideOpen;
+        RenderAll();
+    }
+
+    private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_suppressUiEvents) return;
+        double val = Math.Round(e.NewValue, 2);
+        _state.Opacity = val;
+        OpacityPctText.Text = $"{Math.Round(val * 100)}%";
+        RenderAll();
+
+        var now = DateTime.UtcNow;
+        if ((now - _lastOpacityPost).TotalMilliseconds >= 80)
+        {
+            _lastOpacityPost = now;
+            _ = _client.PostConfigAsync(new { opacity = val });
+        }
+    }
+
+    private async void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        string q = SearchBox.Text.Trim();
+        _searchCts?.Cancel();
+        if (q.Length < 2)
+        {
+            _searchResults.Clear();
+            RenderSearchResults(_state.Opacity < 0.30);
+            return;
+        }
+        _searchCts = new CancellationTokenSource();
+        var ct = _searchCts.Token;
+        try
+        {
+            await Task.Delay(120, ct);
+            var hits = await _client.SearchMissionsAsync(q);
+            if (!ct.IsCancellationRequested)
+            {
+                _searchResults = hits;
+                RenderSearchResults(_state.Opacity < 0.30);
+            }
+        }
+        catch
+        {
+            // Cancelled or offline
+        }
+    }
+
+    private void SearchBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            _searchOpen = false;
+            RenderAll();
+        }
+        else if (e.Key == Key.Enter && _searchResults.Count > 0)
+        {
+            var first = _searchResults[0];
+            _searchOpen = false;
+            _searchResults.Clear();
+            SearchBox.Text = "";
+            _ = _client.SelectMissionAsync(first.Id);
+            RenderAll();
+        }
+    }
+
+    private void BladeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents || BladeCombo.SelectedItem is not string blade) return;
+        _ = _client.PostConfigAsync(new { blade, autoEquip = false });
+    }
+
+    private void GunCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents || GunCombo.SelectedItem is not string gun) return;
+        _ = _client.PostConfigAsync(new { gun, autoEquip = false });
     }
 
     private void ToggleClickThrough()
@@ -491,15 +2217,12 @@ public partial class MainWindow : Window
         {
             int style = GetWindowLong(_hwnd, GWL_EXSTYLE);
             if (_clickThrough)
-            {
                 SetWindowLong(_hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED | WS_EX_TRANSPARENT);
-            }
             else
-            {
                 SetWindowLong(_hwnd, GWL_EXSTYLE, (style | WS_EX_LAYERED) & ~WS_EX_TRANSPARENT);
-            }
         }
-        PostToWeb(new { type = "clickthrough", locked = _clickThrough });
+        _ = _client.PostConfigAsync(new { clickThrough = _clickThrough });
+        RenderAll();
     }
 
     private void ToggleHide()
@@ -515,48 +2238,20 @@ public partial class MainWindow : Window
             Show();
             Topmost = true;
             if (_hwnd != IntPtr.Zero)
-            {
                 SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            }
             _hpBarWindow?.EnsureTopmost();
         }
     }
 
-    private void PostToWeb(object payload)
+    private Task SavePositionAsync()
     {
-        if (!_webReady || HudWebView.CoreWebView2 == null)
+        return _client.PostConfigAsync(new
         {
-            return;
-        }
-        try
-        {
-            string json = JsonSerializer.Serialize(payload);
-            HudWebView.CoreWebView2.PostWebMessageAsString(json);
-        }
-        catch
-        {
-            // Ignore
-        }
-    }
-
-    private async Task SavePositionAsync()
-    {
-        try
-        {
-            var payload = JsonSerializer.Serialize(new
-            {
-                x = Math.Round(Left),
-                y = Math.Round(Top),
-                width = Math.Round(Width),
-                height = Math.Round(Height),
-            });
-            using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-            await Http.PostAsync($"{BridgeBase}/api/config", content);
-        }
-        catch
-        {
-            // Ignore if bridge shutting down
-        }
+            x = Math.Round(Left),
+            y = Math.Round(Top),
+            width = Math.Round(Width),
+            height = Math.Round(Height),
+        });
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -567,14 +2262,15 @@ public partial class MainWindow : Window
             if (id == HK_TOGGLE_COMPACT)
             {
                 if (_isHidden) ToggleHide();
-                ApplyLayoutSize(!_isCompact, _isDpsOnly);
-                PostToWeb(new { type = "toggle-compact" });
+                bool nextCompact = !_isCompact;
+                ApplyLayoutSize(nextCompact, _isDpsOnly);
+                _ = _client.PostConfigAsync(new { compact = nextCompact });
                 handled = true;
             }
             else if (id == HK_FORCE_RESCAN)
             {
                 if (_isHidden) ToggleHide();
-                PostToWeb(new { type = "force-rescan" });
+                _ = _client.RescanAsync(true);
                 handled = true;
             }
             else if (id == HK_CLICK_THROUGH)
@@ -594,15 +2290,15 @@ public partial class MainWindow : Window
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         _topmostTimer?.Stop();
+        _client.StateUpdated -= OnStateUpdated;
+
         try
         {
             _hpBarWindow?.Close();
             _hpBarWindow = null;
         }
-        catch
-        {
-            // Ignore
-        }
+        catch { }
+
         if (_hwnd != IntPtr.Zero)
         {
             UnregisterHotKey(_hwnd, HK_TOGGLE_COMPACT);
@@ -613,26 +2309,14 @@ public partial class MainWindow : Window
         _hwndSource?.RemoveHook(WndProc);
 
         // Guarantee clean unload of 32-bit observer DLL (restoring stock GE2RB bytes) before closing bridge
-        try
-        {
-            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(700));
-            Http.PostAsync($"{BridgeBase}/api/dps/detach", null, cts.Token).GetAwaiter().GetResult();
-        }
-        catch
-        {
-            // Ignore if bridge already stopped
-        }
+        _client.DetachDpsSync();
+        _client.Dispose();
 
         try
         {
             if (_bridgeProc != null && !_bridgeProc.HasExited)
-            {
                 _bridgeProc.Kill(entireProcessTree: true);
-            }
         }
-        catch
-        {
-            // Ignore cleanup errors
-        }
+        catch { }
     }
 }

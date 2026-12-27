@@ -1,21 +1,193 @@
 <Window x:Class="NornOverlayHost.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="NORN HUD // GE2:RB"
-        Icon="pack://application:,,,/norn_app.ico"
+        Icon="norn_app.ico"
         Width="436"
         Height="640"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
-        ResizeMode="NoResize"
         Topmost="True"
         ShowInTaskbar="True"
+        ResizeMode="NoResize"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
         Loaded="MainWindow_Loaded"
         Closing="MainWindow_Closing">
-    <Grid Background="Transparent">
-        <wv2:WebView2CompositionControl x:Name="HudWebView"
-                                        DefaultBackgroundColor="Transparent" />
+    <Grid Margin="5">
+        <Border x:Name="ShellBorder"
+                CornerRadius="10"
+                Background="#EA080B10"
+                BorderBrush="#18FFFFFF"
+                BorderThickness="1"
+                VerticalAlignment="Top"
+                MaxHeight="630"
+                ClipToBounds="True">
+            <DockPanel LastChildFill="True">
+                <!-- 1. Draggable Top Header -->
+                <Border x:Name="HeaderBorder"
+                        DockPanel.Dock="Top"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="0,0,0,1"
+                        Padding="10,7"
+                        Cursor="SizeAll"
+                        MouseLeftButtonDown="HeaderBorder_MouseLeftButtonDown">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel x:Name="HeaderRightButtons"
+                                    DockPanel.Dock="Right"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"/>
+                        <StackPanel x:Name="HeaderLeftContent"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- 2. Collapsible Settings Drawer (Prep only; persistent controls so slider never resets) -->
+                <Border x:Name="SettingsDrawer"
+                        DockPanel.Dock="Top"
+                        Visibility="Collapsed"
+                        Background="#98080B10"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="0,0,0,1"
+                        Padding="10,8">
+                    <StackPanel>
+                        <WrapPanel x:Name="SettingsButtonsWrap" Margin="0,0,0,6"/>
+                        <DockPanel LastChildFill="True">
+                            <TextBlock x:Name="OpacityLabelLeft"
+                                       DockPanel.Dock="Left"
+                                       Text="Glass Opacity"
+                                       FontFamily="Cascadia Code, Consolas"
+                                       FontSize="10"
+                                       Foreground="#CBD5E1"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+                            <TextBlock x:Name="OpacityPctText"
+                                       DockPanel.Dock="Right"
+                                       Text="92%"
+                                       Width="34"
+                                       TextAlignment="Right"
+                                       FontFamily="Cascadia Code, Consolas"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       Foreground="#F1F5F9"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0"/>
+                            <Slider x:Name="OpacitySlider"
+                                    Minimum="0"
+                                    Maximum="0.95"
+                                    TickFrequency="0.02"
+                                    IsSnapToTickEnabled="True"
+                                    VerticalAlignment="Center"
+                                    ValueChanged="OpacitySlider_ValueChanged"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. Collapsible Mission / Aragami Search Drawer (Prep only) -->
+                <Border x:Name="SearchDrawer"
+                        DockPanel.Dock="Top"
+                        Visibility="Collapsed"
+                        Background="#98080B10"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="0,0,0,1"
+                        Padding="10,8">
+                    <StackPanel>
+                        <TextBox x:Name="SearchBox"
+                                 Background="#B8000000"
+                                 Foreground="#F8FAFC"
+                                 CaretBrush="#E63946"
+                                 BorderBrush="#35FFFFFF"
+                                 BorderThickness="1"
+                                 Padding="8,4"
+                                 FontSize="12"
+                                 TextChanged="SearchBox_TextChanged"
+                                 KeyDown="SearchBox_KeyDown"/>
+                        <StackPanel x:Name="SearchResultsPanel" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. Prep Synced Gear Strip + Resisted Element Warning + Collapsible Override -->
+                <Border x:Name="GearSection"
+                        DockPanel.Dock="Top"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="0,0,0,1">
+                    <StackPanel>
+                        <Border x:Name="GearLineBorder"
+                                Background="Transparent"
+                                Padding="10,6"
+                                Cursor="Hand"
+                                MouseLeftButtonUp="GearLineBorder_MouseLeftButtonUp">
+                            <DockPanel LastChildFill="True">
+                                <StackPanel x:Name="GearRightHint"
+                                            DockPanel.Dock="Right"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center"/>
+                                <StackPanel x:Name="GearLeftSummary"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Prep-Mode Resisted Element Warning Banner -->
+                        <Border x:Name="ResistedAlertBorder"
+                                Visibility="Collapsed"
+                                Background="#38F59E0B"
+                                BorderBrush="#66FBBF24"
+                                BorderThickness="0,1,0,0"
+                                Padding="10,4">
+                            <DockPanel x:Name="ResistedAlertDock" LastChildFill="True"/>
+                        </Border>
+
+                        <!-- Manual Blade / Gun / State Override Controls -->
+                        <Border x:Name="GearOverrideDrawer"
+                                Visibility="Collapsed"
+                                Background="#65000000"
+                                BorderBrush="#14FFFFFF"
+                                BorderThickness="0,1,0,0"
+                                Padding="10,7">
+                            <WrapPanel VerticalAlignment="Center">
+                                <Border x:Name="AutoEquipBtnHost" Margin="0,0,6,4"/>
+                                <ComboBox x:Name="BladeCombo"
+                                          Style="{StaticResource NornComboStyle}"
+                                          Width="112"
+                                          Margin="0,0,6,4"
+                                          SelectionChanged="BladeCombo_SelectionChanged"/>
+                                <ComboBox x:Name="GunCombo"
+                                          Style="{StaticResource NornComboStyle}"
+                                          Width="82"
+                                          Margin="0,0,6,4"
+                                          SelectionChanged="GunCombo_SelectionChanged"/>
+                                <StackPanel x:Name="StateModeButtons"
+                                            Orientation="Horizontal"
+                                            Margin="0,0,0,4"
+                                            VerticalAlignment="Center"/>
+                            </WrapPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5. Whisper-Quiet Footer (Prep only) -->
+                <Border x:Name="FooterBorder"
+                        DockPanel.Dock="Bottom"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="0,1,0,0"
+                        Padding="10,5">
+                    <DockPanel LastChildFill="True">
+                        <Border x:Name="FooterRightHost" DockPanel.Dock="Right"/>
+                        <Border x:Name="FooterLeftHost"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- 6. Main Scrollable Body (Combat or Prep content) -->
+                <ScrollViewer x:Name="BodyScroll"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="10,8">
+                    <StackPanel x:Name="BodyStack"/>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>
