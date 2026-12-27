@@ -29,6 +29,9 @@ EVENT_FMT = "<IIiBBBB"
 WEAPON_BLADE = 1
 WEAPON_GUN = 2
 
+# The game reports a hit slightly before the enemy loses HP, so each side waits this long for the other
+HP_MATCH_WINDOW_SEC = 0.65
+
 # Local player in the overlay's accent blue; teammates avoid red, gold and green, which carry other meanings
 LOCAL_COLOR = "#38BDF8"
 TEAM_COLORS = ["#A78BFA", "#E879F9", "#94A3B8"]
@@ -46,6 +49,20 @@ class MemberStats:
     first_hit_ts: Optional[float] = None
     last_hit_ts: Optional[float] = None
     recent_hits: deque = field(default_factory=deque)  # (wall_ts, damage)
+
+
+@dataclass
+class PendingHit:
+    """A reported hit still waiting for (the rest of) its HP drop."""
+
+    since: float
+    seq: int
+    remaining: int
+    slot: int
+    weapon: int
+    tier: int
+    counted: int = 0
+    feed: Optional[dict] = None
 
 
 class Ge2rbDpsTracker:
@@ -76,6 +93,7 @@ class Ge2rbDpsTracker:
         self.last_hunt_mission: str = ""
         self._hp_credit_rem: int = 0
         self._hp_credit_ts: float = 0.0
+        self._pending_hits: deque[PendingHit] = deque()
         self._dirty: bool = True
 
     def set_enabled(self, enabled: bool):
@@ -97,8 +115,10 @@ class Ge2rbDpsTracker:
         self.recent_feed.clear()
         self.is_last_hunt = False
         self.last_hunt_mission = ""
-        self._hp_credit_rem = 0
-        self._hp_credit_ts = 0.0
+        if reason == "manual":
+            self._hp_credit_rem = 0
+            self._hp_credit_ts = 0.0
+            self._pending_hits.clear()
         self._dirty = True
         if reason != "manual":
             self._attach_detail = f"Live · New hunt ({reason})"
@@ -280,8 +300,9 @@ class Ge2rbDpsTracker:
         drain_state_changed: bool = False,
     ) -> bool:
         """
-        Processes combat damage events, filtering out dead-corpse devours & overkill inflation
-        against real living EnemyObject HP drops, and preserving Last Hunt parse in the lobby.
+        Processes combat damage events, matching them with real living EnemyObject HP drops (which may
+        arrive a little later) to filter out dead-corpse devours & overkill inflation, and preserving
+        Last Hunt parse in the lobby.
         """
         changed = self._dirty or drain_state_changed
         self._dirty = False
@@ -311,85 +332,25 @@ class Ge2rbDpsTracker:
         now = time.time()
         mono = time.monotonic()
 
-        # Maintain short-lived living-enemy HP-drop credit so overkill & corpse-devour hits are cleanly filtered
-        if in_field and field_hp_drop is not None:
-            if (mono - self._hp_credit_ts) > 0.65:
-                self._hp_credit_rem = 0
-            if field_hp_drop > 0:
-                self._hp_credit_rem += int(field_hp_drop)
-                self._hp_credit_ts = mono
-        elif not in_field:
+        if not in_field:
+            # Ignore stray non-field hits while keeping Last Hunt frozen
             self._hp_credit_rem = 0
-
-        if drained_batch:
-            if not in_field:
-                # Ignore stray non-field hits while keeping Last Hunt frozen
-                drained_batch = []
-            elif field_hp_drop is not None:
-                raw_total = sum(d for _, d, _, _, _ in drained_batch)
-                if self._hp_credit_rem <= 0:
-                    # Zero living Aragami lost HP -> dead-corpse / devour phantom damage -> skip!
-                    drained_batch = []
-                elif raw_total > self._hp_credit_rem:
-                    # Overkill or mixed kill+corpse hit -> clamp proportionally to exact living HP dealt!
-                    scale = self._hp_credit_rem / raw_total
-                    clamped: list[tuple[int, int, int, int, int]] = []
-                    rem = self._hp_credit_rem
-                    for i, (seq, dmg, slot, wkind, tier) in enumerate(drained_batch):
-                        if i == len(drained_batch) - 1:
-                            adj = max(0, rem)
-                        else:
-                            adj = max(1, int(round(dmg * scale)))
-                            adj = min(adj, rem)
-                        rem -= adj
-                        if adj > 0:
-                            clamped.append((seq, adj, slot, wkind, tier))
-                    drained_batch = clamped
-                    self._hp_credit_rem = 0
-                else:
-                    self._hp_credit_rem = max(0, self._hp_credit_rem - raw_total)
-
-        if drained_batch:
-            # First real living hit of a new hunt clears frozen Last Hunt state automatically
-            if self.is_last_hunt:
-                self.reset_combat("new hunt")
-
+            self._pending_hits.clear()
+        else:
+            # Whatever never matched an HP drop was overkill or a hit on a dead body
+            while self._pending_hits and (mono - self._pending_hits[0].since) > HP_MATCH_WINDOW_SEC:
+                self._pending_hits.popleft()
             for seq, dmg, slot, wkind, tier in drained_batch:
-                if self.combat_start_ts is None:
-                    self.combat_start_ts = now
-                self.combat_last_ts = now
-
-                ms = self.members.get(slot)
-                if ms is None:
-                    ms = MemberStats(slot=slot)
-                    self.members[slot] = ms
-
-                ms.total_damage += dmg
-                if wkind == WEAPON_BLADE:
-                    ms.blade_damage += dmg
-                else:
-                    ms.gun_damage += dmg
-                ms.hits += 1
-                if tier >= 2:
-                    ms.crit_hits += 1
-                if dmg > ms.max_hit:
-                    ms.max_hit = dmg
-                if ms.first_hit_ts is None:
-                    ms.first_hit_ts = now
-                ms.last_hit_ts = now
-                ms.recent_hits.append((now, dmg))
-
-                self.recent_feed.appendleft(
-                    {
-                        "seq": seq,
-                        "slot": slot,
-                        "name": self.party_names.get(slot, f"Slot {slot + 1}"),
-                        "damage": dmg,
-                        "weapon": "Blade" if wkind == WEAPON_BLADE else "Gun",
-                        "tier": tier,
-                    }
-                )
-                changed = True
+                self._pending_hits.append(PendingHit(mono, seq, dmg, slot, wkind, tier))
+            if field_hp_drop is None:
+                self._hp_credit_rem = sum(h.remaining for h in self._pending_hits)
+            else:
+                if (mono - self._hp_credit_ts) > HP_MATCH_WINDOW_SEC:
+                    self._hp_credit_rem = 0
+                if field_hp_drop > 0:
+                    self._hp_credit_rem += int(field_hp_drop)
+                    self._hp_credit_ts = mono
+            changed = self._settle_pending_hits(now) or changed
 
         # Prune rolling 10s window while actively fighting so Burst DPS decays smoothly
         if not self.is_last_hunt and self.combat_last_ts and (now - self.combat_last_ts) <= 12.0:
@@ -400,6 +361,65 @@ class Ge2rbDpsTracker:
                     changed = True
 
         return changed
+
+    def _settle_pending_hits(self, now: float) -> bool:
+        """Counts waiting hits, oldest first, up to the HP that living enemies really lost."""
+        settled = False
+        while self._pending_hits and self._hp_credit_rem > 0:
+            hit = self._pending_hits[0]
+            dmg = min(hit.remaining, self._hp_credit_rem)
+            self._hp_credit_rem -= dmg
+            hit.remaining -= dmg
+            if hit.remaining <= 0:
+                self._pending_hits.popleft()
+            self._count_damage(hit, dmg, now)
+            settled = True
+        return settled
+
+    def _count_damage(self, hit: PendingHit, dmg: int, now: float):
+        # First real living hit of a new hunt clears frozen Last Hunt state automatically
+        if self.is_last_hunt:
+            self.reset_combat("new hunt")
+
+        if self.combat_start_ts is None:
+            self.combat_start_ts = now
+        self.combat_last_ts = now
+
+        ms = self.members.get(hit.slot)
+        if ms is None:
+            ms = MemberStats(slot=hit.slot)
+            self.members[hit.slot] = ms
+
+        # A hit can settle in several parts; it still counts as one hit
+        first_part = hit.counted == 0
+        hit.counted += dmg
+
+        ms.total_damage += dmg
+        if hit.weapon == WEAPON_BLADE:
+            ms.blade_damage += dmg
+        else:
+            ms.gun_damage += dmg
+        if first_part:
+            ms.hits += 1
+            if hit.tier >= 2:
+                ms.crit_hits += 1
+        ms.max_hit = max(ms.max_hit, hit.counted)
+        if ms.first_hit_ts is None:
+            ms.first_hit_ts = now
+        ms.last_hit_ts = now
+        ms.recent_hits.append((now, dmg))
+
+        if hit.feed is None:
+            hit.feed = {
+                "seq": hit.seq,
+                "slot": hit.slot,
+                "name": self.party_names.get(hit.slot, f"Slot {hit.slot + 1}"),
+                "damage": 0,
+                "weapon": "Blade" if hit.weapon == WEAPON_BLADE else "Gun",
+                "tier": hit.tier,
+            }
+            self.recent_feed.appendleft(hit.feed)
+        hit.feed["damage"] = hit.counted
 
     def _member_color(self, slot: int) -> str:
         if slot == self.local_slot:
