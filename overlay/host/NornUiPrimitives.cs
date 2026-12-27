@@ -304,6 +304,8 @@ public static class NornPalette
         var border = MakePill(text, fg, bg, ghostText, fontSize, FontWeights.Bold, FontMono, padding ?? new Thickness(6, 2.5, 6, 2.5));
         border.Cursor = Cursors.Hand;
         if (!string.IsNullOrEmpty(tooltip)) border.ToolTip = tooltip;
+        // Stop the press here: a draggable parent would call DragMove, which swallows the release
+        border.MouseLeftButtonDown += (_, e) => e.Handled = true;
         border.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;

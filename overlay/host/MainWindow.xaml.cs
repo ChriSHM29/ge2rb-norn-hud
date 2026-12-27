@@ -760,8 +760,6 @@ public partial class MainWindow : Window
             var b = NornPalette.MakeClickablePill(label, fg, NornPalette.Freeze(bg), ghostText: false, click, tip,
                 fontSize: NornType.Small, padding: new Thickness(5, 2, 5, 2));
             b.Margin = new Thickness(0, 1, 3, 1);
-            // Pressing a button must not start dragging the panel
-            b.MouseLeftButtonDown += (_, e) => e.Handled = true;
             EditBar.Children.Add(b);
         }
 
