@@ -22,6 +22,11 @@ public sealed class TelemetryState
     public bool AutoCombatMode { get; set; } = true;
     public bool ShowSmallEnemies { get; set; }
     public string StateMode { get; set; } = "Normal";
+    public string UiStyle { get; set; } = "ghost";
+    public double UiScale { get; set; } = 1.0;
+    public double PrepWidth { get; set; } = 436;
+    public double CombatWidth { get; set; } = 340;
+    public double HpBarWidth { get; set; } = 404;
     public double Opacity { get; set; } = 0.92;
     public bool Compact { get; set; }
     public bool DpsEnabled { get; set; } = true;

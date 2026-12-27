@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -72,14 +73,23 @@ public partial class HpBarWindow : Window
         },
     };
 
+    private static readonly Dictionary<string, (string hitLine, string[] weaknesses)> PreviewHitzones = new()
+    {
+        ["Corrosive Hannibal"] = ("⚔ Head 75% · Scale 65%  |  ◎ Head 80%", new[] { "Freeze", "Divine" }),
+        ["Aether"] = ("⚔ Head 70% · Wing 60%  |  ◎ Wing 75%", new[] { "Blaze", "Spark" }),
+    };
+
     private readonly TelemetryClient _client;
     private IntPtr _hwnd = IntPtr.Zero;
     private bool _moveMode;
     private bool _wantsVisible;
     private bool _parentHidden;
     private double _anchorCenterX;
+    private double _anchorBottom;
     private double _anchorTop;
+    private bool _anchorToBottom = true;
     private bool _hasAnchor;
+    private double _cardBaseWidth = 404;
     private TelemetryState? _latestState;
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -103,6 +113,7 @@ public partial class HpBarWindow : Window
         InitializeComponent();
         _client = client;
         Opacity = 0.0;
+        SizeChanged += (_, _) => RepositionFromAnchor();
     }
 
     private async void HpBarWindow_Loaded(object sender, RoutedEventArgs e)
@@ -134,6 +145,8 @@ public partial class HpBarWindow : Window
                         savedCenterX = sx.GetDouble();
                     if (saved.TryGetProperty("hpBarY", out var sy) && sy.ValueKind == JsonValueKind.Number)
                         savedY = sy.GetDouble();
+                    if (saved.TryGetProperty("hpBarWidth", out var sw) && sw.ValueKind == JsonValueKind.Number)
+                        _cardBaseWidth = Math.Clamp(sw.GetDouble(), 290, 620);
                 }
                 if (doc.RootElement.TryGetProperty("game", out var game) &&
                     game.TryGetProperty("rect", out var gr) &&
@@ -157,6 +170,7 @@ public partial class HpBarWindow : Window
         {
             _anchorCenterX = savedCenterX.Value;
             _anchorTop = savedY.Value;
+            _anchorToBottom = false;
         }
         else
         {
@@ -164,25 +178,27 @@ public partial class HpBarWindow : Window
         }
 
         _hasAnchor = true;
-        ApplyCenteredBounds(Width, Height);
+        RepositionFromAnchor();
     }
 
     private void ApplySafeDockCoords(int[]? gameRect, (double x, double y) dpiScale)
     {
         // Zero-collision GE2RB safe dock: Bottom-Center (completely clear of top-left Player HP/OP/ST bars)
+        _anchorToBottom = true;
         if (gameRect != null)
         {
             double gl = gameRect[0] / dpiScale.x;
-            double gt = gameRect[1] / dpiScale.y;
             double gr = gameRect[2] / dpiScale.x;
             double gb = gameRect[3] / dpiScale.y;
             _anchorCenterX = (gl + gr) / 2.0;
-            _anchorTop = Math.Max(gt + 120.0, gb - 124.0);
+            _anchorBottom = gb - 16.0;
+            _anchorTop = Math.Max(120.0, _anchorBottom - Math.Max(110.0, ActualHeight));
         }
         else
         {
             _anchorCenterX = SystemParameters.WorkArea.Left + SystemParameters.WorkArea.Width / 2.0;
-            _anchorTop = Math.Max(SystemParameters.WorkArea.Top + 120.0, SystemParameters.WorkArea.Bottom - 124.0);
+            _anchorBottom = SystemParameters.WorkArea.Bottom - 14.0;
+            _anchorTop = Math.Max(120.0, _anchorBottom - Math.Max(110.0, ActualHeight));
         }
     }
 
@@ -203,7 +219,7 @@ public partial class HpBarWindow : Window
 
         ApplySafeDockCoords(gameRect, GetDpiScale());
         _hasAnchor = true;
-        ApplyCenteredBounds(Width, Height);
+        RepositionFromAnchor();
         await SavePositionAsync();
     }
 
@@ -217,25 +233,26 @@ public partial class HpBarWindow : Window
         return (1.0, 1.0);
     }
 
-    private void ApplyCenteredBounds(double width, double height)
+    private void RepositionFromAnchor()
     {
-        Width = Math.Clamp(width, 320, 960);
-        Height = Math.Clamp(height, 88, 320);
-
         if (!_hasAnchor) return;
-
+        double h = ActualHeight > 10 ? ActualHeight : 112;
         double minL = SystemParameters.VirtualScreenLeft + 8;
         double maxL = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width - 8;
         double minT = SystemParameters.VirtualScreenTop + 4;
-        double maxT = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Height - 8;
+        double maxT = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - h - 8;
 
         Left = Math.Clamp(_anchorCenterX - Width / 2.0, minL, Math.Max(minL, maxL));
-        Top = Math.Clamp(_anchorTop, minT, Math.Max(minT, maxT));
+        double targetTop = _anchorToBottom ? (_anchorBottom - h) : _anchorTop;
+        Top = Math.Clamp(targetTop, minT, Math.Max(minT, maxT));
     }
 
     private void OnStateUpdated(TelemetryState st)
     {
         _latestState = st;
+        bool dragging = HpLeftThumb.IsDragging || HpRightThumb.IsDragging;
+        if (!dragging && st.HpBarWidth >= 290 && st.HpBarWidth <= 620)
+            _cardBaseWidth = st.HpBarWidth;
         RenderHpStrip(st);
     }
 
@@ -280,6 +297,8 @@ public partial class HpBarWindow : Window
 
         _moveMode = moveMode;
         _wantsVisible = moveMode || displayed.Count > 0;
+        HpLeftThumb.Visibility = moveMode ? Visibility.Visible : Visibility.Collapsed;
+        HpRightThumb.Visibility = moveMode ? Visibility.Visible : Visibility.Collapsed;
 
         if (!_wantsVisible)
         {
@@ -288,22 +307,27 @@ public partial class HpBarWindow : Window
             return;
         }
 
-        int count = displayed.Count;
-        int rows = count <= 3 ? 1 : (int)Math.Ceiling(count / 3.0);
-        bool hasFooter = displayed.Any(e => (e.Bonds?.Count ?? 0) > 0 || (e.Statuses?.Count ?? 0) > 0);
-        int survPhase = st.Briefing?.Mission?.SurvivalPhase ?? 0;
-        int survTotal = st.Briefing?.Mission?.SurvivalTotal ?? 0;
+        string style = (st.UiStyle ?? "ghost").ToLowerInvariant();
+        bool isGhostStyle = style == "ghost";
+        bool isPerimeterStyle = style == "perimeter";
+        double scale = Math.Clamp(st.UiScale > 0 ? st.UiScale : 1.0, 0.80, 1.30);
+        HpScaleTransform.ScaleX = scale;
+        HpScaleTransform.ScaleY = scale;
 
-        double desiredW = count <= 1 ? 436 : (count == 2 ? 684 : 884);
-        double baseRowH = hasFooter ? 86 : 62;
-        double headerH = moveMode ? 40 : (survPhase > 0 ? 26 : 8);
-        double desiredH = Math.Min(280, headerH + rows * baseRowH + 18);
-        ApplyCenteredBounds(desiredW, desiredH);
+        int count = displayed.Count;
+        bool isSolo = count == 1;
+        double baseCardW = Math.Clamp(_cardBaseWidth, 290, 620);
+        double cardW = isSolo
+            ? baseCardW
+            : (count == 2 ? Math.Clamp(baseCardW * 0.80, 275, 430) : Math.Clamp(baseCardW * 0.68, 250, 340));
+
+        double rawContentW = isSolo ? cardW + 34 : (count == 2 ? cardW * 2 + 44 : cardW * 3 + 54);
+        Width = Math.Clamp(rawContentW * scale, 320, Math.Min(1260, SystemParameters.VirtualScreenWidth - 24));
 
         double alpha = Math.Clamp(st.Opacity, 0.0, 0.95);
-        bool isGhostGlass = alpha < 0.16;
-        bool isGhostText = alpha < 0.30;
-        byte glassA = (byte)Math.Round(alpha * 255);
+        bool isGhostGlass = isGhostStyle || alpha < 0.16;
+        bool isGhostText = isGhostStyle || alpha < 0.30;
+        byte glassA = isGhostStyle ? (byte)0 : (byte)Math.Round(alpha * 255);
         var glassBrush = NornPalette.Freeze(Color.FromArgb(glassA, 8, 11, 16));
 
         // Move frame decoration
@@ -312,7 +336,7 @@ public partial class HpBarWindow : Window
             MoveFrame.Background = NornPalette.Freeze(Color.FromArgb(148, 8, 11, 16));
             MoveFrame.BorderBrush = NornPalette.Freeze(Color.FromArgb(195, 251, 191, 36));
             MoveFrame.BorderThickness = new Thickness(1.5);
-            MoveFrame.Padding = new Thickness(8);
+            MoveFrame.Padding = new Thickness(12, 8, 12, 8);
             RootGrid.Cursor = Cursors.SizeAll;
         }
         else
@@ -324,21 +348,31 @@ public partial class HpBarWindow : Window
             RootGrid.Cursor = Cursors.Arrow;
         }
 
+        // Index live briefing hitzone rows by key/name for Perimeter mode integration
+        var briefingByKey = new Dictionary<string, BriefingTarget>(StringComparer.OrdinalIgnoreCase);
+        var briefingByName = new Dictionary<string, BriefingTarget>(StringComparer.OrdinalIgnoreCase);
+        if (st.Briefing?.Targets != null)
+        {
+            foreach (var bt in st.Briefing.Targets)
+            {
+                if (!string.IsNullOrEmpty(bt.Key)) briefingByKey[bt.Key] = bt;
+                if (!string.IsNullOrEmpty(bt.Name) && !briefingByName.ContainsKey(bt.Name))
+                    briefingByName[bt.Name] = bt;
+            }
+        }
+
         ContentStack.Children.Clear();
 
-        // 1. Reposition Handle Bar (Move Mode only)
+        // 1. Reposition & Resize Handle Bar (Move Mode only)
         if (moveMode)
         {
-            var bar = new DockPanel
-            {
-                LastChildFill = true,
-                Margin = new Thickness(0, 0, 0, 6),
-            };
+            var bar = new DockPanel { LastChildFill = true };
             var barBorder = new Border
             {
                 Background = NornPalette.Freeze(Color.FromArgb(235, 12, 17, 25)),
                 CornerRadius = new CornerRadius(5),
                 Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 0, 0, 6),
                 Child = bar,
             };
 
@@ -348,14 +382,14 @@ public partial class HpBarWindow : Window
                 NornPalette.Freeze(Color.FromArgb(70, 16, 185, 129)),
                 ghostText: false,
                 onClick: () => _ = _client.PostConfigAsync(new { hpBarMoveMode = false }),
-                tooltip: "Lock Boss HP Strip position",
+                tooltip: "Lock Boss HP Strip position & width",
                 fontSize: 10);
             DockPanel.SetDock(doneBtn, Dock.Right);
             bar.Children.Add(doneBtn);
 
             bar.Children.Add(new NornText
             {
-                Text = $"::: DRAG BOSS HP STRIP · {(isPreview ? "PREVIEW" : "LIVE")}",
+                Text = $"::: DRAG & RESIZE SIDES ↔ ({Math.Round(baseCardW)}px) · {(isPreview ? "PREVIEW" : "LIVE")}",
                 FontFamily = NornPalette.FontMono,
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
@@ -364,8 +398,9 @@ public partial class HpBarWindow : Window
             });
             ContentStack.Children.Add(barBorder);
         }
-        else if (survPhase > 0)
+        else if ((st.Briefing?.Mission?.SurvivalPhase ?? 0) > 0)
         {
+            var m = st.Briefing!.Mission!;
             var pillStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             pillStack.Children.Add(new Ellipse
             {
@@ -375,10 +410,9 @@ public partial class HpBarWindow : Window
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             });
-            string missionName = st.Briefing?.Mission?.Name ?? "";
-            string label = string.IsNullOrEmpty(missionName)
-                ? $"PHASE {survPhase} / {survTotal}"
-                : $"PHASE {survPhase} / {survTotal} · {missionName}";
+            string label = string.IsNullOrEmpty(m.Name)
+                ? $"PHASE {m.SurvivalPhase} / {m.SurvivalTotal}"
+                : $"PHASE {m.SurvivalPhase} / {m.SurvivalTotal} · {m.Name}";
             pillStack.Children.Add(new NornText
             {
                 Text = label,
@@ -390,44 +424,84 @@ public partial class HpBarWindow : Window
             });
             ContentStack.Children.Add(new Border
             {
-                Background = NornPalette.Freeze(Color.FromArgb((byte)Math.Round(Math.Min(0.85, alpha) * 255), 8, 11, 16)),
+                Background = isGhostStyle ? Brushes.Transparent : NornPalette.Freeze(Color.FromArgb((byte)Math.Round(Math.Min(0.85, alpha) * 255), 8, 11, 16)),
                 CornerRadius = new CornerRadius(99),
                 Padding = new Thickness(10, 2, 10, 2),
-                Margin = new Thickness(0, 0, 0, 5),
+                Margin = new Thickness(0, 0, 0, 4),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Child = pillStack,
             });
         }
 
         // 2. Boss Cards WrapPanel
-        bool isSolo = count == 1;
-        double cardW = isSolo ? 404 : (count == 2 ? 316 : 274);
         var wrap = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Center,
-            MaxWidth = desiredW - 12,
+            MaxWidth = rawContentW - 8,
         };
 
         foreach (var enemy in displayed)
         {
             string key = $"{enemy.Uid}-{enemy.Ptr}";
             instanceTags.TryGetValue(key, out string? tag);
-            wrap.Children.Add(BuildBossCard(enemy, tag, isSolo, cardW, glassBrush, isGhostGlass, isGhostText));
+
+            string? periHitLine = null;
+            List<string>? periWeaks = null;
+            if (isPerimeterStyle)
+            {
+                if (briefingByKey.TryGetValue($"live-{enemy.Uid}-{enemy.Ptr}", out var bt) ||
+                    briefingByName.TryGetValue(enemy.Name, out bt))
+                {
+                    periHitLine = FormatInlineHitzone(bt);
+                    periWeaks = bt.Weaknesses;
+                }
+                else if (isPreview && PreviewHitzones.TryGetValue(enemy.Name, out var prev))
+                {
+                    periHitLine = prev.hitLine;
+                    periWeaks = prev.weaknesses.ToList();
+                }
+            }
+
+            wrap.Children.Add(BuildBossCard(
+                enemy,
+                tag,
+                isSolo,
+                cardW,
+                glassBrush,
+                isGhostStyle,
+                isGhostGlass,
+                isGhostText,
+                periHitLine,
+                periWeaks));
         }
 
         ContentStack.Children.Add(wrap);
         RefreshVisibilityAndInteractivity();
+        RepositionFromAnchor();
     }
 
-    private static Border BuildBossCard(
+    private static string FormatInlineHitzone(BriefingTarget bt)
+    {
+        var parts = new List<string>();
+        var blades = bt.BladeHits.Take(2).Select(h => h.DmgPct.HasValue ? $"{h.Part} {h.DmgPct}%" : h.Part).ToList();
+        if (blades.Count > 0) parts.Add("⚔ " + string.Join(" · ", blades));
+        var gun = bt.GunHits.FirstOrDefault();
+        if (gun != null) parts.Add("◎ " + (gun.DmgPct.HasValue ? $"{gun.Part} {gun.DmgPct}%" : gun.Part));
+        return string.Join("  |  ", parts);
+    }
+
+    private static UIElement BuildBossCard(
         LiveEnemy enemy,
         string? tag,
         bool isSolo,
         double cardW,
         SolidColorBrush glassBrush,
+        bool isGhostStyle,
         bool isGhostGlass,
-        bool isGhostText)
+        bool isGhostText,
+        string? perimeterHitzoneLine,
+        List<string>? perimeterWeaknesses)
     {
         var (barGrad, pctBrush, railColor) = NornPalette.HpPalette(enemy.HpPct, enemy.LowHp);
         bool isEnraged = enemy.Enraged;
@@ -436,30 +510,32 @@ public partial class HpBarWindow : Window
         var outer = new Border
         {
             Width = cardW,
-            Margin = new Thickness(4, 0, 4, 6),
-            CornerRadius = new CornerRadius(6),
+            Margin = new Thickness(4, 0, 4, 5),
+            CornerRadius = new CornerRadius(isGhostStyle ? 0 : 6),
             Background = glassBrush,
-            BorderBrush = isEnraged
-                ? NornPalette.BorderEnraged
-                : (isGhostGlass ? NornPalette.BorderGhost : NornPalette.BorderGlass),
-            BorderThickness = new Thickness(isEnraged || !isGhostGlass ? 1 : 0),
+            BorderBrush = isGhostStyle
+                ? Brushes.Transparent
+                : (isEnraged ? NornPalette.BorderEnraged : (isGhostGlass ? NornPalette.BorderGhost : NornPalette.BorderGlass)),
+            BorderThickness = new Thickness(isGhostStyle ? 0 : (isEnraged || !isGhostGlass ? 1 : 0)),
             ClipToBounds = true,
         };
 
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (!isGhostStyle)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var rail = new Border { Background = NornPalette.Freeze(leftRail) };
+            Grid.SetColumn(rail, 0);
+            grid.Children.Add(rail);
+        }
 
-        var rail = new Border { Background = NornPalette.Freeze(leftRail) };
-        Grid.SetColumn(rail, 0);
-        grid.Children.Add(rail);
-
-        var body = new StackPanel { Margin = new Thickness(10, 6, 10, 6) };
-        Grid.SetColumn(body, 1);
+        var body = new StackPanel { Margin = isGhostStyle ? new Thickness(4, 2, 4, 2) : new Thickness(10, 6, 10, 6) };
+        if (!isGhostStyle) Grid.SetColumn(body, 1);
         grid.Children.Add(body);
 
         // Row 1: Enemy Name + Tag + ENRGD + HP Readout
-        var row1 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 5) };
+        var row1 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, isGhostStyle ? 3 : 5) };
 
         string curStr = isSolo ? enemy.Hp.ToString("N0", CultureInfo.InvariantCulture) : NornPalette.FormatCompactHp(enemy.Hp);
         string maxStr = isSolo ? enemy.MaxHp.ToString("N0", CultureInfo.InvariantCulture) : NornPalette.FormatCompactHp(enemy.MaxHp);
@@ -498,50 +574,68 @@ public partial class HpBarWindow : Window
         var leftInfo = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         leftInfo.Children.Add(new NornText
         {
-            Text = enemy.Name,
+            Text = isGhostStyle ? enemy.Name.ToUpperInvariant() : enemy.Name,
             FontFamily = NornPalette.FontDisplay,
             FontSize = 14,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = isGhostText,
-            MaxWidth = cardW - 145,
+            MaxWidth = Math.Max(90, cardW - 145),
         });
         if (!string.IsNullOrEmpty(tag))
         {
             var tagPill = NornPalette.MakePill(
                 tag,
                 NornPalette.Slate200,
-                NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
+                isGhostStyle ? Brushes.Transparent : NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
                 isGhostText,
                 fontSize: 8.5,
-                padding: new Thickness(4, 0.5, 4, 0.5));
-            tagPill.Margin = new Thickness(5, 0, 0, 0);
+                padding: new Thickness(3, 0.5, 3, 0.5));
+            tagPill.Margin = new Thickness(4, 0, 0, 0);
             leftInfo.Children.Add(tagPill);
         }
         if (isEnraged)
         {
-            var enrPill = NornPalette.MakePill(
-                "ENRGD",
-                NornPalette.Rose200,
-                NornPalette.Freeze(Color.FromArgb(75, 244, 63, 94)),
-                isGhostText,
-                fontSize: 8.5,
-                padding: new Thickness(5, 0.5, 5, 0.5));
-            enrPill.Margin = new Thickness(5, 0, 0, 0);
-            leftInfo.Children.Add(enrPill);
+            if (isGhostStyle)
+            {
+                leftInfo.Children.Add(new NornText
+                {
+                    Text = " ● ENRGD",
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = 9,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = NornPalette.Rose300,
+                    GhostOutline = true,
+                });
+            }
+            else
+            {
+                var enrPill = NornPalette.MakePill(
+                    "ENRGD",
+                    NornPalette.Rose200,
+                    NornPalette.Freeze(Color.FromArgb(75, 244, 63, 94)),
+                    isGhostText,
+                    fontSize: 8.5,
+                    padding: new Thickness(5, 0.5, 5, 0.5));
+                enrPill.Margin = new Thickness(5, 0, 0, 0);
+                leftInfo.Children.Add(enrPill);
+            }
         }
         row1.Children.Add(leftInfo);
         body.Children.Add(row1);
 
         // Row 2: Segmented HP Bar with 25% / 50% / 75% Ticks
-        double barInnerW = cardW - 24;
+        double barInnerW = Math.Max(100, cardW - (isGhostStyle ? 10 : 24));
         double fillPct = Math.Clamp(enemy.HpPct, 0, 100) / 100.0;
         var barTrack = new Border
         {
-            Height = 8,
-            CornerRadius = new CornerRadius(4),
-            Background = NornPalette.Freeze(Color.FromArgb((byte)(isGhostText ? 215 : 180), 0, 0, 0)),
-            BorderBrush = isGhostText ? NornPalette.Freeze(Color.FromArgb(190, 0, 0, 0)) : null,
+            Height = isGhostStyle ? 6 : 8,
+            CornerRadius = new CornerRadius(3),
+            // Slate track in Ghost: a black one vanished on dark maps, hiding how much HP was missing
+            Background = isGhostStyle
+                ? NornPalette.Freeze(Color.FromArgb(200, 71, 85, 105))
+                : NornPalette.Freeze(Color.FromArgb((byte)(isGhostText ? 220 : 180), 0, 0, 0)),
+            BorderBrush = isGhostText ? NornPalette.Freeze(Color.FromArgb(200, 0, 0, 0)) : null,
             BorderThickness = isGhostText ? new Thickness(1) : new Thickness(0),
             ClipToBounds = true,
         };
@@ -550,19 +644,18 @@ public partial class HpBarWindow : Window
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             Width = Math.Max(0, barInnerW * fillPct),
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = new CornerRadius(3),
             Background = barGrad,
         };
         fillBorder.Child = new Border
         {
-            Height = 2,
+            Height = 1.5,
             VerticalAlignment = VerticalAlignment.Top,
-            Background = NornPalette.Freeze(Color.FromArgb(65, 255, 255, 255)),
+            Background = NornPalette.Freeze(Color.FromArgb(70, 255, 255, 255)),
             CornerRadius = new CornerRadius(2),
         };
         barGrid.Children.Add(fillBorder);
 
-        // 25% / 50% / 75% tick marks
         var tickGrid = new Grid();
         for (int i = 0; i < 4; i++)
             tickGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -572,7 +665,7 @@ public partial class HpBarWindow : Window
             {
                 Width = 1,
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Fill = NornPalette.Freeze(Color.FromArgb((byte)(i == 2 ? 170 : 140), 0, 0, 0)),
+                Fill = NornPalette.Freeze(Color.FromArgb((byte)(i == 2 ? 175 : 140), 0, 0, 0)),
             };
             Grid.SetColumn(tick, i);
             tickGrid.Children.Add(tick);
@@ -584,7 +677,7 @@ public partial class HpBarWindow : Window
         // Row 3: Status Timers + Bond Durability
         if ((enemy.Statuses?.Count ?? 0) > 0 || (enemy.Bonds?.Count ?? 0) > 0)
         {
-            var footer = new WrapPanel { Margin = new Thickness(0, 5, 0, 0) };
+            var footer = new WrapPanel { Margin = new Thickness(0, isGhostStyle ? 3 : 5, 0, 0) };
 
             if (enemy.Statuses != null)
             {
@@ -595,7 +688,7 @@ public partial class HpBarWindow : Window
                         ? $"{Math.Round(st.Sec)}s"
                         : $"{st.Sec.ToString("0.0", CultureInfo.InvariantCulture)}s";
                     var chipGrid = new Grid();
-                    var chipText = new NornText
+                    chipGrid.Children.Add(new NornText
                     {
                         Text = $"{st.Label} {secLbl}",
                         FontFamily = NornPalette.FontMono,
@@ -603,21 +696,19 @@ public partial class HpBarWindow : Window
                         FontWeight = FontWeights.Bold,
                         Foreground = sFg,
                         GhostOutline = isGhostText,
-                        Margin = new Thickness(5, 1, 5, 3),
-                    };
-                    chipGrid.Children.Add(chipText);
-                    var prog = new Border
+                        Margin = new Thickness(isGhostStyle ? 2 : 5, 1, isGhostStyle ? 2 : 5, 3),
+                    });
+                    chipGrid.Children.Add(new Border
                     {
                         Height = 2,
                         VerticalAlignment = VerticalAlignment.Bottom,
                         HorizontalAlignment = HorizontalAlignment.Left,
-                        Width = Math.Max(4, 52 * Math.Clamp(st.Pct, 4, 100) / 100.0),
+                        Width = Math.Max(4, 48 * Math.Clamp(st.Pct, 4, 100) / 100.0),
                         Background = NornPalette.Freeze(sBar),
-                    };
-                    chipGrid.Children.Add(prog);
+                    });
                     footer.Children.Add(new Border
                     {
-                        Background = sBg,
+                        Background = isGhostStyle ? NornPalette.Freeze(Color.FromArgb(95, 0, 0, 0)) : sBg,
                         CornerRadius = new CornerRadius(3),
                         ClipToBounds = true,
                         Margin = new Thickness(0, 0, 6, 2),
@@ -653,7 +744,7 @@ public partial class HpBarWindow : Window
                             Text = b.Label,
                             FontFamily = NornPalette.FontMono,
                             FontSize = 9.5,
-                            Foreground = NornPalette.Freeze(Color.FromArgb(200, 52, 211, 153)),
+                            Foreground = NornPalette.Freeze(Color.FromArgb(205, 52, 211, 153)),
                             StrikeThrough = true,
                             GhostOutline = isGhostText,
                         });
@@ -686,18 +777,83 @@ public partial class HpBarWindow : Window
             body.Children.Add(footer);
         }
 
+        // Row 4 (Perimeter Style only): Integrated Active Hitzone Line right under Boss HP!
+        if (!string.IsNullOrEmpty(perimeterHitzoneLine))
+        {
+            var periDock = new DockPanel
+            {
+                LastChildFill = true,
+                Margin = new Thickness(0, 4, 0, 0),
+            };
+            if (perimeterWeaknesses != null && perimeterWeaknesses.Count > 0)
+            {
+                var els = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                foreach (var w in perimeterWeaknesses.Take(3))
+                {
+                    var (code, _, fg, _) = NornPalette.ElementStyle(w);
+                    els.Children.Add(new NornText
+                    {
+                        Text = code,
+                        FontFamily = NornPalette.FontMono,
+                        FontSize = 9,
+                        FontWeight = FontWeights.Bold,
+                        Foreground = fg,
+                        GhostOutline = isGhostText,
+                        Margin = new Thickness(5, 0, 0, 0),
+                    });
+                }
+                DockPanel.SetDock(els, Dock.Right);
+                periDock.Children.Add(els);
+            }
+            periDock.Children.Add(new NornText
+            {
+                Text = perimeterHitzoneLine,
+                FontFamily = NornPalette.FontMono,
+                FontSize = 9.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = NornPalette.Amber200,
+                GhostOutline = isGhostText,
+            });
+            body.Children.Add(new Border
+            {
+                BorderBrush = NornPalette.Divider,
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(0, 3, 0, 0),
+                Margin = new Thickness(0, 3, 0, 0),
+                Child = periDock,
+            });
+        }
+
         outer.Child = grid;
         return outer;
+    }
+
+    private void HpEdgeThumb_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (!_moveMode || _latestState == null) return;
+        double delta = sender == HpLeftThumb ? -e.HorizontalChange : e.HorizontalChange;
+        _cardBaseWidth = Math.Clamp(_cardBaseWidth + delta * 1.4, 290, 620);
+        _latestState.HpBarWidth = _cardBaseWidth;
+        RenderHpStrip(_latestState);
+    }
+
+    private void HpEdgeThumb_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (!_moveMode) return;
+        _ = _client.PostConfigAsync(new { hpBarWidth = Math.Round(_cardBaseWidth) });
     }
 
     private void RootGrid_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (!_moveMode) return;
+        if (e.OriginalSource is FrameworkElement fe && fe is Thumb) return;
         try
         {
             DragMove();
             _anchorCenterX = Left + Width / 2.0;
             _anchorTop = Top;
+            _anchorBottom = Top + ActualHeight;
+            _anchorToBottom = false;
             _hasAnchor = true;
             _ = SavePositionAsync();
         }
@@ -753,7 +909,8 @@ public partial class HpBarWindow : Window
         return _client.PostConfigAsync(new
         {
             hpBarX = Math.Round(_anchorCenterX),
-            hpBarY = Math.Round(_anchorTop),
+            hpBarY = Math.Round(Top),
+            hpBarWidth = Math.Round(_cardBaseWidth),
         });
     }
 

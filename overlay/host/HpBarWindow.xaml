@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="NORN HP // GE2:RB"
         Width="436"
-        Height="116"
+        SizeToContent="Height"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -24,9 +24,50 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Padding="0">
-            <StackPanel x:Name="ContentStack"
-                        Orientation="Vertical"
-                        HorizontalAlignment="Center"/>
+            <Grid>
+                <StackPanel x:Name="ContentStack"
+                            Orientation="Vertical"
+                            HorizontalAlignment="Center">
+                    <StackPanel.LayoutTransform>
+                        <ScaleTransform x:Name="HpScaleTransform" ScaleX="1" ScaleY="1"/>
+                    </StackPanel.LayoutTransform>
+                </StackPanel>
+
+                <!-- Side Width Resize Thumbs (Active in Move Mode) -->
+                <Thumb x:Name="HpLeftThumb"
+                       Width="8"
+                       HorizontalAlignment="Left"
+                       VerticalAlignment="Stretch"
+                       Cursor="SizeWE"
+                       Visibility="Collapsed"
+                       DragDelta="HpEdgeThumb_DragDelta"
+                       DragCompleted="HpEdgeThumb_DragCompleted">
+                    <Thumb.Template>
+                        <ControlTemplate TargetType="Thumb">
+                            <Border Background="#01000000">
+                                <Border Width="3" Height="34" CornerRadius="1.5" Background="#BBFBBF24" HorizontalAlignment="Left"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Thumb.Template>
+                </Thumb>
+
+                <Thumb x:Name="HpRightThumb"
+                       Width="8"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Stretch"
+                       Cursor="SizeWE"
+                       Visibility="Collapsed"
+                       DragDelta="HpEdgeThumb_DragDelta"
+                       DragCompleted="HpEdgeThumb_DragCompleted">
+                    <Thumb.Template>
+                        <ControlTemplate TargetType="Thumb">
+                            <Border Background="#01000000">
+                                <Border Width="3" Height="34" CornerRadius="1.5" Background="#BBFBBF24" HorizontalAlignment="Right"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Thumb.Template>
+                </Thumb>
+            </Grid>
         </Border>
     </Grid>
 </Window>

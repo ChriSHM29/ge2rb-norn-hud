@@ -4,7 +4,7 @@
         Title="NORN HUD // GE2:RB"
         Icon="norn_app.ico"
         Width="436"
-        Height="640"
+        SizeToContent="Height"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -13,19 +13,24 @@
         ResizeMode="NoResize"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
+        MouseEnter="Window_MouseEnter"
+        MouseLeave="Window_MouseLeave"
         Loaded="MainWindow_Loaded"
         Closing="MainWindow_Closing">
-    <Grid Margin="5">
+    <Grid x:Name="OuterGrid" Background="Transparent" Margin="4">
         <Border x:Name="ShellBorder"
                 CornerRadius="10"
                 Background="#EA080B10"
                 BorderBrush="#18FFFFFF"
                 BorderThickness="1"
                 VerticalAlignment="Top"
-                MaxHeight="630"
+                MaxHeight="650"
                 ClipToBounds="True">
+            <Border.LayoutTransform>
+                <ScaleTransform x:Name="HudScaleTransform" ScaleX="1" ScaleY="1"/>
+            </Border.LayoutTransform>
             <DockPanel LastChildFill="True">
-                <!-- 1. Draggable Top Header -->
+                <!-- 1. Draggable Top Header (Hidden in Ghost Combat until hover!) -->
                 <Border x:Name="HeaderBorder"
                         DockPanel.Dock="Top"
                         BorderBrush="#1AFFFFFF"
@@ -44,7 +49,26 @@
                     </DockPanel>
                 </Border>
 
-                <!-- 2. Collapsible Settings Drawer (Prep only; persistent controls so slider never resets) -->
+                <!-- 1b. Ghost Combat Hover-Only Floating Control Bar -->
+                <Border x:Name="GhostHoverBar"
+                        DockPanel.Dock="Top"
+                        Visibility="Collapsed"
+                        Background="#01000000"
+                        Padding="4,2"
+                        Cursor="SizeAll"
+                        MouseLeftButtonDown="HeaderBorder_MouseLeftButtonDown">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel x:Name="GhostHoverRight"
+                                    DockPanel.Dock="Right"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"/>
+                        <StackPanel x:Name="GhostHoverLeft"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- 2. Collapsible Settings Drawer (Prep only; persistent sliders so drag never resets) -->
                 <Border x:Name="SettingsDrawer"
                         DockPanel.Dock="Top"
                         Visibility="Collapsed"
@@ -53,20 +77,37 @@
                         BorderThickness="0,0,0,1"
                         Padding="10,8">
                     <StackPanel>
+                        <!-- Style Preset Switcher (Ghost / Tactical / Perimeter) -->
+                        <DockPanel LastChildFill="True" Margin="0,0,0,7">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="Style"
+                                       FontFamily="Cascadia Code, Consolas"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       Foreground="#CBD5E1"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+                            <StackPanel x:Name="StyleSwitcherPanel"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center"/>
+                        </DockPanel>
+
                         <WrapPanel x:Name="SettingsButtonsWrap" Margin="0,0,0,6"/>
-                        <DockPanel LastChildFill="True">
+
+                        <DockPanel LastChildFill="True" Margin="0,0,0,5">
                             <TextBlock x:Name="OpacityLabelLeft"
                                        DockPanel.Dock="Left"
                                        Text="Glass Opacity"
+                                       Width="86"
                                        FontFamily="Cascadia Code, Consolas"
                                        FontSize="10"
                                        Foreground="#CBD5E1"
                                        VerticalAlignment="Center"
-                                       Margin="0,0,10,0"/>
+                                       Margin="0,0,6,0"/>
                             <TextBlock x:Name="OpacityPctText"
                                        DockPanel.Dock="Right"
                                        Text="92%"
-                                       Width="34"
+                                       Width="36"
                                        TextAlignment="Right"
                                        FontFamily="Cascadia Code, Consolas"
                                        FontSize="10"
@@ -81,6 +122,35 @@
                                     IsSnapToTickEnabled="True"
                                     VerticalAlignment="Center"
                                     ValueChanged="OpacitySlider_ValueChanged"/>
+                        </DockPanel>
+
+                        <DockPanel LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="UI Scale"
+                                       Width="86"
+                                       FontFamily="Cascadia Code, Consolas"
+                                       FontSize="10"
+                                       Foreground="#CBD5E1"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <TextBlock x:Name="ScalePctText"
+                                       DockPanel.Dock="Right"
+                                       Text="100%"
+                                       Width="36"
+                                       TextAlignment="Right"
+                                       FontFamily="Cascadia Code, Consolas"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       Foreground="#F1F5F9"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0"/>
+                            <Slider x:Name="ScaleSlider"
+                                    Minimum="0.80"
+                                    Maximum="1.30"
+                                    TickFrequency="0.05"
+                                    IsSnapToTickEnabled="True"
+                                    VerticalAlignment="Center"
+                                    ValueChanged="ScaleSlider_ValueChanged"/>
                         </DockPanel>
                     </StackPanel>
                 </Border>
@@ -168,7 +238,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 5. Whisper-Quiet Footer (Prep only) -->
+                <!-- 5. Whisper-Quiet Footer (Tactical Prep only) -->
                 <Border x:Name="FooterBorder"
                         DockPanel.Dock="Bottom"
                         BorderBrush="#1AFFFFFF"
@@ -180,7 +250,7 @@
                     </DockPanel>
                 </Border>
 
-                <!-- 6. Main Scrollable Body (Combat or Prep content) -->
+                <!-- 6. Main Scrollable Body (Auto-height up to MaxHeight; Responsive 1-col / 2-col) -->
                 <ScrollViewer x:Name="BodyScroll"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
@@ -189,5 +259,119 @@
                 </ScrollViewer>
             </DockPanel>
         </Border>
+
+        <!-- Invisible 6px Edge & Corner Resize Thumbs (Glow subtly on hover; disabled in F9 Lock) -->
+        <Thumb x:Name="LeftEdgeThumb"
+               Width="6"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Stretch"
+               Margin="-2,8,0,8"
+               Cursor="SizeWE"
+               DragDelta="LeftEdgeThumb_DragDelta"
+               DragCompleted="ResizeThumb_DragCompleted">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="#01000000">
+                        <Border x:Name="LeftRailIndicator"
+                                Width="2"
+                                Height="40"
+                                CornerRadius="1"
+                                HorizontalAlignment="Left"
+                                Background="Transparent"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="LeftRailIndicator" Property="Background" Value="#CC38BDF8"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+
+        <Thumb x:Name="RightEdgeThumb"
+               Width="6"
+               HorizontalAlignment="Right"
+               VerticalAlignment="Stretch"
+               Margin="0,8,-2,8"
+               Cursor="SizeWE"
+               DragDelta="RightEdgeThumb_DragDelta"
+               DragCompleted="ResizeThumb_DragCompleted">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="#01000000">
+                        <Border x:Name="RightRailIndicator"
+                                Width="2"
+                                Height="40"
+                                CornerRadius="1"
+                                HorizontalAlignment="Right"
+                                Background="Transparent"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="RightRailIndicator" Property="Background" Value="#CC38BDF8"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+
+        <Thumb x:Name="BottomEdgeThumb"
+               Height="6"
+               HorizontalAlignment="Stretch"
+               VerticalAlignment="Bottom"
+               Margin="10,0,10,-2"
+               Cursor="SizeNS"
+               DragDelta="BottomEdgeThumb_DragDelta"
+               DragCompleted="ResizeThumb_DragCompleted">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="#01000000">
+                        <Border x:Name="BottomRailIndicator"
+                                Height="2"
+                                Width="42"
+                                CornerRadius="1"
+                                VerticalAlignment="Bottom"
+                                Background="Transparent"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="BottomRailIndicator" Property="Background" Value="#CC38BDF8"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+
+        <Thumb x:Name="BottomLeftCornerThumb"
+               Width="12"
+               Height="12"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Bottom"
+               Margin="-2,0,0,-2"
+               Cursor="SizeNESW"
+               DragDelta="BottomLeftCornerThumb_DragDelta"
+               DragCompleted="ResizeThumb_DragCompleted">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="#01000000"/>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+
+        <Thumb x:Name="BottomRightCornerThumb"
+               Width="12"
+               Height="12"
+               HorizontalAlignment="Right"
+               VerticalAlignment="Bottom"
+               Margin="0,0,-2,-2"
+               Cursor="SizeNWSE"
+               DragDelta="BottomRightCornerThumb_DragDelta"
+               DragCompleted="ResizeThumb_DragCompleted">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="#01000000"/>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
     </Grid>
 </Window>
