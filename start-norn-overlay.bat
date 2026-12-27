@@ -9,6 +9,6 @@ if not exist "%HOST_EXE%" (
 )
 
 echo [NORN] Launching Lightweight Native WPF Tactical HUD ^(Read-Only GE2RB Memory Sync^)...
-echo        F8 = Combat Mini / Prep HUD  ^|  Shift+F8 = Force Sync / OCR  ^|  F9 = Click-Through Lock  ^|  F10 = Hide/Show
+echo        F7 = Edit Layout  ^|  F8 = Combat Mini / Prep HUD  ^|  Shift+F8 = Force Sync / OCR  ^|  F9 = Click-Through Lock  ^|  F10 = Hide/Show
 start "" "%HOST_EXE%"
 exit

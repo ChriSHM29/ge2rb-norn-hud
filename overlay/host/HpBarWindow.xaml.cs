@@ -82,6 +82,11 @@ public partial class HpBarWindow : Window
     private readonly TelemetryClient _client;
     private IntPtr _hwnd = IntPtr.Zero;
     private bool _moveMode;
+    private bool _isMoving;
+    private readonly EdgeSnap _snap = new();
+
+    // Frame drawn around the strip in edit mode; anchors ignore it so the strip stays put on exit
+    private const double EditPadding = 8;
     private bool _wantsVisible;
     private bool _parentHidden;
     private double _anchorCenterX;
@@ -120,6 +125,7 @@ public partial class HpBarWindow : Window
     {
         _hwnd = new WindowInteropHelper(this).Handle;
         ApplyWindowInteractivity(interactive: false);
+        HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
         await ApplyInitialPositionAsync();
 
         _client.StateUpdated += OnStateUpdated;
@@ -129,10 +135,18 @@ public partial class HpBarWindow : Window
         }
     }
 
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (!_snap.Handle(hwnd, msg, lParam, _latestState?.GameRect)) return IntPtr.Zero;
+        handled = true;
+        return new IntPtr(1);
+    }
+
     private async Task ApplyInitialPositionAsync()
     {
         double? savedCenterX = null;
         double? savedY = null;
+        double? savedBottom = null;
         int[]? gameRect = null;
 
         using (var doc = await _client.GetWindowGeometryAsync())
@@ -145,6 +159,8 @@ public partial class HpBarWindow : Window
                         savedCenterX = sx.GetDouble();
                     if (saved.TryGetProperty("hpBarY", out var sy) && sy.ValueKind == JsonValueKind.Number)
                         savedY = sy.GetDouble();
+                    if (saved.TryGetProperty("hpBarBottom", out var sb) && sb.ValueKind == JsonValueKind.Number)
+                        savedBottom = sb.GetDouble();
                     if (saved.TryGetProperty("hpBarWidth", out var sw) && sw.ValueKind == JsonValueKind.Number)
                         _cardBaseWidth = Math.Clamp(sw.GetDouble(), 290, 620);
                 }
@@ -164,7 +180,15 @@ public partial class HpBarWindow : Window
         double workW = SystemParameters.VirtualScreenWidth;
         double workH = SystemParameters.VirtualScreenHeight;
 
-        if (savedCenterX.HasValue && savedY.HasValue &&
+        if (savedCenterX.HasValue && savedBottom.HasValue &&
+            savedCenterX.Value >= workL && savedCenterX.Value <= workL + workW &&
+            savedBottom.Value >= workT + 40 && savedBottom.Value <= workT + workH + 10)
+        {
+            _anchorCenterX = savedCenterX.Value;
+            _anchorBottom = savedBottom.Value;
+            _anchorToBottom = true;
+        }
+        else if (savedCenterX.HasValue && savedY.HasValue &&
             savedCenterX.Value >= workL && savedCenterX.Value <= workL + workW &&
             savedY.Value >= workT - 10 && savedY.Value <= workT + workH - 40)
         {
@@ -235,7 +259,8 @@ public partial class HpBarWindow : Window
 
     private void RepositionFromAnchor()
     {
-        if (!_hasAnchor) return;
+        if (!_hasAnchor || _isMoving) return;
+        double pad = _moveMode ? EditPadding : 0;
         double h = ActualHeight > 10 ? ActualHeight : 112;
         double minL = SystemParameters.VirtualScreenLeft + 8;
         double maxL = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width - 8;
@@ -243,7 +268,7 @@ public partial class HpBarWindow : Window
         double maxT = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - h - 8;
 
         Left = Math.Clamp(_anchorCenterX - Width / 2.0, minL, Math.Max(minL, maxL));
-        double targetTop = _anchorToBottom ? (_anchorBottom - h) : _anchorTop;
+        double targetTop = _anchorToBottom ? (_anchorBottom + pad - h) : _anchorTop - pad;
         Top = Math.Clamp(targetTop, minT, Math.Max(minT, maxT));
     }
 
@@ -322,7 +347,9 @@ public partial class HpBarWindow : Window
             : (count == 2 ? Math.Clamp(baseCardW * 0.80, 275, 430) : Math.Clamp(baseCardW * 0.68, 250, 340));
 
         double rawContentW = isSolo ? cardW + 34 : (count == 2 ? cardW * 2 + 44 : cardW * 3 + 54);
-        Width = Math.Clamp(rawContentW * scale, 320, Math.Min(1260, SystemParameters.VirtualScreenWidth - 24));
+        // The edit frame needs its own room, or two bosses would stack and misrepresent the real layout
+        double frameW = moveMode ? 28 : 0;
+        Width = Math.Clamp(rawContentW * scale + frameW, 320, Math.Min(1260, SystemParameters.VirtualScreenWidth - 24));
 
         double alpha = Math.Clamp(st.Opacity, 0.0, 0.95);
         bool isGhostGlass = isGhostStyle || alpha < 0.16;
@@ -336,7 +363,7 @@ public partial class HpBarWindow : Window
             MoveFrame.Background = NornPalette.Freeze(Color.FromArgb(148, 8, 11, 16));
             MoveFrame.BorderBrush = NornPalette.Freeze(Color.FromArgb(195, 251, 191, 36));
             MoveFrame.BorderThickness = new Thickness(1.5);
-            MoveFrame.Padding = new Thickness(12, 8, 12, 8);
+            MoveFrame.Padding = new Thickness(12, EditPadding, 12, EditPadding);
             RootGrid.Cursor = Cursors.SizeAll;
         }
         else
@@ -363,7 +390,8 @@ public partial class HpBarWindow : Window
 
         ContentStack.Children.Clear();
 
-        // 1. Reposition & Resize Handle Bar (Move Mode only)
+        // 1. Edit bar, on the side away from the screen edge so the strip itself does not shift
+        Border? editBar = null;
         if (moveMode)
         {
             var bar = new DockPanel { LastChildFill = true };
@@ -372,31 +400,33 @@ public partial class HpBarWindow : Window
                 Background = NornPalette.Freeze(Color.FromArgb(235, 12, 17, 25)),
                 CornerRadius = new CornerRadius(5),
                 Padding = new Thickness(8, 4, 8, 4),
-                Margin = new Thickness(0, 0, 0, 6),
+                Margin = _anchorToBottom ? new Thickness(0, 0, 0, 6) : new Thickness(0, 6, 0, 0),
                 Child = bar,
             };
 
             var doneBtn = NornPalette.MakeClickablePill(
-                "Done",
+                "Done F7",
                 NornPalette.Emerald200,
                 NornPalette.Freeze(Color.FromArgb(70, 16, 185, 129)),
                 ghostText: false,
                 onClick: () => _ = _client.PostConfigAsync(new { hpBarMoveMode = false }),
-                tooltip: "Lock Boss HP Strip position & width",
+                tooltip: "Save and leave edit mode (F7)",
                 fontSize: 10);
+            doneBtn.MouseLeftButtonDown += (_, e) => e.Handled = true;
             DockPanel.SetDock(doneBtn, Dock.Right);
             bar.Children.Add(doneBtn);
 
             bar.Children.Add(new NornText
             {
-                Text = $"::: DRAG & RESIZE SIDES ↔ ({Math.Round(baseCardW)}px) · {(isPreview ? "PREVIEW" : "LIVE")}",
+                Text = $"BOSS HP ↔ {Math.Round(baseCardW)}px · {(isPreview ? "PREVIEW" : "LIVE")}",
                 FontFamily = NornPalette.FontMono,
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Amber200,
                 VerticalAlignment = VerticalAlignment.Center,
             });
-            ContentStack.Children.Add(barBorder);
+            editBar = barBorder;
+            if (_anchorToBottom) ContentStack.Children.Add(barBorder);
         }
         else if ((st.Briefing?.Mission?.SurvivalPhase ?? 0) > 0)
         {
@@ -477,6 +507,7 @@ public partial class HpBarWindow : Window
         }
 
         ContentStack.Children.Add(wrap);
+        if (editBar != null && !_anchorToBottom) ContentStack.Children.Add(editBar);
         RefreshVisibilityAndInteractivity();
         RepositionFromAnchor();
     }
@@ -849,17 +880,23 @@ public partial class HpBarWindow : Window
         if (e.OriginalSource is FrameworkElement fe && fe is Thumb) return;
         try
         {
+            _isMoving = true;
             DragMove();
             _anchorCenterX = Left + Width / 2.0;
-            _anchorTop = Top;
-            _anchorBottom = Top + ActualHeight;
-            _anchorToBottom = false;
+            _anchorTop = Top + EditPadding;
+            _anchorBottom = Top + ActualHeight - EditPadding;
+            // Anchor to the nearest side: the strip then grows away from the screen edge
+            _anchorToBottom = Top + ActualHeight / 2.0 > EdgeSnap.MonitorCenter(_hwnd).y / GetDpiScale().y;
             _hasAnchor = true;
             _ = SavePositionAsync();
         }
         catch
         {
             // Ignore if mouse already released
+        }
+        finally
+        {
+            _isMoving = false;
         }
     }
 
@@ -909,7 +946,8 @@ public partial class HpBarWindow : Window
         return _client.PostConfigAsync(new
         {
             hpBarX = Math.Round(_anchorCenterX),
-            hpBarY = Math.Round(Top),
+            hpBarY = _anchorToBottom ? (double?)null : Math.Round(_anchorTop),
+            hpBarBottom = _anchorToBottom ? Math.Round(_anchorBottom) : (double?)null,
             hpBarWidth = Math.Round(_cardBaseWidth),
         });
     }

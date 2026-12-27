@@ -16,6 +16,7 @@ public sealed class TelemetryState
     public bool Pinned { get; set; }
     public bool ClickThrough { get; set; }
     public bool HpBarMoveMode { get; set; }
+    public int[]? GameRect { get; set; }
     public string Blade { get; set; } = "Short Blade";
     public string Gun { get; set; } = "Sniper";
     public bool AutoEquip { get; set; } = true;

@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     private const int WM_HOTKEY = 0x0312;
     private const uint MOD_NONE = 0x0000;
     private const uint MOD_SHIFT = 0x0004;
+    private const uint VK_F7 = 0x76;
     private const uint VK_F8 = 0x77;
     private const uint VK_F9 = 0x78;
     private const uint VK_F10 = 0x79;
@@ -50,6 +51,7 @@ public partial class MainWindow : Window
     private const int HK_FORCE_RESCAN = 1002;
     private const int HK_CLICK_THROUGH = 1003;
     private const int HK_TOGGLE_HIDE = 1004;
+    private const int HK_EDIT_LAYOUT = 1005;
 
     private static readonly IntPtr HWND_TOPMOST = new(-1);
     private const uint SWP_NOMOVE = 0x0002;
@@ -81,16 +83,20 @@ public partial class MainWindow : Window
     // Starts true: XAML sliders raise ValueChanged while InitializeComponent is still building the tree
     private bool _suppressUiEvents = true;
     private bool _geometryInitialized;
-    private double _anchorBottom;
-    private bool _anchorToBottom = true;
     private List<MissionSearchHit> _searchResults = new();
     private CancellationTokenSource? _searchCts;
     private readonly DispatcherTimer _sliderSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private bool _isResizing;
+    private bool _isMoving;
+    private bool _editMode;
+    private bool _relockAfterEdit;
+    private readonly EdgeSnap _snap = new();
 
-    // Position used by every layout except Perimeter combat, which docks bottom-left on its own
-    private (double right, double top, double bottom, bool toBottom)? _homeDock;
-    private (double left, double bottom)? _perimeterDock;
+    // Panel position, remembered per slot (see DockSlot). It is stored as distances to the nearest screen
+    // side, so width and height changes grow the panel inwards.
+    private readonly record struct PanelDock(bool FromRight, double X, bool FromBottom, double Y);
+    private PanelDock _dock = new(true, 0, true, 0);
+    private readonly Dictionary<string, PanelDock> _docks = new();
 
     // Boss being fought, inferred from which one is losing HP (the game exposes no lock-on target)
     private static readonly TimeSpan FocusHold = TimeSpan.FromSeconds(3);
@@ -161,6 +167,7 @@ public partial class MainWindow : Window
         RegisterHotKey(_hwnd, HK_FORCE_RESCAN, MOD_SHIFT, VK_F8);
         RegisterHotKey(_hwnd, HK_CLICK_THROUGH, MOD_NONE, VK_F9);
         RegisterHotKey(_hwnd, HK_TOGGLE_HIDE, MOD_NONE, VK_F10);
+        RegisterHotKey(_hwnd, HK_EDIT_LAYOUT, MOD_NONE, VK_F7);
 
         _topmostTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _topmostTimer.Tick += (_, _) =>
@@ -186,13 +193,8 @@ public partial class MainWindow : Window
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!_geometryInitialized || _isResizing || !e.HeightChanged) return;
-        if (_anchorToBottom && ActualHeight > 20)
-        {
-            double minT = SystemParameters.VirtualScreenTop + 4;
-            double maxT = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - ActualHeight - 6;
-            Top = Math.Clamp(_anchorBottom - ActualHeight, minT, Math.Max(minT, maxT));
-        }
+        if (!_geometryInitialized || _isResizing || _isMoving) return;
+        PlaceFromDock();
     }
 
     private async Task EnsureBridgeRunningAsync()
@@ -328,6 +330,7 @@ public partial class MainWindow : Window
     {
         double? savedX = null;
         double? savedY = null;
+        double? savedWidth = null;
         int[]? gameRect = null;
 
         using (var doc = await _client.GetWindowGeometryAsync())
@@ -356,6 +359,10 @@ public partial class MainWindow : Window
                         savedX = sx.GetDouble();
                     if (saved.TryGetProperty("y", out var sy) && sy.ValueKind == JsonValueKind.Number)
                         savedY = sy.GetDouble();
+                    if (saved.TryGetProperty("width", out var wd) && wd.ValueKind == JsonValueKind.Number)
+                        savedWidth = wd.GetDouble();
+                    if (saved.TryGetProperty("docks", out var dk) && dk.ValueKind == JsonValueKind.Object)
+                        LoadDocks(dk);
                 }
                 if (doc.RootElement.TryGetProperty("game", out var game) &&
                     game.TryGetProperty("rect", out var gr) &&
@@ -377,50 +384,95 @@ public partial class MainWindow : Window
         double workL = SystemParameters.VirtualScreenLeft;
         double workT = SystemParameters.VirtualScreenTop;
 
-        if (savedX.HasValue && savedY.HasValue &&
+        string slot = DockSlot(_isCompact, _activeStyle);
+        if (_docks.TryGetValue(slot, out var known))
+        {
+            _dock = known;
+        }
+        else if (slot != "perimeter" && savedX.HasValue && savedY.HasValue &&
             savedX.Value >= workL - 40 && savedX.Value <= workL + workW &&
             savedY.Value >= workT - 20 && savedY.Value <= workT + workH - 60)
         {
-            Left = Math.Clamp(savedX.Value, workL + 6, Math.Max(workL + 6, workL + workW - targetW - 6));
-            Top = Math.Clamp(savedY.Value, workT + 4, Math.Max(workT + 4, workT + workH - 120));
-            double screenMidY = workT + workH / 2.0;
-            _anchorToBottom = Top > screenMidY - 120;
-            _anchorBottom = Math.Min(SystemParameters.WorkArea.Bottom - 16.0, Top + Math.Max(180, ActualHeight));
-            if (IsPerimeterCombat) EnterPerimeterDock();
+            // Config from before per-style positions: x/y was the top-left corner
+            bool low = savedY.Value > workT + workH / 2.0 - 120;
+            _dock = new PanelDock(
+                true,
+                savedX.Value + (savedWidth ?? targetW),
+                low,
+                low ? SystemParameters.WorkArea.Bottom - 16.0 : savedY.Value);
         }
         else
         {
-            DockToSafeZone(gameRect, targetW, dpiScale);
+            _dock = SafeDock(slot, gameRect, dpiScale);
         }
 
+        PlaceFromDock();
         _geometryInitialized = true;
     }
 
-    private void DockToSafeZone(int[]? gameRect, double targetW, (double x, double y) dpiScale)
-    {
-        bool perimeterCombat = _isCompact && _activeStyle == "perimeter";
-        _anchorToBottom = true;
+    // Perimeter splits into its own bottom-left combat panel and a regular Prep panel
+    private static string DockSlot(bool compact, string style) =>
+        style == "perimeter" && !compact ? "perimeter-prep" : style;
 
+    private static PanelDock SafeDock(string slot, int[]? gameRect, (double x, double y) dpiScale)
+    {
+        var work = SystemParameters.WorkArea;
+        double left = work.Left, right = work.Right, bottom = work.Bottom;
         if (gameRect != null)
         {
-            double gl = gameRect[0] / dpiScale.x;
-            double gt = gameRect[1] / dpiScale.y;
-            double gr = gameRect[2] / dpiScale.x;
-            double gb = gameRect[3] / dpiScale.y;
-            _anchorBottom = gb - 16.0;
-            Left = perimeterCombat
-                ? gl + 16.0
-                : Math.Max(gl + 16.0, gr - targetW - 18.0);
-            Top = Math.Max(gt + 120.0, _anchorBottom - Math.Max(180.0, ActualHeight));
+            left = gameRect[0] / dpiScale.x;
+            right = gameRect[2] / dpiScale.x;
+            bottom = gameRect[3] / dpiScale.y;
         }
-        else
+        return slot == "perimeter"
+            ? new PanelDock(false, left + 18.0, true, bottom - 16.0)
+            : new PanelDock(true, right - 20.0, true, bottom - 16.0);
+    }
+
+    private void LoadDocks(JsonElement json)
+    {
+        try
         {
-            _anchorBottom = SystemParameters.WorkArea.Bottom - 16.0;
-            Left = perimeterCombat
-                ? SystemParameters.WorkArea.Left + 18.0
-                : Math.Max(24.0, SystemParameters.WorkArea.Right - targetW - 22.0);
-            Top = Math.Max(SystemParameters.WorkArea.Top + 120.0, _anchorBottom - Math.Max(180.0, ActualHeight));
+            var saved = json.Deserialize<Dictionary<string, PanelDock>>(TelemetryClient.JsonOpts);
+            foreach (var (slot, dock) in saved ?? new()) _docks[slot] = dock;
         }
+        catch (JsonException)
+        {
+            // Hand-edited or damaged entry: fall back to the default positions
+        }
+    }
+
+    private void PlaceFromDock()
+    {
+        double h = ActualHeight > 20 ? ActualHeight : 180;
+        double minL = SystemParameters.VirtualScreenLeft + 6;
+        double maxL = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width - 6;
+        double minT = SystemParameters.VirtualScreenTop + 4;
+        double maxT = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - h - 6;
+        Left = Math.Clamp(_dock.FromRight ? _dock.X - Width : _dock.X, minL, Math.Max(minL, maxL));
+        Top = Math.Clamp(_dock.FromBottom ? _dock.Y - h : _dock.Y, minT, Math.Max(minT, maxT));
+    }
+
+    private void CaptureDock()
+    {
+        var (cx, cy) = EdgeSnap.MonitorCenter(_hwnd);
+        var dpi = VisualTreeHelperDpiScale();
+        bool right = Left + Width / 2.0 > cx / dpi.x;
+        bool bottom = Top + ActualHeight / 2.0 > cy / dpi.y;
+        _dock = new PanelDock(right, right ? Left + Width : Left, bottom, bottom ? Top + ActualHeight : Top);
+    }
+
+    private void SwitchDockSlot(string from, string to)
+    {
+        if (from == to) return;
+        _docks[from] = _dock;
+        if (_docks.TryGetValue(to, out var known))
+            _dock = known;
+        else if (to == "perimeter" || from == "perimeter")
+            _dock = to != "perimeter" && _docks.TryGetValue("ghost", out var home)
+                ? home
+                : SafeDock(to, _state.GameRect, VisualTreeHelperDpiScale());
+        // Otherwise a style used for the first time starts where the previous one was
     }
 
     private static string NormalizeStyle(string? raw) => (raw ?? "ghost").ToLowerInvariant() switch
@@ -431,8 +483,6 @@ public partial class MainWindow : Window
     };
 
     private double UiScale => Math.Clamp(_state.UiScale > 0 ? _state.UiScale : 1.0, 0.80, 1.30);
-
-    private bool IsPerimeterCombat => _isCompact && _activeStyle == "perimeter";
 
     // Unscaled width limits; resizing and layout share them so a dragged width never snaps back
     private static (double min, double max) WidthLimits(bool compact, bool dpsOnly, string style)
@@ -455,25 +505,6 @@ public partial class MainWindow : Window
         ShellBorder.MaxHeight = Math.Min(wanted, (SystemParameters.WorkArea.Height - 24) / UiScale);
     }
 
-    private void EnterPerimeterDock()
-    {
-        _homeDock = (Left + Width, Top, _anchorBottom, _anchorToBottom);
-        Left = _perimeterDock?.left ?? SystemParameters.WorkArea.Left + 18.0;
-        _anchorBottom = _perimeterDock?.bottom ?? SystemParameters.WorkArea.Bottom - 16.0;
-        _anchorToBottom = true;
-    }
-
-    private void LeavePerimeterDock(double nextWidth)
-    {
-        _perimeterDock = (Left, _anchorBottom);
-        var home = _homeDock ?? (SystemParameters.WorkArea.Right - 22.0, Top, SystemParameters.WorkArea.Bottom - 16.0, true);
-        Left = home.right - nextWidth;
-        Top = home.top;
-        _anchorBottom = home.bottom;
-        _anchorToBottom = home.toBottom;
-        _homeDock = null;
-    }
-
     private async Task ResetPositionsToSafeDockAsync()
     {
         int[]? gameRect = null;
@@ -489,9 +520,9 @@ public partial class MainWindow : Window
             }
         }
 
-        _homeDock = null;
-        _perimeterDock = null;
-        DockToSafeZone(gameRect, Width, VisualTreeHelperDpiScale());
+        _docks.Clear();
+        _dock = SafeDock(DockSlot(_isCompact, _activeStyle), gameRect, VisualTreeHelperDpiScale());
+        PlaceFromDock();
         await SavePositionAsync();
         if (_hpBarWindow != null)
         {
@@ -519,29 +550,14 @@ public partial class MainWindow : Window
         if (!modeChanged && !styleChanged && Math.Abs(Width - targetW) < 1)
             return;
 
-        bool wasPerimeter = IsPerimeterCombat;
-        bool nowPerimeter = compact && normStyle == "perimeter";
-        if (!wasPerimeter && nowPerimeter) EnterPerimeterDock();
-        else if (wasPerimeter && !nowPerimeter) LeavePerimeterDock(targetW);
-        else if (!nowPerimeter) Left = Left + Width - targetW;
-
+        SwitchDockSlot(DockSlot(_isCompact, _activeStyle), DockSlot(compact, normStyle));
         _isCompact = compact;
         _isDpsOnly = dpsOnly;
         _activeStyle = normStyle;
 
         ApplyMaxHeight();
         Width = targetW;
-
-        double minL = SystemParameters.VirtualScreenLeft + 6;
-        double maxL = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width - 6;
-        Left = Math.Clamp(Left, minL, Math.Max(minL, maxL));
-
-        if (_anchorToBottom && ActualHeight > 20)
-        {
-            double minT = SystemParameters.VirtualScreenTop + 4;
-            double maxT = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - ActualHeight - 6;
-            Top = Math.Clamp(_anchorBottom - ActualHeight, minT, Math.Max(minT, maxT));
-        }
+        PlaceFromDock();
         if (save) _ = SavePositionAsync();
     }
 
@@ -555,7 +571,8 @@ public partial class MainWindow : Window
         }
         _state = st;
         UpdateFocusBoss(st);
-        if (!_isResizing)
+        ApplyEditMode(st.HpBarMoveMode);
+        if (!_isResizing && !_isMoving)
         {
             if (st.PrepWidth >= 300 && st.PrepWidth <= 720) _prepWidth = st.PrepWidth;
             if (st.CombatWidth >= 220 && st.CombatWidth <= 560) _combatWidth = st.CombatWidth;
@@ -635,6 +652,7 @@ public partial class MainWindow : Window
         ShellBorder.BorderThickness = new Thickness((!isGhostCombat && (_clickThrough || !isGhostGlass)) ? 1 : 0);
 
         UpdateResizeThumbsHitTest();
+        RenderEditBar(st);
 
         if (st.Compact)
         {
@@ -690,6 +708,65 @@ public partial class MainWindow : Window
         return (_client.Connected ? "OFFLINE" : "PREVIEW", NornPalette.Slate400, NornPalette.Slate400);
     }
 
+    // =========================================================================
+    // EDIT MODE (F7): move & resize the panel and the Boss HP Strip together
+    // =========================================================================
+    private void ToggleEditMode() =>
+        _ = _client.PostConfigAsync(new { hpBarMoveMode = !_state.HpBarMoveMode });
+
+    private void ApplyEditMode(bool editing)
+    {
+        if (_editMode == editing) return;
+        if (editing && _clickThrough)
+        {
+            // F9 lets clicks through, which would make the panel impossible to grab
+            ToggleClickThrough();
+            _relockAfterEdit = true;
+        }
+        _editMode = editing;
+        if (!editing && _relockAfterEdit)
+        {
+            _relockAfterEdit = false;
+            ToggleClickThrough();
+        }
+    }
+
+    private void RenderEditBar(TelemetryState st)
+    {
+        EditFrame.Visibility = _editMode ? Visibility.Visible : Visibility.Collapsed;
+        EditBar.Children.Clear();
+        if (!_editMode) return;
+
+        void AddBtn(string label, Brush fg, Color bg, Action click, string tip)
+        {
+            var b = NornPalette.MakeClickablePill(label, fg, NornPalette.Freeze(bg), ghostText: false, click, tip,
+                fontSize: 9, padding: new Thickness(6, 2, 6, 2));
+            b.Margin = new Thickness(0, 1, 4, 1);
+            // Pressing a button must not start dragging the panel
+            b.MouseLeftButtonDown += (_, e) => e.Handled = true;
+            EditBar.Children.Add(b);
+        }
+
+        var neutral = Color.FromArgb(40, 255, 255, 255);
+        AddBtn("Done F7", NornPalette.Emerald200, Color.FromArgb(70, 16, 185, 129), ToggleEditMode,
+            "Save and leave edit mode (F7)");
+        AddBtn($"{_activeStyle.ToUpperInvariant()} ↻", NornPalette.Amber200, neutral, CycleStyle,
+            "Next style; each one keeps its own position");
+        AddBtn(st.Compact ? "COMBAT ⇄" : "PREP ⇄", NornPalette.Sky200, neutral,
+            () => _ = _client.PostConfigAsync(new { compact = !st.Compact }),
+            "Switch between the Combat and Prep panels (F8)");
+        AddBtn("Reset", NornPalette.Slate200, neutral, () => _ = ResetPositionsToSafeDockAsync(),
+            "Put both windows back in their default places, for every style");
+        EditBar.Children.Add(new NornText
+        {
+            Text = $"↔ {Math.Round(Width)}px",
+            FontFamily = NornPalette.FontMono,
+            FontSize = 9,
+            Foreground = NornPalette.Amber200,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+    }
+
     private void CycleStyle()
     {
         string next = _activeStyle switch
@@ -710,7 +787,7 @@ public partial class MainWindow : Window
         GhostHoverRight.Children.Clear();
 
         // Completely invisible when mouse is away or locked (zero window chrome!)
-        bool showControls = _isHovering && !_clickThrough;
+        bool showControls = _isHovering && !_clickThrough && !_editMode;
         GhostHoverBar.Opacity = showControls ? 1.0 : 0.0;
         GhostHoverBar.Height = showControls ? double.NaN : 6;
 
@@ -738,12 +815,12 @@ public partial class MainWindow : Window
             padding: new Thickness(5, 1.5, 5, 1.5)));
 
         var hpBtn = NornPalette.MakeClickablePill(
-            "HP",
+            "EDIT",
             st.HpBarMoveMode ? NornPalette.Amber200 : NornPalette.Slate100,
             st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(170, 217, 119, 6)) : darkBg,
             ghostText: true,
-            () => _ = _client.PostConfigAsync(new { hpBarMoveMode = !st.HpBarMoveMode }),
-            "Move / resize Boss HP Strip",
+            ToggleEditMode,
+            "Move & resize the panel and Boss HP Strip (F7)",
             fontSize: 8.5,
             padding: new Thickness(5, 1.5, 5, 1.5));
         hpBtn.Margin = new Thickness(0, 0, 3, 0);
@@ -847,12 +924,12 @@ public partial class MainWindow : Window
             }
 
             var mv = NornPalette.MakeClickablePill(
-                "HP",
+                "EDIT",
                 st.HpBarMoveMode ? NornPalette.Amber200 : NornPalette.Slate200,
                 st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 245, 158, 11)) : NornPalette.SubtlePillBg(ghostText),
                 ghostText,
-                () => _ = _client.PostConfigAsync(new { hpBarMoveMode = !st.HpBarMoveMode }),
-                st.HpBarMoveMode ? "Lock Boss HP Strip" : "Move / resize Boss HP Strip",
+                ToggleEditMode,
+                "Move & resize the panel and Boss HP Strip (F7)",
                 fontSize: 8.5,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             mv.Margin = new Thickness(0, 0, 3, 0);
@@ -1051,11 +1128,11 @@ public partial class MainWindow : Window
         }
 
         AddBtn(
-            st.HpBarMoveMode ? "Lock HP Bar" : "Move HP Bar",
+            st.HpBarMoveMode ? "Done F7" : "Edit layout F7",
             st.HpBarMoveMode ? NornPalette.Amber200 : NornPalette.Amber300,
             st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 245, 158, 11)) : baseBg,
-            () => _ = _client.PostConfigAsync(new { hpBarMoveMode = !st.HpBarMoveMode }),
-            "Drag & resize sides ↔ of the Boss HP Strip");
+            ToggleEditMode,
+            "Move & resize the panel and Boss HP Strip together (F7)");
 
         AddBtn(
             "Safe Dock",
@@ -2716,7 +2793,7 @@ public partial class MainWindow : Window
         };
         FooterRightHost.Child = new NornText
         {
-            Text = "↔ Drag Edges · F8 · F9 · F10",
+            Text = "F7 Edit layout · F8 · F9 · F10",
             FontFamily = NornPalette.FontMono,
             FontSize = 8.5,
             Foreground = NornPalette.Faint(ghostText),
@@ -2805,7 +2882,7 @@ public partial class MainWindow : Window
 
     private async void ResizeThumb_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        _anchorBottom = Top + ActualHeight;
+        CaptureDock();
         await SavePositionAsync();
         _isResizing = false;
     }
@@ -2836,15 +2913,18 @@ public partial class MainWindow : Window
         if (_clickThrough) return;
         try
         {
+            _isMoving = true;
             DragMove();
-            double screenMidY = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight / 2.0;
-            _anchorToBottom = (Top + ActualHeight / 2.0) > screenMidY;
-            _anchorBottom = Top + ActualHeight;
+            CaptureDock();
             _ = SavePositionAsync();
         }
         catch
         {
             // Ignore
+        }
+        finally
+        {
+            _isMoving = false;
         }
     }
 
@@ -2943,6 +3023,13 @@ public partial class MainWindow : Window
 
     private void ToggleClickThrough()
     {
+        if (_editMode)
+        {
+            // Locking while editing means "done": leave edit mode and lock
+            _relockAfterEdit = true;
+            ToggleEditMode();
+            return;
+        }
         _clickThrough = !_clickThrough;
         if (_hwnd != IntPtr.Zero)
         {
@@ -2976,13 +3063,10 @@ public partial class MainWindow : Window
 
     private Task SavePositionAsync()
     {
-        // In Perimeter combat x/y keep describing the normal dock, so other styles return to it
-        double? homeX = _homeDock.HasValue ? Math.Round(_homeDock.Value.right - Width) : null;
-        double? homeY = _homeDock.HasValue ? Math.Round(_homeDock.Value.top) : null;
+        _docks[DockSlot(_isCompact, _activeStyle)] = _dock;
         return _client.PostConfigAsync(new
         {
-            x = IsPerimeterCombat ? homeX : Math.Round(Left),
-            y = IsPerimeterCombat ? homeY : Math.Round(Top),
+            docks = _docks,
             width = Math.Round(Width),
             height = Math.Round(ActualHeight),
             prepWidth = Math.Round(_prepWidth),
@@ -2994,10 +3078,21 @@ public partial class MainWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (_snap.Handle(hwnd, msg, lParam, _state.GameRect))
+        {
+            handled = true;
+            return new IntPtr(1);
+        }
         if (msg == WM_HOTKEY)
         {
             int id = wParam.ToInt32();
-            if (id == HK_TOGGLE_COMPACT)
+            if (id == HK_EDIT_LAYOUT)
+            {
+                if (_isHidden) ToggleHide();
+                ToggleEditMode();
+                handled = true;
+            }
+            else if (id == HK_TOGGLE_COMPACT)
             {
                 if (_isHidden) ToggleHide();
                 bool nextCompact = !_isCompact;
@@ -3044,6 +3139,7 @@ public partial class MainWindow : Window
             UnregisterHotKey(_hwnd, HK_FORCE_RESCAN);
             UnregisterHotKey(_hwnd, HK_CLICK_THROUGH);
             UnregisterHotKey(_hwnd, HK_TOGGLE_HIDE);
+            UnregisterHotKey(_hwnd, HK_EDIT_LAYOUT);
         }
         _hwndSource?.RemoveHook(WndProc);
 

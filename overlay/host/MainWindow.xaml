@@ -260,6 +260,30 @@
             </DockPanel>
         </Border>
 
+        <!-- Edit mode (F7): grab the panel anywhere; amber handles mark the resizable sides -->
+        <Border x:Name="EditFrame"
+                Visibility="Collapsed"
+                MinHeight="72"
+                CornerRadius="8"
+                Background="#50080B10"
+                BorderBrush="#C3FBBF24"
+                BorderThickness="1.5"
+                Cursor="SizeAll"
+                MouseLeftButtonDown="HeaderBorder_MouseLeftButtonDown">
+            <Grid>
+                <Border VerticalAlignment="Top"
+                        Margin="6"
+                        Padding="6,3"
+                        CornerRadius="5"
+                        Background="#F00C1119">
+                    <WrapPanel x:Name="EditBar"/>
+                </Border>
+                <Border Width="3" Height="34" CornerRadius="1.5" HorizontalAlignment="Left" Background="#BBFBBF24"/>
+                <Border Width="3" Height="34" CornerRadius="1.5" HorizontalAlignment="Right" Background="#BBFBBF24"/>
+                <Border Width="42" Height="3" CornerRadius="1.5" VerticalAlignment="Bottom" Background="#BBFBBF24"/>
+            </Grid>
+        </Border>
+
         <!-- Invisible 6px Edge & Corner Resize Thumbs (Glow subtly on hover; disabled in F9 Lock) -->
         <Thumb x:Name="LeftEdgeThumb"
                Width="6"

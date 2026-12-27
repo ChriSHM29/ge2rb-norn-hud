@@ -28,6 +28,7 @@ This repository maintains **two overlay architectures** sharing the exact same P
 - **Relink-Logs-Style Per-Character DPS Meter:** Tracks Player 1, Co-op teammates, and NPCs (Total Damage, Share %, DPS, Blade/Gun %, Crit %, Max Hit) with living-HP-drop credit filtering (eliminates dead-corpse & overkill phantom damage) and frozen **`LAST HUNT`** lobby review.
 - **0%–95% Ghost Glass Opacity:** Crisp 4-way 1px black text outlines kick in automatically below `30%` opacity so floating text remains sharp over bright Aragami VFX.
 - **Global Hotkeys:**
+  - `F7` — **Edit layout**: move and resize the panel and Boss HP Strip together, with magnetic edges. Each style keeps its own panel position
   - `F8` — Toggle **Combat Micro-HUD** / **Prep Briefing** (auto-switches on field entry/exit when `Auto-HUD` is ON)
   - `Shift+F8` — Force Rescan / OCR fallback
   - `F9` — Toggle **Click-Through Lock**

@@ -59,6 +59,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "combatMaxHeight": 420,
     "hpBarX": None,
     "hpBarY": None,
+    "hpBarBottom": None,
+    "docks": {},  # panel position per style, written by the WPF host
     "hpBarWidth": 404,
     "uiStyle": "ghost",  # "ghost" | "tactical" | "perimeter"
     "uiScale": 1.0,      # 0.80 .. 1.30
@@ -445,6 +447,8 @@ async def api_window_geometry(_request: Request):
                 "combatMaxHeight": state.config.get("combatMaxHeight", 420),
                 "hpBarX": state.config.get("hpBarX"),
                 "hpBarY": state.config.get("hpBarY"),
+                "hpBarBottom": state.config.get("hpBarBottom"),
+                "docks": state.config.get("docks", {}),
                 "hpBarWidth": state.config.get("hpBarWidth", 404),
                 "uiStyle": state.config.get("uiStyle", "ghost"),
                 "uiScale": state.config.get("uiScale", 1.0),
@@ -482,6 +486,8 @@ async def api_config(request: Request):
         "height",
         "hpBarX",
         "hpBarY",
+        "hpBarBottom",
+        "docks",
         "showDps",
         "dpsOnly",
     ):
