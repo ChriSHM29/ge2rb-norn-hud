@@ -7,7 +7,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace NornOverlayHost;
 
@@ -281,6 +283,107 @@ public partial class HpBarWindow : Window
         RenderHpStrip(st);
     }
 
+    // =========================================================================
+    // COMBAT ALERTS (brief flash when a boss enrages or one of its ailments runs out)
+    // =========================================================================
+    private static readonly TimeSpan AlertLength = TimeSpan.FromSeconds(1.5);
+
+    private sealed class EndedStatus
+    {
+        public required LiveStatus Status { get; init; }
+        public required SolidColorBrush Flash { get; init; }
+        public required DateTime Until { get; init; }
+    }
+
+    private sealed class BossAlerts
+    {
+        public bool Enraged;
+        public Dictionary<string, LiveStatus> Statuses = new();
+        public readonly SolidColorBrush RageFlash = new(Colors.Transparent);
+        public readonly Dictionary<string, EndedStatus> Ended = new();
+    }
+
+    // Cards are rebuilt on every update, so the running animation lives in these brushes instead
+    private readonly Dictionary<string, BossAlerts> _alerts = new();
+    private DispatcherTimer? _alertCleanupTimer;
+
+    private void TrackAlerts(List<LiveEnemy> live)
+    {
+        var now = DateTime.UtcNow;
+        var present = live.Select(e => $"{e.Uid}-{e.Ptr}").ToHashSet();
+        foreach (var gone in _alerts.Keys.Where(k => !present.Contains(k)).ToList()) _alerts.Remove(gone);
+
+        foreach (var enemy in live)
+        {
+            string key = $"{enemy.Uid}-{enemy.Ptr}";
+            var statuses = new Dictionary<string, LiveStatus>();
+            foreach (var s in enemy.Statuses ?? new List<LiveStatus>()) statuses[s.Id] = s;
+
+            // First sight only records the starting point: joining mid-fight is not news
+            if (!_alerts.TryGetValue(key, out var a))
+            {
+                _alerts[key] = new BossAlerts { Enraged = enemy.Enraged, Statuses = statuses };
+                continue;
+            }
+
+            if (enemy.Enraged && !a.Enraged) Flash(a.RageFlash, Color.FromRgb(230, 57, 70), 130);
+            else if (!enemy.Enraged && a.Enraged) a.RageFlash.BeginAnimation(SolidColorBrush.ColorProperty, null);
+
+            foreach (var (id, last) in a.Statuses)
+            {
+                if (statuses.ContainsKey(id)) continue;
+                var flash = new SolidColorBrush(Colors.Transparent);
+                Flash(flash, NornPalette.StatusStyle(id).bar, 215);
+                a.Ended[id] = new EndedStatus { Status = last, Flash = flash, Until = now + AlertLength };
+                ScheduleAlertCleanup();
+            }
+            foreach (var id in a.Ended.Where(e => e.Value.Until <= now || statuses.ContainsKey(e.Key)).Select(e => e.Key).ToList())
+                a.Ended.Remove(id);
+
+            a.Enraged = enemy.Enraged;
+            a.Statuses = statuses;
+        }
+    }
+
+    // Two soft pulses; a single fade when Windows animations are turned off
+    private static void Flash(SolidColorBrush brush, Color color, byte peak)
+    {
+        Color At(int alpha) => Color.FromArgb((byte)alpha, color.R, color.G, color.B);
+        var anim = new ColorAnimationUsingKeyFrames { Duration = AlertLength };
+        void Key(double at, int alpha) => anim.KeyFrames.Add(new LinearColorKeyFrame(At(alpha), KeyTime.FromPercent(at)));
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            Key(0.0, 0);
+            Key(0.12, peak);
+            Key(0.42, peak / 5);
+            Key(0.56, peak);
+        }
+        else
+        {
+            Key(0.0, peak);
+            Key(0.6, peak);
+        }
+        Key(1.0, 0);
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, anim);
+    }
+
+    // No telemetry may arrive after an ailment ends, so remove its chip on our own clock
+    private void ScheduleAlertCleanup()
+    {
+        if (_alertCleanupTimer == null)
+        {
+            _alertCleanupTimer = new DispatcherTimer();
+            _alertCleanupTimer.Tick += (_, _) =>
+            {
+                _alertCleanupTimer.Stop();
+                if (_latestState != null) RenderHpStrip(_latestState);
+            };
+        }
+        _alertCleanupTimer.Stop();
+        _alertCleanupTimer.Interval = AlertLength + TimeSpan.FromMilliseconds(50);
+        _alertCleanupTimer.Start();
+    }
+
     private void RenderHpStrip(TelemetryState st)
     {
         bool inField = st.Field?.InField == true;
@@ -319,6 +422,8 @@ public partial class HpBarWindow : Window
         {
             displayed = new List<LiveEnemy>();
         }
+
+        TrackAlerts(isPreview ? new List<LiveEnemy>() : displayed);
 
         _moveMode = moveMode;
         _wantsVisible = moveMode || displayed.Count > 0;
@@ -503,7 +608,8 @@ public partial class HpBarWindow : Window
                 isGhostGlass,
                 isGhostText,
                 periHitLine,
-                periWeaks));
+                periWeaks,
+                _alerts.GetValueOrDefault(key)));
         }
 
         ContentStack.Children.Add(wrap);
@@ -532,7 +638,8 @@ public partial class HpBarWindow : Window
         bool isGhostGlass,
         bool isGhostText,
         string? perimeterHitzoneLine,
-        List<string>? perimeterWeaknesses)
+        List<string>? perimeterWeaknesses,
+        BossAlerts? alerts)
     {
         var (barGrad, pctBrush, railColor) = NornPalette.HpPalette(enemy.HpPct, enemy.LowHp);
         bool isEnraged = enemy.Enraged;
@@ -559,6 +666,13 @@ public partial class HpBarWindow : Window
             var rail = new Border { Background = NornPalette.Freeze(leftRail) };
             Grid.SetColumn(rail, 0);
             grid.Children.Add(rail);
+        }
+
+        if (alerts != null)
+        {
+            var glow = new Border { Background = alerts.RageFlash, CornerRadius = new CornerRadius(5) };
+            if (!isGhostStyle) Grid.SetColumnSpan(glow, 2);
+            grid.Children.Add(glow);
         }
 
         var body = new StackPanel { Margin = isGhostStyle ? new Thickness(4, 2, 4, 2) : new Thickness(10, 6, 10, 6) };
@@ -706,7 +820,7 @@ public partial class HpBarWindow : Window
         body.Children.Add(barTrack);
 
         // Row 3: Status Timers + Bond Durability
-        if ((enemy.Statuses?.Count ?? 0) > 0 || (enemy.Bonds?.Count ?? 0) > 0)
+        if ((enemy.Statuses?.Count ?? 0) > 0 || (enemy.Bonds?.Count ?? 0) > 0 || (alerts?.Ended.Count ?? 0) > 0)
         {
             var footer = new WrapPanel { Margin = new Thickness(0, isGhostStyle ? 3 : 5, 0, 0) };
 
@@ -744,6 +858,29 @@ public partial class HpBarWindow : Window
                         ClipToBounds = true,
                         Margin = new Thickness(0, 0, 6, 2),
                         Child = chipGrid,
+                    });
+                }
+            }
+
+            if (alerts != null)
+            {
+                foreach (var ended in alerts.Ended.Values)
+                {
+                    footer.Children.Add(new Border
+                    {
+                        Background = ended.Flash,
+                        CornerRadius = new CornerRadius(3),
+                        Margin = new Thickness(0, 0, 6, 2),
+                        Child = new NornText
+                        {
+                            Text = $"{ended.Status.Label} END",
+                            FontFamily = NornPalette.FontMono,
+                            FontSize = NornType.Small,
+                            FontWeight = FontWeights.Bold,
+                            Foreground = NornPalette.White,
+                            GhostOutline = true,
+                            Margin = new Thickness(isGhostStyle ? 2 : 5, 1, isGhostStyle ? 2 : 5, 3),
+                        },
                     });
                 }
             }
