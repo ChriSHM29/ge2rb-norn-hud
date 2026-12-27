@@ -5,7 +5,7 @@ A **Relink-Frameless** tactical overlay (**NORN HUD** + **Boss HP Strip**) and l
 > **How it interacts with the game:** mission, gear and boss HP data are read from memory without modifying the game. The optional **DPS meter** is not read-only: it loads a small observer DLL into `GE2RB.exe` and hooks its damage calls in memory while active. No game files on disk are changed, and you can turn the meter off with the `METER ON`/`METER OFF` button next to DPS (just `ON`/`OFF` in v2.1 and earlier, or when the panel is very narrow).
 
 > [!IMPORTANT]
-> **Recommended: the Lightweight edition** — [download v2.1](https://github.com/ChriSHM29/ge2rb-norn-hud/releases/tag/v2.1-lightweight-wpf) (branch `lightweight-wpf`). It uses about a fifth of the RAM and is the only edition that gets new features: Ghost / Tactical / Perimeter styles, `F7` layout editing and UI scale.
+> **Recommended: the Lightweight edition** — [download v2.2](https://github.com/ChriSHM29/ge2rb-norn-hud/releases/tag/v2.2-lightweight-wpf) (branch `lightweight-wpf`). It uses about a fifth of the RAM and is the only edition that gets new features: Ghost / Tactical / Perimeter styles, `F7` layout editing, combat alerts and UI scale.
 >
 > **Previous version: the WebView2 edition** — [v1.0](https://github.com/ChriSHM29/ge2rb-norn-hud/releases/tag/v1.0-webview2) (branch `main`). It stays available as is, without new features.
 
@@ -18,7 +18,7 @@ This repository holds **two overlay architectures** built on the same Python tel
 | Branch / Tag | Host Architecture | Processes | Private RAM | Dedicated VRAM | CPU (Idle → Active) |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | **`main`** (`v1.0-webview2`) — previous version | WPF + 2× `WebView2CompositionControl` (Chromium / React UI) | 10 | ~540–631 MB *(~840 MB WS)* | ~384–480 MB | 0.85% → 3.13% |
-| **`lightweight-wpf`** (`v2.1-lightweight-wpf`) — **recommended** | **Pure Native WPF XAML/C#** (Zero Chromium / Zero WebView2) | **3** | **~120–128 MB** *(~227 MB WS)* | **~7.8–8.2 MB** *(−98%)* | **0.71% → 0.78%** |
+| **`lightweight-wpf`** (`v2.2-lightweight-wpf`) — **recommended** | **Pure Native WPF XAML/C#** (Zero Chromium / Zero WebView2) | **3** | **~120–128 MB** *(~227 MB WS)* | **~7.8–8.2 MB** *(−98%)* | **0.71% → 0.78%** |
 
 - Switch to the recommended Lightweight version: `git checkout lightweight-wpf`
 - Switch to the previous WebView2 version: `git checkout main`
