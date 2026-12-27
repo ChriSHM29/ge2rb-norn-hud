@@ -2,19 +2,24 @@
 
 A **Relink-Frameless** tactical overlay (**NORN HUD** + **Boss HP Strip**) and local web compendium for **God Eater 2: Rage Burst (PC)**, featuring 100% read-only live combat telemetry, per-character DPS parsing, and weapon-tailored hitzone recommendations.
 
+> [!IMPORTANT]
+> **Recommended: the Lightweight edition** — [download v2.1](https://github.com/ChriSHM29/ge2rb-norn-hud/releases/tag/v2.1-lightweight-wpf) (branch `lightweight-wpf`). It uses about a fifth of the RAM and is the only edition that gets new features: Ghost / Tactical / Perimeter styles, `F7` layout editing and UI scale.
+>
+> **Previous version: the WebView2 edition** — [v1.0](https://github.com/ChriSHM29/ge2rb-norn-hud/releases/tag/v1.0-webview2) (branch `main`). It stays available as is, without new features.
+
 ---
 
 ## Repository Branches & Architectures
 
-This repository maintains **two overlay architectures** sharing the exact same Python telemetry bridge (`overlay/overlay_server.py`), memory reader (`overlay/ge2rb_reader.py`), and 32-bit observer DLL (`overlay/observer/`):
+This repository holds **two overlay architectures** built on the same Python telemetry bridge (`overlay/overlay_server.py`), memory reader (`overlay/ge2rb_reader.py`), and 32-bit observer DLL (`overlay/observer/`):
 
 | Branch / Tag | Host Architecture | Processes | Private RAM | Dedicated VRAM | CPU (Idle → Active) |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **`main`** (`v1-webview2`) | WPF + 2× `WebView2CompositionControl` (Chromium / React UI) | 10 | ~540–631 MB *(~840 MB WS)* | ~384–480 MB | 0.85% → 3.13% |
-| **`lightweight-wpf`** (`v2-lightweight-wpf`) | **Pure Native WPF XAML/C#** (Zero Chromium / Zero WebView2) | **3** | **~120–128 MB** *(~227 MB WS)* | **~7.8–8.2 MB** *(−98%)* | **0.71% → 0.78%** |
+| **`main`** (`v1.0-webview2`) — previous version | WPF + 2× `WebView2CompositionControl` (Chromium / React UI) | 10 | ~540–631 MB *(~840 MB WS)* | ~384–480 MB | 0.85% → 3.13% |
+| **`lightweight-wpf`** (`v2.1-lightweight-wpf`) — **recommended** | **Pure Native WPF XAML/C#** (Zero Chromium / Zero WebView2) | **3** | **~120–128 MB** *(~227 MB WS)* | **~7.8–8.2 MB** *(−98%)* | **0.71% → 0.78%** |
 
-- Switch to the WebView2 version: `git checkout main`
-- Switch to the ultra-lightweight native WPF version: `git checkout lightweight-wpf`
+- Switch to the recommended Lightweight version: `git checkout lightweight-wpf`
+- Switch to the previous WebView2 version: `git checkout main`
 
 ---
 
@@ -45,13 +50,9 @@ This repository maintains **two overlay architectures** sharing the exact same P
 Double-click `start-norn-overlay.bat`, or build and run manually:
 
 ```powershell
-# On `main` (WebView2 edition), build the React bundle once:
-npm install
-npm run build
-
 # Build & launch the Windows host:
 dotnet build overlay\host\NornOverlayHost.csproj -c Release
-.\overlay\host\bin\Release\net8.0-windows10.0.19041.0\NornOverlayHost.exe
+.\overlay\host\bin\Release\net8.0-windows\NornOverlayHost.exe
 ```
 
 > Play **God Eater 2: Rage Burst** in **Borderless Windowed** or **Windowed** mode so the always-on-top overlay renders over the game.
