@@ -699,7 +699,7 @@ public partial class MainWindow : Window
 
     private (string label, SolidColorBrush dot, SolidColorBrush fg) GetStatusMeta(TelemetryState st)
     {
-        if (st.Pinned) return ("PINNED", NornPalette.Amber400, NornPalette.Amber300);
+        if (st.Pinned) return ("PINNED", NornPalette.Sky400, NornPalette.Sky200);
         if (st.DetectionSource == "memory")
             return (st.Field?.InField == true ? "FIELD" : "MEM", NornPalette.Emerald400, NornPalette.Emerald300);
         if (st.DetectionSource == "ocr")
@@ -731,17 +731,35 @@ public partial class MainWindow : Window
         }
     }
 
+    private void EditBarHost_SizeChanged(object sender, SizeChangedEventArgs e) => ReserveEditBarSpace();
+
+    private void ReserveEditBarSpace()
+    {
+        if (!_editMode) return;
+        double room = EditBarHost.ActualHeight + EditBarHost.Margin.Top + EditBarHost.Margin.Bottom;
+        ShellBorder.Margin = EditBarHost.VerticalAlignment == VerticalAlignment.Top
+            ? new Thickness(0, room, 0, 0)
+            : new Thickness(0, 0, 0, room);
+    }
+
     private void RenderEditBar(TelemetryState st)
     {
         EditFrame.Visibility = _editMode ? Visibility.Visible : Visibility.Collapsed;
         EditBar.Children.Clear();
-        if (!_editMode) return;
+        if (!_editMode)
+        {
+            ShellBorder.Margin = new Thickness(0);
+            return;
+        }
+        // The bar sits on the side the panel grows toward, so its content neither moves nor gets covered
+        EditBarHost.VerticalAlignment = _dock.FromBottom ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+        ReserveEditBarSpace();
 
         void AddBtn(string label, Brush fg, Color bg, Action click, string tip)
         {
             var b = NornPalette.MakeClickablePill(label, fg, NornPalette.Freeze(bg), ghostText: false, click, tip,
-                fontSize: 9, padding: new Thickness(6, 2, 6, 2));
-            b.Margin = new Thickness(0, 1, 4, 1);
+                fontSize: NornType.Small, padding: new Thickness(5, 2, 5, 2));
+            b.Margin = new Thickness(0, 1, 3, 1);
             // Pressing a button must not start dragging the panel
             b.MouseLeftButtonDown += (_, e) => e.Handled = true;
             EditBar.Children.Add(b);
@@ -750,7 +768,7 @@ public partial class MainWindow : Window
         var neutral = Color.FromArgb(40, 255, 255, 255);
         AddBtn("Done F7", NornPalette.Emerald200, Color.FromArgb(70, 16, 185, 129), ToggleEditMode,
             "Save and leave edit mode (F7)");
-        AddBtn($"{_activeStyle.ToUpperInvariant()} ↻", NornPalette.Amber200, neutral, CycleStyle,
+        AddBtn($"{_activeStyle.ToUpperInvariant()} ↻", NornPalette.Sky200, neutral, CycleStyle,
             "Next style; each one keeps its own position");
         AddBtn(st.Compact ? "COMBAT ⇄" : "PREP ⇄", NornPalette.Sky200, neutral,
             () => _ = _client.PostConfigAsync(new { compact = !st.Compact }),
@@ -759,10 +777,10 @@ public partial class MainWindow : Window
             "Put both windows back in their default places, for every style");
         EditBar.Children.Add(new NornText
         {
-            Text = $"↔ {Math.Round(Width)}px",
+            Text = $"{Math.Round(Width)}px",
             FontFamily = NornPalette.FontMono,
-            FontSize = 9,
-            Foreground = NornPalette.Amber200,
+            FontSize = NornType.Small,
+            Foreground = NornPalette.Sky200,
             VerticalAlignment = VerticalAlignment.Center,
         });
     }
@@ -796,12 +814,12 @@ public partial class MainWindow : Window
         var darkBg = NornPalette.Freeze(Color.FromArgb(185, 8, 11, 16));
         var stylePill = NornPalette.MakeClickablePill(
             "GHOST ↻",
-            NornPalette.Amber200,
+            NornPalette.Sky200,
             darkBg,
             ghostText: true,
             CycleStyle,
             "Click to cycle overlay style: Ghost → Tactical → Perimeter",
-            fontSize: 8.5,
+            fontSize: NornType.Small,
             padding: new Thickness(5, 1.5, 5, 1.5));
         stylePill.Margin = new Thickness(0, 0, 4, 0);
         GhostHoverLeft.Children.Add(stylePill);
@@ -811,29 +829,29 @@ public partial class MainWindow : Window
             NornPalette.Sky300,
             darkBg,
             ghostText: true,
-            fontSize: 8.5,
+            fontSize: NornType.Small,
             padding: new Thickness(5, 1.5, 5, 1.5)));
 
         var hpBtn = NornPalette.MakeClickablePill(
             "EDIT",
-            st.HpBarMoveMode ? NornPalette.Amber200 : NornPalette.Slate100,
-            st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(170, 217, 119, 6)) : darkBg,
+            st.HpBarMoveMode ? NornPalette.Sky200 : NornPalette.Slate100,
+            st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(170, 2, 132, 199)) : darkBg,
             ghostText: true,
             ToggleEditMode,
             "Move & resize the panel and Boss HP Strip (F7)",
-            fontSize: 8.5,
+            fontSize: NornType.Small,
             padding: new Thickness(5, 1.5, 5, 1.5));
         hpBtn.Margin = new Thickness(0, 0, 3, 0);
         GhostHoverRight.Children.Add(hpBtn);
 
         var lockBtn = NornPalette.MakeClickablePill(
             "F9",
-            NornPalette.Amber300,
+            NornPalette.Sky200,
             darkBg,
             ghostText: true,
             ToggleClickThrough,
             "Click-Through Lock (F9)",
-            fontSize: 8.5,
+            fontSize: NornType.Small,
             padding: new Thickness(5, 1.5, 5, 1.5));
         lockBtn.Margin = new Thickness(0, 0, 3, 0);
         GhostHoverRight.Children.Add(lockBtn);
@@ -845,7 +863,7 @@ public partial class MainWindow : Window
             ghostText: true,
             () => _ = _client.PostConfigAsync(new { compact = false }),
             "Expand to Prep Briefing (F8)",
-            fontSize: 8.5,
+            fontSize: NornType.Small,
             padding: new Thickness(5, 1.5, 5, 1.5)));
     }
 
@@ -871,7 +889,7 @@ public partial class MainWindow : Window
         {
             Text = _activeStyle == "perimeter" ? "DPS" : (mission?.Title ?? "NORN HUD"),
             FontFamily = NornPalette.FontDisplay,
-            FontSize = 12.5,
+            FontSize = NornType.Title,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = ghostText,
@@ -888,9 +906,9 @@ public partial class MainWindow : Window
             {
                 Text = badge,
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
+                FontSize = NornType.Small,
                 FontWeight = (mission?.SurvivalPhase ?? 0) > 0 ? FontWeights.Bold : FontWeights.Normal,
-                Foreground = (mission?.SurvivalPhase ?? 0) > 0 ? NornPalette.Amber300 : NornPalette.Muted(ghostText),
+                Foreground = (mission?.SurvivalPhase ?? 0) > 0 ? NornPalette.White : NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
                 Margin = new Thickness(5, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -901,10 +919,10 @@ public partial class MainWindow : Window
         {
             HeaderRightButtons.Children.Add(NornPalette.MakePill(
                 "LOCK F9",
-                NornPalette.Amber300,
-                NornPalette.Freeze(Color.FromArgb(65, 245, 158, 11)),
+                NornPalette.Sky200,
+                NornPalette.Freeze(Color.FromArgb(75, 56, 189, 248)),
                 ghostText,
-                fontSize: 8.5));
+                fontSize: NornType.Small));
         }
         else
         {
@@ -917,7 +935,7 @@ public partial class MainWindow : Window
                     ghostText,
                     CycleStyle,
                     "Switch overlay style (Ghost / Tactical / Perimeter)",
-                    fontSize: 8.5,
+                    fontSize: NornType.Small,
                     padding: new Thickness(4, 1.5, 4, 1.5));
                 stBtn.Margin = new Thickness(0, 0, 3, 0);
                 HeaderRightButtons.Children.Add(stBtn);
@@ -925,24 +943,24 @@ public partial class MainWindow : Window
 
             var mv = NornPalette.MakeClickablePill(
                 "EDIT",
-                st.HpBarMoveMode ? NornPalette.Amber200 : NornPalette.Slate200,
-                st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 245, 158, 11)) : NornPalette.SubtlePillBg(ghostText),
+                st.HpBarMoveMode ? NornPalette.Sky200 : NornPalette.Slate200,
+                st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
                 ghostText,
                 ToggleEditMode,
                 "Move & resize the panel and Boss HP Strip (F7)",
-                fontSize: 8.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             mv.Margin = new Thickness(0, 0, 3, 0);
             HeaderRightButtons.Children.Add(mv);
 
             var lk = NornPalette.MakeClickablePill(
                 "F9",
-                NornPalette.Amber300,
+                NornPalette.Sky200,
                 NornPalette.SubtlePillBg(ghostText),
                 ghostText,
                 ToggleClickThrough,
                 "Click-Through Lock (F9)",
-                fontSize: 8.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             lk.Margin = new Thickness(0, 0, 3, 0);
             HeaderRightButtons.Children.Add(lk);
@@ -954,7 +972,7 @@ public partial class MainWindow : Window
                 ghostText,
                 () => _ = _client.PostConfigAsync(new { compact = false }),
                 "Expand to Prep HUD (F8)",
-                fontSize: 8.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5)));
         }
     }
@@ -976,7 +994,7 @@ public partial class MainWindow : Window
             {
                 Text = "N",
                 FontFamily = NornPalette.FontDisplay,
-                FontSize = 11,
+                FontSize = NornType.Body,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.White,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -988,7 +1006,7 @@ public partial class MainWindow : Window
         {
             Text = "NORN HUD",
             FontFamily = NornPalette.FontDisplay,
-            FontSize = 14,
+            FontSize = NornType.Title,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = ghostText,
@@ -1004,27 +1022,30 @@ public partial class MainWindow : Window
             Margin = new Thickness(7, 0, 4, 0),
             VerticalAlignment = VerticalAlignment.Center,
         });
-        HeaderLeftContent.Children.Add(new NornText
+        if (Width / UiScale >= 330)
         {
-            Text = stLabel,
-            FontFamily = NornPalette.FontMono,
-            FontSize = 9.5,
-            FontWeight = FontWeights.Bold,
-            Foreground = ghostText && stFg == NornPalette.Slate400 ? NornPalette.Slate200 : stFg,
-            GhostOutline = ghostText,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+            HeaderLeftContent.Children.Add(new NornText
+            {
+                Text = stLabel,
+                FontFamily = NornPalette.FontMono,
+                FontSize = NornType.Small,
+                FontWeight = FontWeights.Bold,
+                Foreground = ghostText && stFg == NornPalette.Slate400 ? NornPalette.Slate200 : stFg,
+                GhostOutline = ghostText,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
 
-        if (!isNarrow)
+        if (Width / UiScale >= 330)
         {
             var quickStyle = NornPalette.MakeClickablePill(
                 _activeStyle.ToUpperInvariant(),
-                NornPalette.Amber200,
+                NornPalette.Sky200,
                 NornPalette.SubtlePillBg(ghostText),
                 ghostText,
                 CycleStyle,
                 "Switch overlay style: Ghost / Tactical / Perimeter",
-                fontSize: 8.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             quickStyle.Margin = new Thickness(7, 0, 0, 0);
             HeaderLeftContent.Children.Add(quickStyle);
@@ -1035,8 +1056,8 @@ public partial class MainWindow : Window
 
         var searchBtn = NornPalette.MakeClickablePill(
             "⌕",
-            _searchOpen ? NornPalette.Rose200 : NornPalette.Slate100,
-            _searchOpen ? NornPalette.Freeze(Color.FromArgb(90, 230, 57, 70)) : btnBg,
+            _searchOpen ? NornPalette.Sky200 : NornPalette.Slate100,
+            _searchOpen ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : btnBg,
             ghostText,
             () =>
             {
@@ -1046,15 +1067,15 @@ public partial class MainWindow : Window
                 if (_searchOpen) Dispatcher.BeginInvoke(() => SearchBox.Focus());
             },
             "Search missions or Aragami",
-            fontSize: 11,
+            fontSize: NornType.Body,
             padding: new Thickness(7, 2, 7, 2));
         searchBtn.Margin = new Thickness(0, 0, 4, 0);
         HeaderRightButtons.Children.Add(searchBtn);
 
         var gearBtn = NornPalette.MakeClickablePill(
             "⚙",
-            (_settingsOpen || hasActive) ? NornPalette.Amber200 : NornPalette.Slate100,
-            (_settingsOpen || hasActive) ? NornPalette.Freeze(Color.FromArgb(80, 245, 158, 11)) : btnBg,
+            (_settingsOpen || hasActive) ? NornPalette.Sky200 : NornPalette.Slate100,
+            (_settingsOpen || hasActive) ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : btnBg,
             ghostText,
             () =>
             {
@@ -1063,7 +1084,7 @@ public partial class MainWindow : Window
                 RenderAll();
             },
             "Settings: Style, Scale, Move HP Bar, Safe Dock, Auto-HUD, Pin, Rescan, Opacity",
-            fontSize: 11,
+            fontSize: NornType.Body,
             padding: new Thickness(7, 2, 7, 2));
         gearBtn.Margin = new Thickness(0, 0, 4, 0);
         HeaderRightButtons.Children.Add(gearBtn);
@@ -1075,7 +1096,7 @@ public partial class MainWindow : Window
             ghostText,
             () => _ = _client.PostConfigAsync(new { compact = true }),
             "Switch to Combat Micro-HUD (F8)",
-            fontSize: 10,
+            fontSize: NornType.Small,
             padding: new Thickness(7, 2.5, 7, 2.5));
         miniBtn.Margin = new Thickness(0, 0, 4, 0);
         HeaderRightButtons.Children.Add(miniBtn);
@@ -1087,7 +1108,7 @@ public partial class MainWindow : Window
             ghostText,
             Close,
             "Close NORN HUD",
-            fontSize: 10,
+            fontSize: NornType.Small,
             padding: new Thickness(7, 2.5, 7, 2.5)));
     }
 
@@ -1107,11 +1128,11 @@ public partial class MainWindow : Window
             var btn = NornPalette.MakeClickablePill(
                 lbl,
                 active ? NornPalette.White : NornPalette.Slate300,
-                active ? NornPalette.Crimson : NornPalette.SubtlePillBg(ghostText),
+                active ? NornPalette.AccentFill : NornPalette.SubtlePillBg(ghostText),
                 ghostText,
                 () => _ = _client.PostConfigAsync(new { uiStyle = captured }),
                 tip,
-                fontSize: 9.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(8, 3, 8, 3));
             btn.Margin = new Thickness(0, 0, 5, 0);
             StyleSwitcherPanel.Children.Add(btn);
@@ -1122,15 +1143,15 @@ public partial class MainWindow : Window
 
         void AddBtn(string label, Brush fg, Brush bg, Action click, string tip)
         {
-            var b = NornPalette.MakeClickablePill(label, fg, bg, ghostText, click, tip, fontSize: 9.5, padding: new Thickness(7, 3, 7, 3));
+            var b = NornPalette.MakeClickablePill(label, fg, bg, ghostText, click, tip, fontSize: NornType.Small, padding: new Thickness(7, 3, 7, 3));
             b.Margin = new Thickness(0, 0, 5, 5);
             SettingsButtonsWrap.Children.Add(b);
         }
 
         AddBtn(
             st.HpBarMoveMode ? "Done F7" : "Edit layout F7",
-            st.HpBarMoveMode ? NornPalette.Amber200 : NornPalette.Amber300,
-            st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 245, 158, 11)) : baseBg,
+            st.HpBarMoveMode ? NornPalette.Sky200 : NornPalette.Sky200,
+            st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : baseBg,
             ToggleEditMode,
             "Move & resize the panel and Boss HP Strip together (F7)");
 
@@ -1149,16 +1170,16 @@ public partial class MainWindow : Window
             "Auto-switch Prep <-> Combat Micro-HUD on field entry/exit");
 
         AddBtn(
-            $"DPS {(st.ShowDps ? "ON" : "OFF")}",
+            st.ShowDps ? "DPS shown" : "DPS hidden",
             st.ShowDps ? NornPalette.Emerald300 : NornPalette.Slate300,
             st.ShowDps ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : baseBg,
             () => _ = _client.PostConfigAsync(new { showDps = !st.ShowDps }),
-            "Show or hide per-character DPS meter");
+            "Show or hide the DPS list. The meter keeps recording; METER ON/OFF turns it off");
 
         AddBtn(
             st.Pinned ? "Unpin" : "Pin",
-            st.Pinned ? NornPalette.Amber200 : NornPalette.Slate200,
-            st.Pinned ? NornPalette.Freeze(Color.FromArgb(75, 245, 158, 11)) : baseBg,
+            st.Pinned ? NornPalette.Sky200 : NornPalette.Slate200,
+            st.Pinned ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : baseBg,
             () => _ = _client.PostConfigAsync(new { pinned = !st.Pinned }),
             "Pin current mission briefing");
 
@@ -1171,8 +1192,8 @@ public partial class MainWindow : Window
 
         AddBtn(
             _clickThrough ? "Locked F9" : "Lock F9",
-            NornPalette.Amber300,
-            _clickThrough ? NornPalette.Freeze(Color.FromArgb(95, 245, 158, 11)) : baseBg,
+            NornPalette.Sky200,
+            _clickThrough ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : baseBg,
             ToggleClickThrough,
             "Toggle Click-Through Lock (F9)");
 
@@ -1197,7 +1218,7 @@ public partial class MainWindow : Window
             var fieldTxt = new NornText
             {
                 Text = hit.Field,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
             };
@@ -1209,7 +1230,7 @@ public partial class MainWindow : Window
             {
                 Text = hit.RankLabel,
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Sky400,
                 GhostOutline = ghostText,
@@ -1218,7 +1239,7 @@ public partial class MainWindow : Window
             left.Children.Add(new NornText
             {
                 Text = hit.Name,
-                FontSize = 11.5,
+                FontSize = NornType.Body,
                 FontWeight = FontWeights.Medium,
                 Foreground = NornPalette.Slate100,
                 GhostOutline = ghostText,
@@ -1266,9 +1287,9 @@ public partial class MainWindow : Window
         {
             Text = st.AutoEquip ? "AUTO" : "MAN",
             FontFamily = NornPalette.FontMono,
-            FontSize = 10,
+            FontSize = NornType.Small,
             FontWeight = FontWeights.Bold,
-            Foreground = synced ? NornPalette.Emerald400 : (st.AutoEquip ? NornPalette.Cyan300 : NornPalette.Amber300),
+            Foreground = synced ? NornPalette.Emerald400 : (st.AutoEquip ? NornPalette.Slate300 : NornPalette.Sky200),
             GhostOutline = ghostText,
             Margin = new Thickness(0, 0, 6, 0),
         });
@@ -1276,8 +1297,8 @@ public partial class MainWindow : Window
         {
             Text = bladeLabel,
             FontFamily = NornPalette.FontMono,
-            FontSize = 10,
-            Foreground = NornPalette.Amber300,
+            FontSize = NornType.Small,
+            Foreground = NornPalette.Slate200,
             GhostOutline = ghostText,
             MaxWidth = isNarrow ? 85 : 130,
         });
@@ -1285,7 +1306,7 @@ public partial class MainWindow : Window
         {
             Text = " · ",
             FontFamily = NornPalette.FontMono,
-            FontSize = 10,
+            FontSize = NornType.Small,
             Foreground = NornPalette.Faint(ghostText),
             GhostOutline = ghostText,
         });
@@ -1293,8 +1314,8 @@ public partial class MainWindow : Window
         {
             Text = gunLabel,
             FontFamily = NornPalette.FontMono,
-            FontSize = 10,
-            Foreground = NornPalette.Sky300,
+            FontSize = NornType.Small,
+            Foreground = NornPalette.Slate200,
             GhostOutline = ghostText,
             MaxWidth = isNarrow ? 75 : 115,
         });
@@ -1304,7 +1325,7 @@ public partial class MainWindow : Window
             {
                 Text = $" · {shieldLabel}",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
                 MaxWidth = 90,
@@ -1317,9 +1338,9 @@ public partial class MainWindow : Window
             {
                 Text = st.StateMode == "Unbound" ? "UNBND " : "ENRGD ",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Rose300,
+                Foreground = st.StateMode == "Unbound" ? NornPalette.Slate200 : NornPalette.Rose300,
                 GhostOutline = ghostText,
             });
         }
@@ -1327,7 +1348,7 @@ public partial class MainWindow : Window
         {
             Text = _gearOverrideOpen ? "▴" : (isNarrow ? "▾" : "Override ▾"),
             FontFamily = NornPalette.FontMono,
-            FontSize = 9,
+            FontSize = NornType.Small,
             Foreground = NornPalette.Muted(ghostText),
             GhostOutline = ghostText,
         });
@@ -1344,8 +1365,8 @@ public partial class MainWindow : Window
                 {
                     Text = $"{string.Join("+", first.Slots)} vs {string.Join(", ", first.ResistedBy)}",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 9,
-                    Foreground = NornPalette.Amber300,
+                    FontSize = NornType.Small,
+                    Foreground = NornPalette.Rose200,
                     GhostOutline = ghostText,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
@@ -1357,9 +1378,9 @@ public partial class MainWindow : Window
             {
                 Text = summary,
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Amber200,
+                Foreground = NornPalette.Rose300,
                 GhostOutline = ghostText,
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -1379,7 +1400,7 @@ public partial class MainWindow : Window
                 ghostText,
                 () => _ = _client.PostConfigAsync(new { autoEquip = !st.AutoEquip }),
                 "Toggle automatic equipped weapon sync from GE2RB.exe",
-                fontSize: 9,
+                fontSize: NornType.Small,
                 padding: new Thickness(6, 4, 6, 4));
 
             _suppressUiEvents = true;
@@ -1396,11 +1417,11 @@ public partial class MainWindow : Window
                 var b = NornPalette.MakeClickablePill(
                     shortLbl,
                     active ? NornPalette.White : NornPalette.Slate300,
-                    active ? NornPalette.Crimson : NornPalette.Freeze(Color.FromArgb(130, 0, 0, 0)),
+                    active ? NornPalette.AccentFill : NornPalette.Freeze(Color.FromArgb(130, 0, 0, 0)),
                     ghostText,
                     () => _ = _client.PostConfigAsync(new { stateMode = captured }),
                     $"Preview hitzones for {opt} state",
-                    fontSize: 9,
+                    fontSize: NornType.Small,
                     padding: new Thickness(6, 3.5, 6, 3.5));
                 b.Margin = new Thickness(0, 0, 3, 0);
                 StateModeButtons.Children.Add(b);
@@ -1417,6 +1438,10 @@ public partial class MainWindow : Window
         bool isLive = combat.Status == "active";
         bool isLastHunt = combat.IsLastHunt && combat.TotalDamage > 0;
         bool bareGhost = isGhostStyle && compact;
+        double panelW = Width / Math.Clamp(st.UiScale > 0 ? st.UiScale : 1.0, 0.80, 1.30);
+        // The wide Prep panel shows this section in the left of two columns
+        double rowInnerW = !compact && panelW >= 480 ? (panelW - 42) * 1.05 / 2.05 : Math.Max(160, panelW - 28);
+        bool tight = rowInnerW < 300;
         var root = new StackPanel();
 
         // Slim header line (minimal in bareGhost)
@@ -1439,7 +1464,7 @@ public partial class MainWindow : Window
                         _ = _client.PostConfigAsync(new { compact = true, dpsOnly = true, showDps = true });
                 },
                 st.DpsOnly ? "Exit DPS-Only mode" : "Switch to ultra-compact DPS-Only mode",
-                fontSize: 8.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             onlyBtn.Margin = new Thickness(0, 0, 3, 0);
             btns.Children.Add(onlyBtn);
@@ -1451,21 +1476,23 @@ public partial class MainWindow : Window
                 ghostText,
                 () => _ = _client.ResetDpsAsync(),
                 "Reset combat DPS parse",
-                fontSize: 9.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(5, 1, 5, 1));
             rstBtn.Margin = new Thickness(0, 0, 3, 0);
             btns.Children.Add(rstBtn);
 
             btns.Children.Add(NornPalette.MakeClickablePill(
-                combat.Enabled ? "ON" : "OFF",
+                (isNarrow ? "" : "METER ") + (combat.Enabled ? "ON" : "OFF"),
                 combat.Enabled ? NornPalette.Emerald200 : NornPalette.Slate300,
                 combat.Enabled
                     ? NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 185 : 55), 16, 185, 129))
                     : subBg,
                 ghostText,
                 () => _ = _client.PostConfigAsync(new { dpsEnabled = !combat.Enabled }),
-                combat.Enabled ? "Pause observer (restores stock bytes)" : "Enable live DPS observer",
-                fontSize: 8.5,
+                combat.Enabled
+                    ? "Turn the DPS meter off: stops recording and restores the game code"
+                    : "Turn the DPS meter on: starts recording damage",
+                fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5)));
 
             DockPanel.SetDock(btns, Dock.Right);
@@ -1475,7 +1502,7 @@ public partial class MainWindow : Window
         var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var dotColor = combat.InCombat
             ? NornPalette.Emerald400
-            : (isLastHunt ? NornPalette.Amber400 : (isLive ? NornPalette.Sky400 : (combat.Status == "error" ? NornPalette.Rose500 : NornPalette.Slate500)));
+            : (isLastHunt ? NornPalette.Slate300 : (isLive ? NornPalette.Slate300 : (combat.Status == "error" ? NornPalette.Rose500 : NornPalette.Slate500)));
         left.Children.Add(new Ellipse
         {
             Width = 6,
@@ -1488,7 +1515,7 @@ public partial class MainWindow : Window
         {
             Text = "DPS",
             FontFamily = NornPalette.FontDisplay,
-            FontSize = 11,
+            FontSize = NornType.Body,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.Slate200,
             GhostOutline = ghostText,
@@ -1499,37 +1526,40 @@ public partial class MainWindow : Window
         {
             var lh = NornPalette.MakePill(
                 "LAST HUNT",
-                NornPalette.Amber200,
-                NornPalette.Freeze(Color.FromArgb(75, 245, 158, 11)),
+                NornPalette.Slate100,
+                NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
                 ghostText,
-                fontSize: 8,
+                fontSize: NornType.Small,
                 padding: new Thickness(5, 1, 5, 1));
             lh.Margin = new Thickness(0, 0, 5, 0);
             if (!string.IsNullOrEmpty(combat.LastHuntMission))
                 lh.ToolTip = $"Frozen final parse from {combat.LastHuntMission}";
             left.Children.Add(lh);
         }
-        left.Children.Add(new NornText
+        if (!isNarrow || hdr.Children.Count == 0)
         {
-            Text = NornPalette.FormatTimer(combat.ElapsedSec),
-            FontFamily = NornPalette.FontMono,
-            FontSize = 9.5,
-            Foreground = NornPalette.Muted(ghostText),
-            GhostOutline = ghostText,
-            Margin = new Thickness(0, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+            left.Children.Add(new NornText
+            {
+                Text = NornPalette.FormatTimer(combat.ElapsedSec),
+                FontFamily = NornPalette.FontMono,
+                FontSize = NornType.Small,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+                Margin = new Thickness(0, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
         if (combat.TotalDamage > 0)
         {
             left.Children.Add(new NornText
             {
-                Text = isNarrow
+                Text = tight
                     ? $"{Math.Round(combat.PartyDps)}/s"
                     : $"{NornPalette.FormatCompactNum(combat.TotalDamage)} · {Math.Round(combat.PartyDps)}/s",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9.5,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Amber300,
+                Foreground = NornPalette.White,
                 GhostOutline = ghostText,
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -1538,7 +1568,6 @@ public partial class MainWindow : Window
         root.Children.Add(hdr);
 
         var members = combat.Members ?? new List<DpsMember>();
-        double rowInnerW = Math.Max(160, (Width / Math.Clamp(st.UiScale > 0 ? st.UiScale : 1.0, 0.80, 1.30)) - 28);
 
         if (members.Count == 0)
         {
@@ -1549,7 +1578,7 @@ public partial class MainWindow : Window
                 {
                     Text = "Hit an Aragami",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 9,
+                    FontSize = NornType.Small,
                     Foreground = NornPalette.Faint(ghostText),
                     GhostOutline = ghostText,
                 };
@@ -1560,7 +1589,7 @@ public partial class MainWindow : Window
             {
                 Text = string.IsNullOrEmpty(combat.Detail) ? "Waiting for GE2RB.exe" : combat.Detail,
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9.5,
+                FontSize = NornType.Small,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
             });
@@ -1594,9 +1623,9 @@ public partial class MainWindow : Window
                         ? $"{Math.Round(m.Dps)}/s"
                         : $"{NornPalette.FormatCompactNum(m.TotalDamage)} · {Math.Round(m.Dps)}/s",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 10,
+                    FontSize = NornType.Small,
                     FontWeight = FontWeights.Bold,
-                    Foreground = NornPalette.Amber200,
+                    Foreground = NornPalette.Slate100,
                     GhostOutline = true,
                 });
                 if (!isNarrow)
@@ -1605,7 +1634,7 @@ public partial class MainWindow : Window
                     {
                         Text = $"  {m.SharePct:0}%",
                         FontFamily = NornPalette.FontMono,
-                        FontSize = 9,
+                        FontSize = NornType.Small,
                         Foreground = NornPalette.Slate200,
                         GhostOutline = true,
                     });
@@ -1618,7 +1647,7 @@ public partial class MainWindow : Window
                 {
                     Text = m.Name.ToUpperInvariant(),
                     FontFamily = NornPalette.FontDisplay,
-                    FontSize = 12,
+                    FontSize = NornType.Body,
                     FontWeight = FontWeights.Bold,
                     Foreground = m.IsLocal ? NornPalette.White : NornPalette.Slate200,
                     GhostOutline = true,
@@ -1680,7 +1709,7 @@ public partial class MainWindow : Window
             {
                 Text = NornPalette.FormatCompactNum(m.TotalDamage),
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10.5,
+                FontSize = NornType.Body,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.White,
                 GhostOutline = ghostText,
@@ -1690,11 +1719,11 @@ public partial class MainWindow : Window
             {
                 Text = $"{Math.Round(m.Dps)}/s",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = NornPalette.Amber200,
+                Foreground = NornPalette.Slate100,
                 GhostOutline = ghostText,
-                Width = 42,
+                Width = 50,
                 TextAlignment = TextAlignment.Right,
             });
             if (!isNarrow)
@@ -1703,10 +1732,10 @@ public partial class MainWindow : Window
                 {
                     Text = $"{m.SharePct:0}%",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 9,
+                    FontSize = NornType.Small,
                     Foreground = NornPalette.Slate300,
                     GhostOutline = ghostText,
-                    Width = 28,
+                    Width = 30,
                     TextAlignment = TextAlignment.Right,
                     Margin = new Thickness(5, 0, 0, 0),
                 });
@@ -1719,7 +1748,7 @@ public partial class MainWindow : Window
             {
                 Text = (idx + 1).ToString(CultureInfo.InvariantCulture),
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.FromHex(m.Color),
                 GhostOutline = ghostText,
@@ -1729,7 +1758,7 @@ public partial class MainWindow : Window
             {
                 Text = m.Name,
                 FontFamily = NornPalette.FontDisplay,
-                FontSize = 12.5,
+                FontSize = NornType.Title,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.White,
                 GhostOutline = ghostText,
@@ -1742,7 +1771,7 @@ public partial class MainWindow : Window
                     NornPalette.Slate200,
                     NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
                     ghostText,
-                    fontSize: 8,
+                    fontSize: NornType.Small,
                     padding: new Thickness(4, 0.5, 4, 0.5));
                 you.Margin = new Thickness(5, 0, 0, 0);
                 leftName.Children.Add(you);
@@ -1757,9 +1786,9 @@ public partial class MainWindow : Window
                 {
                     var rSub = new NornText
                     {
-                        Text = $"Max {NornPalette.FormatCompactNum(m.MaxHit)} · {m.Hits} hits",
+                        Text = $"Max {NornPalette.FormatCompactNum(m.MaxHit)}" + (tight ? "" : $" · {m.Hits} hits"),
                         FontFamily = NornPalette.FontMono,
-                        FontSize = 8.5,
+                        FontSize = NornType.Small,
                         Foreground = NornPalette.Muted(ghostText),
                         GhostOutline = ghostText,
                     };
@@ -1770,7 +1799,7 @@ public partial class MainWindow : Window
                 {
                     Text = $"B:{bladePct}% · G:{100 - bladePct}% · Crit {m.CritRatePct:0}%",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 8.5,
+                    FontSize = NornType.Small,
                     Foreground = NornPalette.Muted(ghostText),
                     GhostOutline = ghostText,
                 });
@@ -1833,7 +1862,7 @@ public partial class MainWindow : Window
                     ghostText,
                     () => _ = _client.PostConfigAsync(new { showSmallEnemies = !st.ShowSmallEnemies }),
                     "Show or hide Small Aragami mobs",
-                    fontSize: 8.5,
+                    fontSize: NornType.Small,
                     padding: new Thickness(5, 1.5, 5, 1.5));
                 DockPanel.SetDock(smallBtn, Dock.Right);
                 subStrip.Children.Add(smallBtn);
@@ -1844,15 +1873,15 @@ public partial class MainWindow : Window
             {
                 Text = st.Blade,
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
-                Foreground = NornPalette.Amber300,
+                FontSize = NornType.Small,
+                Foreground = NornPalette.Slate200,
                 GhostOutline = ghostText,
             });
             gearSp.Children.Add(new NornText
             {
                 Text = " · ",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
+                FontSize = NornType.Small,
                 Foreground = NornPalette.Faint(ghostText),
                 GhostOutline = ghostText,
             });
@@ -1860,8 +1889,8 @@ public partial class MainWindow : Window
             {
                 Text = st.Gun,
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
-                Foreground = NornPalette.Sky300,
+                FontSize = NornType.Small,
+                Foreground = NornPalette.Slate200,
                 GhostOutline = ghostText,
             });
             if (b.DefeatedCount > 0)
@@ -1870,7 +1899,7 @@ public partial class MainWindow : Window
                 {
                     Text = $"  {b.DefeatedCount} down",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 9,
+                    FontSize = NornType.Small,
                     Foreground = NornPalette.Emerald400,
                     GhostOutline = ghostText,
                 });
@@ -1889,7 +1918,7 @@ public partial class MainWindow : Window
             {
                 Text = $"ALL TARGETS DEFEATED · {b.DefeatedCount} DOWN",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Emerald300,
                 GhostOutline = ghostText,
@@ -1902,7 +1931,7 @@ public partial class MainWindow : Window
             BodyStack.Children.Add(new NornText
             {
                 Text = "No Aragami targets linked.",
-                FontSize = 10.5,
+                FontSize = NornType.Body,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -1945,7 +1974,7 @@ public partial class MainWindow : Window
             {
                 Text = t.Name.ToUpperInvariant(),
                 FontFamily = NornPalette.FontDisplay,
-                FontSize = onHpStrip ? 10 : 12.5,
+                FontSize = onHpStrip ? NornType.Small : NornType.Title,
                 FontWeight = FontWeights.Bold,
                 Foreground = onHpStrip ? NornPalette.Slate300 : NornPalette.White,
                 GhostOutline = true,
@@ -1953,19 +1982,19 @@ public partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center,
             });
             if (!string.IsNullOrEmpty(t.InstanceTag))
-                label.Children.Add(Mono($" {t.InstanceTag}", 9, NornPalette.Slate200, bold: true));
+                label.Children.Add(Mono($" {t.InstanceTag}", NornType.Small, NornPalette.Slate200, bold: true));
         }
         if (t.Enraged && !onHpStrip)
-            label.Children.Add(Mono(" ● ENRGD", 9, NornPalette.Rose300, bold: true));
+            label.Children.Add(Mono(" ● ENRGD", NornType.Small, NornPalette.Rose300, bold: true));
         else if (t.AutoSwitched && !t.Enraged)
-            label.Children.Add(Mono($" {t.StateUsed}", 9, NornPalette.Amber300, bold: true));
+            label.Children.Add(Mono($" {t.StateUsed}", NornType.Small, NornPalette.Slate200, bold: true));
         if (label.Children.Count > 0) root.Children.Add(label);
 
         var line = new DockPanel { LastChildFill = true };
         var elements = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var w in t.Weaknesses.Take(3))
         {
-            var code = Mono(NornPalette.ElementStyle(w).shortCode, 9, NornPalette.ElementStyle(w).fg, bold: true);
+            var code = Mono(NornPalette.ElementStyle(w).shortCode, NornType.Small, NornPalette.ElementStyle(w).fg, bold: true);
             code.Margin = new Thickness(5, 0, 0, 0);
             elements.Children.Add(code);
         }
@@ -1973,8 +2002,8 @@ public partial class MainWindow : Window
         line.Children.Add(elements);
 
         // Best part first and larger, whichever weapon it belongs to; the rest stays quiet
-        var spots = t.BladeHits.Take(isNarrow ? 1 : 2).Select(h => (icon: "⚔", iconFg: NornPalette.Amber300, hit: h))
-            .Concat(t.GunHits.Take(1).Select(h => (icon: "◎", iconFg: NornPalette.Sky400, hit: h)))
+        var spots = t.BladeHits.Take(isNarrow ? 1 : 2).Select(h => (icon: "⚔", iconFg: NornPalette.Slate300, hit: h))
+            .Concat(t.GunHits.Take(1).Select(h => (icon: "◎", iconFg: NornPalette.Slate300, hit: h)))
             .OrderByDescending(s => s.hit.DmgPct ?? 0)
             .ToList();
         var hits = new WrapPanel();
@@ -1982,19 +2011,19 @@ public partial class MainWindow : Window
         {
             var (icon, iconFg, hit) = spots[i];
             bool best = i == 0;
-            var spot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 9, 0) };
+            var spot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, i < spots.Count - 1 ? 7 : 0, 0) };
             spot.Children.Add(new NornText
             {
                 Text = $"{icon} ",
                 FontFamily = NornPalette.FontUi,
-                FontSize = best ? 12 : 9.5,
+                FontSize = best ? NornType.Body : NornType.Small,
                 Foreground = iconFg,
                 GhostOutline = true,
                 VerticalAlignment = VerticalAlignment.Center,
             });
             spot.Children.Add(Mono(
                 hit.DmgPct.HasValue ? $"{hit.Part} {hit.DmgPct}%" : hit.Part,
-                best ? 12.5 : 9.5,
+                best ? NornType.Title : NornType.Small,
                 best ? NornPalette.CritGold : NornPalette.Slate300,
                 bold: best));
             hits.Children.Add(spot);
@@ -2004,11 +2033,14 @@ public partial class MainWindow : Window
         return root;
     }
 
+    private static int BestPct(BriefingTarget t) =>
+        t.BladeHits.Concat(t.GunHits).Select(h => h.DmgPct ?? 0).DefaultIfEmpty(0).Max();
+
     private static UIElement BuildCombatTargetRow(BriefingTarget t, bool ghostText, bool isNarrow)
     {
         var railBrush = t.Enraged
             ? NornPalette.Rose500
-            : (t.AutoSwitched ? NornPalette.Amber400 : NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)));
+            : (t.AutoSwitched ? NornPalette.Slate300 : NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)));
 
         var outer = new Border
         {
@@ -2032,7 +2064,7 @@ public partial class MainWindow : Window
                 {
                     Text = code,
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 9,
+                    FontSize = NornType.Small,
                     FontWeight = FontWeights.Bold,
                     Foreground = fg,
                     GhostOutline = ghostText,
@@ -2048,7 +2080,7 @@ public partial class MainWindow : Window
         {
             Text = t.Name,
             FontFamily = NornPalette.FontDisplay,
-            FontSize = 12.5,
+            FontSize = NornType.Title,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = ghostText,
@@ -2061,7 +2093,7 @@ public partial class MainWindow : Window
                 NornPalette.Slate200,
                 NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
                 ghostText,
-                fontSize: 8.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(3, 0, 3, 0));
             tg.Margin = new Thickness(4, 0, 0, 0);
             left.Children.Add(tg);
@@ -2072,7 +2104,7 @@ public partial class MainWindow : Window
             {
                 Text = "ENRGD",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Rose300,
                 GhostOutline = ghostText,
@@ -2085,9 +2117,9 @@ public partial class MainWindow : Window
             {
                 Text = t.StateUsed,
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Amber300,
+                Foreground = NornPalette.Slate300,
                 GhostOutline = ghostText,
                 Margin = new Thickness(6, 0, 0, 0),
             });
@@ -2099,6 +2131,7 @@ public partial class MainWindow : Window
         var line2 = new WrapPanel();
         var topBlades = t.BladeHits.Take(isNarrow ? 1 : 2).ToList();
         var topGun = t.GunHits.FirstOrDefault();
+        int bestPct = BestPct(t);
 
         if (topBlades.Count > 0)
         {
@@ -2106,8 +2139,8 @@ public partial class MainWindow : Window
             {
                 Text = "⚔ ",
                 FontFamily = NornPalette.FontUi,
-                FontSize = 10,
-                Foreground = NornPalette.Amber300,
+                FontSize = NornType.Small,
+                Foreground = NornPalette.Slate300,
                 GhostOutline = ghostText,
             });
             for (int i = 0; i < topBlades.Count; i++)
@@ -2119,18 +2152,18 @@ public partial class MainWindow : Window
                     {
                         Text = " · ",
                         FontFamily = NornPalette.FontMono,
-                        FontSize = 10,
+                        FontSize = NornType.Small,
                         Foreground = NornPalette.Faint(ghostText),
                         GhostOutline = ghostText,
                     });
                 }
                 int pct = h.DmgPct ?? 0;
-                var fg = pct >= 70 ? NornPalette.CritGold : (pct >= 50 ? NornPalette.Emerald300 : NornPalette.Slate200);
+                var fg = NornPalette.HitColor(pct, bestPct);
                 line2.Children.Add(new NornText
                 {
                     Text = h.DmgPct.HasValue ? $"{h.Part} {h.DmgPct}%" : h.Part,
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 10,
+                    FontSize = NornType.Small,
                     FontWeight = pct >= 50 ? FontWeights.Bold : FontWeights.Normal,
                     Foreground = fg,
                     GhostOutline = ghostText,
@@ -2143,7 +2176,7 @@ public partial class MainWindow : Window
             {
                 Text = isNarrow ? " · " : "  |  ",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 Foreground = NornPalette.Faint(ghostText),
                 GhostOutline = ghostText,
             });
@@ -2155,17 +2188,17 @@ public partial class MainWindow : Window
             {
                 Text = "◎ ",
                 FontFamily = NornPalette.FontUi,
-                FontSize = 10,
-                Foreground = NornPalette.Sky400,
+                FontSize = NornType.Small,
+                Foreground = NornPalette.Slate300,
                 GhostOutline = ghostText,
             });
             line2.Children.Add(new NornText
             {
                 Text = topGun.DmgPct.HasValue ? $"{topGun.Part} {topGun.DmgPct}%" : topGun.Part,
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
-                FontWeight = gpct >= 70 ? FontWeights.Bold : FontWeights.Normal,
-                Foreground = gpct >= 70 ? NornPalette.Sky200 : NornPalette.Sky300,
+                FontSize = NornType.Small,
+                FontWeight = gpct >= 50 ? FontWeights.Bold : FontWeights.Normal,
+                Foreground = NornPalette.HitColor(gpct, bestPct),
                 GhostOutline = ghostText,
             });
         }
@@ -2189,7 +2222,7 @@ public partial class MainWindow : Window
             BodyStack.Children.Add(new NornText
             {
                 Text = "Connecting to NORN tactical database...",
-                FontSize = 11.5,
+                FontSize = NornType.Body,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -2198,7 +2231,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Build Left Column (DPS + Mission Header + Crimson-Rail Loadout) & Right Column (WHERE TO HIT)
+        // Build Left Column (DPS + Mission Header + Loadout) & Right Column (WHERE TO HIT)
         var leftCol = new StackPanel();
         var rightCol = new StackPanel();
 
@@ -2228,9 +2261,9 @@ public partial class MainWindow : Window
         {
             Text = $"{m.RankLabel} {m.Category}",
             FontFamily = NornPalette.FontMono,
-            FontSize = 10,
+            FontSize = NornType.Small,
             FontWeight = FontWeights.Bold,
-            Foreground = NornPalette.Sky300,
+            Foreground = NornPalette.Slate200,
             GhostOutline = ghostText,
         });
         if (m.IsSurvival)
@@ -2239,19 +2272,20 @@ public partial class MainWindow : Window
             {
                 Text = m.SurvivalPhase > 0 ? $" · PHASE {m.SurvivalPhase}/{m.SurvivalTotal}" : $" · {m.SurvivalTotal}P SURVIVAL",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Amber300,
+                Foreground = NornPalette.Slate200,
                 GhostOutline = ghostText,
             });
         }
-        if (st.Field?.InField == true)
+        // The header already says FIELD; repeat it only where the banner leaves room
+        if (st.Field?.InField == true && !isWide && Width / UiScale >= 360)
         {
             metaSp.Children.Add(new NornText
             {
                 Text = " · IN FIELD",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 10,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Emerald300,
                 GhostOutline = ghostText,
@@ -2262,7 +2296,7 @@ public partial class MainWindow : Window
         {
             Text = m.Title,
             FontFamily = NornPalette.FontDisplay,
-            FontSize = 17.5,
+            FontSize = NornType.Hero,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = ghostText,
@@ -2271,7 +2305,7 @@ public partial class MainWindow : Window
         mInfo.Children.Add(new NornText
         {
             Text = m.Field,
-            FontSize = 11,
+            FontSize = NornType.Body,
             Foreground = NornPalette.Muted(ghostText),
             GhostOutline = ghostText,
         });
@@ -2283,7 +2317,7 @@ public partial class MainWindow : Window
             leftCol.Children.Add(new NornText
             {
                 Text = "Training / cutscene mission — no Aragami combat dossier linked.",
-                FontSize = 11.5,
+                FontSize = NornType.Body,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -2293,10 +2327,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Crimson-Rail Loadout Summary
+        // Loadout Summary
         var loadoutOuter = new Border
         {
-            BorderBrush = NornPalette.Freeze(Color.FromArgb(220, 230, 57, 70)),
+            BorderBrush = NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)),
             BorderThickness = new Thickness(2, 0, 0, 0),
             Padding = new Thickness(9, 1, 0, 1),
             Margin = new Thickness(0, 0, 0, isWide ? 0 : 9),
@@ -2309,7 +2343,7 @@ public partial class MainWindow : Window
         {
             Text = "WEAK",
             FontFamily = NornPalette.FontMono,
-            FontSize = 9,
+            FontSize = NornType.Small,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.Emerald400,
             GhostOutline = ghostText,
@@ -2330,7 +2364,7 @@ public partial class MainWindow : Window
                     fg,
                     bg,
                     ghostText,
-                    fontSize: 10,
+                    fontSize: NornType.Small,
                     padding: new Thickness(6, 1.5, 6, 1.5));
                 pill.Margin = new Thickness(0, 0, 5, 3);
                 weakWrap.Children.Add(pill);
@@ -2341,7 +2375,7 @@ public partial class MainWindow : Window
             weakWrap.Children.Add(new NornText
             {
                 Text = "Non-Elemental",
-                FontSize = 11,
+                FontSize = NornType.Body,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
             });
@@ -2355,7 +2389,7 @@ public partial class MainWindow : Window
         {
             Text = "DEF",
             FontFamily = NornPalette.FontMono,
-            FontSize = 9,
+            FontSize = NornType.Small,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.Rose300,
             GhostOutline = ghostText,
@@ -2370,7 +2404,7 @@ public partial class MainWindow : Window
             foreach (var inc in b.Incoming)
             {
                 var (code, _, fg, bg) = NornPalette.ElementStyle(inc.Element);
-                var pill = NornPalette.MakePill(code, fg, bg, ghostText, fontSize: 9.5, padding: new Thickness(6, 1.5, 6, 1.5));
+                var pill = NornPalette.MakePill(code, fg, bg, ghostText, fontSize: NornType.Small, padding: new Thickness(6, 1.5, 6, 1.5));
                 pill.Margin = new Thickness(0, 0, 5, 3);
                 defWrap.Children.Add(pill);
             }
@@ -2380,7 +2414,7 @@ public partial class MainWindow : Window
             defWrap.Children.Add(new NornText
             {
                 Text = "Physical only",
-                FontSize = 11,
+                FontSize = NornType.Body,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
             });
@@ -2394,7 +2428,7 @@ public partial class MainWindow : Window
         {
             Text = "DMG",
             FontFamily = NornPalette.FontMono,
-            FontSize = 9,
+            FontSize = NornType.Small,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.Muted(ghostText),
             GhostOutline = ghostText,
@@ -2407,7 +2441,7 @@ public partial class MainWindow : Window
         foreach (var pt in b.PhysicalTypes)
         {
             var (lbl, fg, bg) = NornPalette.PhysicalStyle(pt.Type);
-            var pill = NornPalette.MakePill(lbl, fg, bg, ghostText, fontSize: 9.5, padding: new Thickness(6, 1.5, 6, 1.5));
+            var pill = NornPalette.MakePill(lbl, fg, bg, ghostText, fontSize: NornType.Small, padding: new Thickness(6, 1.5, 6, 1.5));
             pill.Margin = new Thickness(0, 0, 5, 3);
             dmgWrap.Children.Add(pill);
         }
@@ -2422,9 +2456,9 @@ public partial class MainWindow : Window
             artTop.Children.Add(new NornText
             {
                 Text = $"★ {b.RecommendedArt.Name}",
-                FontSize = 11,
+                FontSize = NornType.Body,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = NornPalette.Amber200,
+                Foreground = NornPalette.CritGold,
                 GhostOutline = ghostText,
             });
             if (!string.IsNullOrEmpty(b.RecommendedArt.Role))
@@ -2433,8 +2467,8 @@ public partial class MainWindow : Window
                 {
                     Text = $" · {b.RecommendedArt.Role}",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 9,
-                    Foreground = NornPalette.Amber300,
+                    FontSize = NornType.Small,
+                    Foreground = NornPalette.Slate200,
                     GhostOutline = ghostText,
                     VerticalAlignment = VerticalAlignment.Bottom,
                 });
@@ -2445,7 +2479,7 @@ public partial class MainWindow : Window
                 artSp.Children.Add(new NornText
                 {
                     Text = b.RecommendedArt.Reason,
-                    FontSize = 10,
+                    FontSize = NornType.Small,
                     Foreground = NornPalette.Muted(ghostText),
                     GhostOutline = ghostText,
                     Wrap = true,
@@ -2469,7 +2503,7 @@ public partial class MainWindow : Window
                 ghostText,
                 () => _ = _client.PostConfigAsync(new { showSmallEnemies = !st.ShowSmallEnemies }),
                 "Show or hide Small Aragami mobs",
-                fontSize: 9,
+                fontSize: NornType.Small,
                 padding: new Thickness(6, 2, 6, 2));
             DockPanel.SetDock(smallBtn, Dock.Right);
             wthHeader.Children.Add(smallBtn);
@@ -2478,7 +2512,7 @@ public partial class MainWindow : Window
         {
             Text = $"WHERE TO HIT · {st.Blade.ToUpperInvariant()} + {st.Gun.ToUpperInvariant()}",
             FontFamily = NornPalette.FontDisplay,
-            FontSize = 11.5,
+            FontSize = NornType.Body,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.Gold,
             GhostOutline = ghostText,
@@ -2492,7 +2526,7 @@ public partial class MainWindow : Window
             {
                 Text = $"ALL TARGETS DEFEATED · {b.DefeatedCount} DOWN",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 11,
+                FontSize = NornType.Body,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Emerald300,
                 GhostOutline = ghostText,
@@ -2586,7 +2620,7 @@ public partial class MainWindow : Window
         vig.Freeze();
         host.Children.Add(new Border { Background = vig });
 
-        var railGrad = new LinearGradientBrush(Color.FromRgb(242, 183, 5), elColor, 90);
+        var railGrad = new LinearGradientBrush(Color.FromRgb(203, 213, 225), elColor, 90);
         railGrad.Freeze();
         host.Children.Add(new Border
         {
@@ -2599,10 +2633,10 @@ public partial class MainWindow : Window
         {
             var extra = NornPalette.MakePill(
                 $"+{f.ExtraCount}",
-                NornPalette.Amber300,
+                NornPalette.Slate200,
                 NornPalette.Freeze(Color.FromArgb(195, 0, 0, 0)),
                 ghostText: false,
-                fontSize: 8.5,
+                fontSize: NornType.Small,
                 padding: new Thickness(4, 0.5, 4, 0.5));
             extra.HorizontalAlignment = HorizontalAlignment.Right;
             extra.VerticalAlignment = VerticalAlignment.Top;
@@ -2614,7 +2648,7 @@ public partial class MainWindow : Window
         {
             Text = f.Name,
             FontFamily = NornPalette.FontDisplay,
-            FontSize = 11.5,
+            FontSize = NornType.Body,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = true,
@@ -2628,7 +2662,7 @@ public partial class MainWindow : Window
     {
         var railBrush = t.Enraged
             ? NornPalette.Rose500
-            : (t.AutoSwitched ? NornPalette.Amber400 : NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)));
+            : (t.AutoSwitched ? NornPalette.Slate300 : NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)));
 
         var outer = new Border
         {
@@ -2639,15 +2673,16 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 6),
         };
         var sp = new StackPanel();
+        int bestPct = BestPct(t);
 
         var top = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
         var sizeState = new NornText
         {
             Text = $"{t.Size} · {t.StateUsed}",
             FontFamily = NornPalette.FontMono,
-            FontSize = 9,
+            FontSize = NornType.Small,
             FontWeight = t.AutoSwitched ? FontWeights.Bold : FontWeights.Normal,
-            Foreground = t.AutoSwitched ? (t.Enraged ? NornPalette.Rose300 : NornPalette.Amber300) : NornPalette.Faint(ghostText),
+            Foreground = t.AutoSwitched ? (t.Enraged ? NornPalette.Rose300 : NornPalette.Slate200) : NornPalette.Faint(ghostText),
             GhostOutline = ghostText,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -2659,7 +2694,7 @@ public partial class MainWindow : Window
         {
             Text = t.Name,
             FontFamily = NornPalette.FontDisplay,
-            FontSize = 14,
+            FontSize = NornType.Title,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = ghostText,
@@ -2667,14 +2702,14 @@ public partial class MainWindow : Window
         });
         if (!string.IsNullOrEmpty(t.InstanceTag))
         {
-            var tg = NornPalette.MakePill(t.InstanceTag, NornPalette.Slate200, NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)), ghostText, 8.5);
+            var tg = NornPalette.MakePill(t.InstanceTag, NornPalette.Slate200, NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)), ghostText, NornType.Small);
             tg.Margin = new Thickness(5, 0, 0, 0);
             left.Children.Add(tg);
         }
         foreach (var w in t.Weaknesses.Take(3))
         {
             var (code, _, fg, bg) = NornPalette.ElementStyle(w);
-            var wp = NornPalette.MakePill(code, fg, bg, ghostText, fontSize: 8.5, padding: new Thickness(5, 1, 5, 1));
+            var wp = NornPalette.MakePill(code, fg, bg, ghostText, fontSize: NornType.Small, padding: new Thickness(5, 1, 5, 1));
             wp.Margin = new Thickness(5, 0, 0, 0);
             left.Children.Add(wp);
         }
@@ -2688,9 +2723,9 @@ public partial class MainWindow : Window
             {
                 Text = "BLADE",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Amber300,
+                Foreground = NornPalette.Slate300,
                 GhostOutline = ghostText,
                 Width = 42,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -2701,12 +2736,10 @@ public partial class MainWindow : Window
             foreach (var h in t.BladeHits.Take(3))
             {
                 int pct = h.DmgPct ?? 0;
-                var bg = pct >= 70
-                    ? NornPalette.Freeze(Color.FromArgb(75, 230, 57, 70))
-                    : (pct >= 50 ? NornPalette.Freeze(Color.FromArgb(52, 16, 185, 129)) : NornPalette.SubtlePillBg(ghostText));
-                var fg = pct >= 70 ? NornPalette.CritGold : (pct >= 50 ? NornPalette.Emerald200 : NornPalette.Slate200);
+                var bg = NornPalette.HitFill(pct, bestPct, ghostText);
+                var fg = NornPalette.HitColor(pct, bestPct);
                 string txt = h.DmgPct.HasValue ? $"{h.Part} {h.Type.ToUpperInvariant()} {h.DmgPct}%" : $"{h.Part} {h.Type.ToUpperInvariant()}";
-                var pill = NornPalette.MakePill(txt, fg, bg, ghostText, fontSize: 9.5, weight: pct >= 50 ? FontWeights.Bold : FontWeights.Normal);
+                var pill = NornPalette.MakePill(txt, fg, bg, ghostText, fontSize: NornType.Small, weight: pct >= 50 ? FontWeights.Bold : FontWeights.Normal);
                 pill.Margin = new Thickness(0, 0, 4, 2);
                 wrap.Children.Add(pill);
             }
@@ -2721,9 +2754,9 @@ public partial class MainWindow : Window
             {
                 Text = "GUN",
                 FontFamily = NornPalette.FontMono,
-                FontSize = 9,
+                FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Sky300,
+                Foreground = NornPalette.Slate300,
                 GhostOutline = ghostText,
                 Width = 42,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -2734,10 +2767,10 @@ public partial class MainWindow : Window
             foreach (var h in t.GunHits.Take(2))
             {
                 int pct = h.DmgPct ?? 0;
-                var bg = pct >= 70 ? NornPalette.Freeze(Color.FromArgb(62, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText);
-                var fg = pct >= 70 ? NornPalette.Sky100 : NornPalette.Sky200;
+                var bg = NornPalette.HitFill(pct, bestPct, ghostText);
+                var fg = NornPalette.HitColor(pct, bestPct);
                 string txt = h.DmgPct.HasValue ? $"{h.Part} {h.Type.ToUpperInvariant()} {h.DmgPct}%" : $"{h.Part} {h.Type.ToUpperInvariant()}";
-                var pill = NornPalette.MakePill(txt, fg, bg, ghostText, fontSize: 9.5, weight: pct >= 70 ? FontWeights.Bold : FontWeights.Normal);
+                var pill = NornPalette.MakePill(txt, fg, bg, ghostText, fontSize: NornType.Small, weight: pct >= 50 ? FontWeights.Bold : FontWeights.Normal);
                 pill.Margin = new Thickness(0, 0, 4, 2);
                 wrap.Children.Add(pill);
             }
@@ -2755,7 +2788,7 @@ public partial class MainWindow : Window
                 {
                     Text = $"AVOID {avoidStr}",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 9,
+                    FontSize = NornType.Small,
                     Foreground = NornPalette.Muted(ghostText),
                     GhostOutline = ghostText,
                     Margin = new Thickness(0, 0, 10, 0),
@@ -2767,8 +2800,8 @@ public partial class MainWindow : Window
                 {
                     Text = $"BONDS {string.Join(" · ", t.Bonds)}",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = 9,
-                    Foreground = NornPalette.Amber200,
+                    FontSize = NornType.Small,
+                    Foreground = NornPalette.Slate200,
                     GhostOutline = ghostText,
                 });
             }
@@ -2786,7 +2819,7 @@ public partial class MainWindow : Window
         {
             Text = st.StatusText,
             FontFamily = NornPalette.FontMono,
-            FontSize = 8.5,
+            FontSize = NornType.Small,
             Foreground = NornPalette.Faint(ghostText),
             GhostOutline = ghostText,
             MaxWidth = 210,
@@ -2795,7 +2828,7 @@ public partial class MainWindow : Window
         {
             Text = "F7 Edit layout · F8 · F9 · F10",
             FontFamily = NornPalette.FontMono,
-            FontSize = 8.5,
+            FontSize = NornType.Small,
             Foreground = NornPalette.Faint(ghostText),
             GhostOutline = ghostText,
         };

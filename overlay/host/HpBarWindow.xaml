@@ -45,7 +45,7 @@
                     <Thumb.Template>
                         <ControlTemplate TargetType="Thumb">
                             <Border Background="#01000000">
-                                <Border Width="3" Height="34" CornerRadius="1.5" Background="#BBFBBF24" HorizontalAlignment="Left"/>
+                                <Border Width="3" Height="34" CornerRadius="1.5" Background="#BB38BDF8" HorizontalAlignment="Left"/>
                             </Border>
                         </ControlTemplate>
                     </Thumb.Template>
@@ -62,7 +62,7 @@
                     <Thumb.Template>
                         <ControlTemplate TargetType="Thumb">
                             <Border Background="#01000000">
-                                <Border Width="3" Height="34" CornerRadius="1.5" Background="#BBFBBF24" HorizontalAlignment="Right"/>
+                                <Border Width="3" Height="34" CornerRadius="1.5" Background="#BB38BDF8" HorizontalAlignment="Right"/>
                             </Border>
                         </ControlTemplate>
                     </Thumb.Template>

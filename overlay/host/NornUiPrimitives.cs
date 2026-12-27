@@ -90,6 +90,17 @@ public sealed class NornText : FrameworkElement
     }
 }
 
+// The only four text sizes used by both windows
+public static class NornType
+{
+    public const double Small = 11;
+    public const double Body = 12;
+    public const double Title = 14;
+    public const double Hero = 18;
+}
+
+// One meaning per color: sky = controls and you, gold = best place to hit, red = danger,
+// emerald = healthy or on, slate = plain data. Elements and status timers keep the game's own colors.
 public static class NornPalette
 {
     public static readonly FontFamily FontDisplay = new("Bahnschrift, Segoe UI Semibold, Segoe UI");
@@ -127,10 +138,12 @@ public static class NornPalette
     public static readonly SolidColorBrush Sky400 = Freeze(Color.FromRgb(56, 189, 248));
     public static readonly SolidColorBrush Cyan300 = Freeze(Color.FromRgb(103, 232, 249));
 
+    public static readonly SolidColorBrush AccentFill = Freeze(Color.FromRgb(2, 132, 199));
+
     public static readonly SolidColorBrush Divider = Freeze(Color.FromArgb(26, 255, 255, 255));
     public static readonly SolidColorBrush BorderGhost = Freeze(Color.FromArgb(0, 0, 0, 0));
     public static readonly SolidColorBrush BorderGlass = Freeze(Color.FromArgb(22, 255, 255, 255));
-    public static readonly SolidColorBrush BorderLock = Freeze(Color.FromArgb(145, 251, 191, 36));
+    public static readonly SolidColorBrush BorderLock = Freeze(Color.FromArgb(145, 56, 189, 248));
     public static readonly SolidColorBrush BorderEnraged = Freeze(Color.FromArgb(135, 244, 63, 94));
 
     private static readonly Dictionary<string, BitmapImage?> ImageCache = new(StringComparer.OrdinalIgnoreCase);
@@ -164,6 +177,13 @@ public static class NornPalette
         }
     }
 
+    // The best part to hit is the only gold number; other solid hits are white
+    public static SolidColorBrush HitColor(int pct, int bestPct) =>
+        pct > 0 && pct == bestPct ? CritGold : (pct >= 50 ? White : Slate300);
+
+    public static SolidColorBrush HitFill(int pct, int bestPct, bool ghostText) =>
+        pct > 0 && pct == bestPct ? Freeze(Color.FromArgb(62, 242, 183, 5)) : SubtlePillBg(ghostText);
+
     public static SolidColorBrush Muted(bool ghostText) => ghostText ? Slate200 : Slate400;
     public static SolidColorBrush Faint(bool ghostText) => ghostText ? Slate300 : Slate500;
     public static SolidColorBrush SubtlePillBg(bool ghostText) =>
@@ -185,9 +205,9 @@ public static class NornPalette
     {
         return phys.ToLowerInvariant() switch
         {
-            "crush" => ("CRUSH", Amber200, Freeze(Color.FromArgb(52, 245, 158, 11))),
-            "pierce" => ("PIERCE", Emerald200, Freeze(Color.FromArgb(50, 16, 185, 129))),
-            _ => ("SLASH", Rose200, Freeze(Color.FromArgb(52, 244, 63, 94))),
+            "crush" => ("CRUSH", Slate200, Freeze(Color.FromArgb(40, 148, 163, 184))),
+            "pierce" => ("PIERCE", Slate200, Freeze(Color.FromArgb(40, 148, 163, 184))),
+            _ => ("SLASH", Slate200, Freeze(Color.FromArgb(40, 148, 163, 184))),
         };
     }
 
@@ -210,12 +230,6 @@ public static class NornPalette
             var g = new LinearGradientBrush(Color.FromRgb(185, 28, 28), Color.FromRgb(251, 113, 133), 0);
             g.Freeze();
             return (g, Rose300, Color.FromRgb(230, 57, 70));
-        }
-        if (pct <= 50)
-        {
-            var g = new LinearGradientBrush(Color.FromRgb(180, 83, 9), Color.FromRgb(252, 211, 77), 0);
-            g.Freeze();
-            return (g, Amber300, Color.FromRgb(245, 158, 11));
         }
         var ok = new LinearGradientBrush(Color.FromRgb(4, 120, 87), Color.FromRgb(52, 211, 153), 0);
         ok.Freeze();
@@ -251,7 +265,7 @@ public static class NornPalette
         Brush fg,
         Brush bg,
         bool ghostText,
-        double fontSize = 9.5,
+        double fontSize = NornType.Small,
         FontWeight? weight = null,
         FontFamily? font = null,
         Thickness? padding = null,
@@ -284,7 +298,7 @@ public static class NornPalette
         bool ghostText,
         Action onClick,
         string? tooltip = null,
-        double fontSize = 9.5,
+        double fontSize = NornType.Small,
         Thickness? padding = null)
     {
         var border = MakePill(text, fg, bg, ghostText, fontSize, FontWeights.Bold, FontMono, padding ?? new Thickness(6, 2.5, 6, 2.5));

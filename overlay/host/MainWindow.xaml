@@ -82,7 +82,7 @@
                             <TextBlock DockPanel.Dock="Left"
                                        Text="Style"
                                        FontFamily="Cascadia Code, Consolas"
-                                       FontSize="10"
+                                       FontSize="11"
                                        FontWeight="Bold"
                                        Foreground="#CBD5E1"
                                        VerticalAlignment="Center"
@@ -98,9 +98,9 @@
                             <TextBlock x:Name="OpacityLabelLeft"
                                        DockPanel.Dock="Left"
                                        Text="Glass Opacity"
-                                       Width="86"
+                                       Width="94"
                                        FontFamily="Cascadia Code, Consolas"
-                                       FontSize="10"
+                                       FontSize="11"
                                        Foreground="#CBD5E1"
                                        VerticalAlignment="Center"
                                        Margin="0,0,6,0"/>
@@ -110,7 +110,7 @@
                                        Width="36"
                                        TextAlignment="Right"
                                        FontFamily="Cascadia Code, Consolas"
-                                       FontSize="10"
+                                       FontSize="11"
                                        FontWeight="Bold"
                                        Foreground="#F1F5F9"
                                        VerticalAlignment="Center"
@@ -127,9 +127,9 @@
                         <DockPanel LastChildFill="True">
                             <TextBlock DockPanel.Dock="Left"
                                        Text="UI Scale"
-                                       Width="86"
+                                       Width="94"
                                        FontFamily="Cascadia Code, Consolas"
-                                       FontSize="10"
+                                       FontSize="11"
                                        Foreground="#CBD5E1"
                                        VerticalAlignment="Center"
                                        Margin="0,0,6,0"/>
@@ -139,7 +139,7 @@
                                        Width="36"
                                        TextAlignment="Right"
                                        FontFamily="Cascadia Code, Consolas"
-                                       FontSize="10"
+                                       FontSize="11"
                                        FontWeight="Bold"
                                        Foreground="#F1F5F9"
                                        VerticalAlignment="Center"
@@ -167,7 +167,7 @@
                         <TextBox x:Name="SearchBox"
                                  Background="#B8000000"
                                  Foreground="#F8FAFC"
-                                 CaretBrush="#E63946"
+                                 CaretBrush="#38BDF8"
                                  BorderBrush="#35FFFFFF"
                                  BorderThickness="1"
                                  Padding="8,4"
@@ -203,8 +203,8 @@
                         <!-- Prep-Mode Resisted Element Warning Banner -->
                         <Border x:Name="ResistedAlertBorder"
                                 Visibility="Collapsed"
-                                Background="#38F59E0B"
-                                BorderBrush="#66FBBF24"
+                                Background="#38F43F5E"
+                                BorderBrush="#66F43F5E"
                                 BorderThickness="0,1,0,0"
                                 Padding="10,4">
                             <DockPanel x:Name="ResistedAlertDock" LastChildFill="True"/>
@@ -260,27 +260,29 @@
             </DockPanel>
         </Border>
 
-        <!-- Edit mode (F7): grab the panel anywhere; amber handles mark the resizable sides -->
+        <!-- Edit mode (F7): grab the panel anywhere; blue handles mark the resizable sides -->
         <Border x:Name="EditFrame"
                 Visibility="Collapsed"
                 MinHeight="72"
                 CornerRadius="8"
                 Background="#50080B10"
-                BorderBrush="#C3FBBF24"
+                BorderBrush="#C338BDF8"
                 BorderThickness="1.5"
                 Cursor="SizeAll"
                 MouseLeftButtonDown="HeaderBorder_MouseLeftButtonDown">
             <Grid>
-                <Border VerticalAlignment="Top"
+                <Border x:Name="EditBarHost"
+                        VerticalAlignment="Bottom"
+                        SizeChanged="EditBarHost_SizeChanged"
                         Margin="6"
                         Padding="6,3"
                         CornerRadius="5"
                         Background="#F00C1119">
                     <WrapPanel x:Name="EditBar"/>
                 </Border>
-                <Border Width="3" Height="34" CornerRadius="1.5" HorizontalAlignment="Left" Background="#BBFBBF24"/>
-                <Border Width="3" Height="34" CornerRadius="1.5" HorizontalAlignment="Right" Background="#BBFBBF24"/>
-                <Border Width="42" Height="3" CornerRadius="1.5" VerticalAlignment="Bottom" Background="#BBFBBF24"/>
+                <Border Width="3" Height="34" CornerRadius="1.5" HorizontalAlignment="Left" Background="#BB38BDF8"/>
+                <Border Width="3" Height="34" CornerRadius="1.5" HorizontalAlignment="Right" Background="#BB38BDF8"/>
+                <Border Width="42" Height="3" CornerRadius="1.5" VerticalAlignment="Bottom" Background="#BB38BDF8"/>
             </Grid>
         </Border>
 

@@ -2,7 +2,7 @@
 
 A **Relink-Frameless** tactical overlay (**NORN HUD** + **Boss HP Strip**) and local web compendium for **God Eater 2: Rage Burst (PC)**, featuring live combat telemetry, per-character DPS parsing, and weapon-tailored hitzone recommendations.
 
-> **How it interacts with the game:** mission, gear and boss HP data are read from memory without modifying the game. The optional **DPS meter** is not read-only: it loads a small observer DLL into `GE2RB.exe` and hooks its damage calls in memory while active. No game files on disk are changed, and you can turn the meter off with the `ON`/`OFF` button next to DPS.
+> **How it interacts with the game:** mission, gear and boss HP data are read from memory without modifying the game. The optional **DPS meter** is not read-only: it loads a small observer DLL into `GE2RB.exe` and hooks its damage calls in memory while active. No game files on disk are changed, and you can turn the meter off with the `METER ON`/`METER OFF` button next to DPS (just `ON`/`OFF` in v2.1 and earlier, or when the panel is very narrow).
 
 > [!IMPORTANT]
 > **Recommended: the Lightweight edition** — [download v2.1](https://github.com/ChriSHM29/ge2rb-norn-hud/releases/tag/v2.1-lightweight-wpf) (branch `lightweight-wpf`). It uses about a fifth of the RAM and is the only edition that gets new features: Ghost / Tactical / Perimeter styles, `F7` layout editing and UI scale.

@@ -29,12 +29,9 @@ EVENT_FMT = "<IIiBBBB"
 WEAPON_BLADE = 1
 WEAPON_GUN = 2
 
-SLOT_COLORS = [
-    "#E63946",  # Slot 0 (Fenrir Crimson)
-    "#38BDF8",  # Slot 1 (Oracle Cyan)
-    "#F2B705",  # Slot 2 (Blood Gold)
-    "#C084FC",  # Slot 3 (Divine Violet)
-]
+# Local player in the overlay's accent blue; teammates avoid red, gold and green, which carry other meanings
+LOCAL_COLOR = "#38BDF8"
+TEAM_COLORS = ["#A78BFA", "#E879F9", "#94A3B8"]
 
 
 @dataclass
@@ -404,6 +401,12 @@ class Ge2rbDpsTracker:
 
         return changed
 
+    def _member_color(self, slot: int) -> str:
+        if slot == self.local_slot:
+            return LOCAL_COLOR
+        mate = slot - (1 if slot > self.local_slot else 0)
+        return TEAM_COLORS[mate % len(TEAM_COLORS)]
+
     def snapshot(self) -> dict[str, Any]:
         now = time.time()
         in_combat = bool(not self.is_last_hunt and self.combat_last_ts and (now - self.combat_last_ts) <= 15.0)
@@ -445,7 +448,7 @@ class Ge2rbDpsTracker:
                     "slot": slot,
                     "name": name,
                     "isLocal": slot == self.local_slot,
-                    "color": SLOT_COLORS[slot % len(SLOT_COLORS)],
+                    "color": self._member_color(slot),
                     "totalDamage": dmg,
                     "bladeDamage": blade_dmg,
                     "gunDamage": gun_dmg,
