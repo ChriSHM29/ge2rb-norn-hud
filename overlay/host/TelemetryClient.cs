@@ -252,6 +252,20 @@ public sealed class TelemetryClient : IDisposable
         }
     }
 
+    public async Task<List<CraftHit>> SearchCraftableAsync(string query, string kind)
+    {
+        try
+        {
+            var json = await _http.GetStringAsync(
+                $"{_httpBase}/api/planner/search?q={Uri.EscapeDataString(query)}&kind={Uri.EscapeDataString(kind)}");
+            return JsonSerializer.Deserialize<CraftSearchResponse>(json, JsonOpts)?.Results ?? new List<CraftHit>();
+        }
+        catch
+        {
+            return new List<CraftHit>();
+        }
+    }
+
     public async Task<JsonDocument?> GetWindowGeometryAsync()
     {
         try

@@ -1,0 +1,335 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace NornOverlayHost;
+
+// Build Planner: pick a piece of gear, see which materials are in the storage and where to farm the rest.
+public partial class MainWindow
+{
+    private static readonly string[] PlannerKindNames = { "Blade", "Gun", "Shield", "Unit", "Top", "Bottom" };
+
+    private List<CraftHit> _craftHits = new();
+    private CancellationTokenSource? _craftSearchCts;
+    private string _craftKind = "";
+    private bool _pickingCraft;
+    private int _craftAlertSeq;
+    private CraftToastWindow? _craftToast;
+
+    private void ShowCraftAlert(TelemetryState st)
+    {
+        int seq = st.PlannerAlert?.Seq ?? 0;
+        if (seq > _craftAlertSeq && !_isHidden)
+        {
+            _craftToast ??= new CraftToastWindow();
+            _craftToast.Announce(st.PlannerAlert!, st.GameRect);
+        }
+        _craftAlertSeq = seq;
+    }
+
+    private void OpenPrepTab(string prepTab)
+    {
+        BodyScroll.ScrollToTop();
+        _ = _client.PostConfigAsync(new { prepTab });
+    }
+
+    private void SetCraftTarget(int? plannerTarget)
+    {
+        _pickingCraft = false;
+        _craftKind = "";
+        _craftHits.Clear();
+        PlannerSearchBox.Text = "";
+        BodyScroll.ScrollToTop();
+        _ = _client.PostConfigAsync(new { plannerTarget });
+    }
+
+    private void RenderPrepTabs(TelemetryState st, bool planning, bool ghostText)
+    {
+        PrepTabsBar.Visibility = Visibility.Visible;
+        PrepTabs.Children.Clear();
+        AddTab("MISSION", "mission", !planning, "Weak points and loadout for the current mission");
+        AddTab(st.Planner?.Ready == true ? "PLANNER ✓" : "PLANNER", "planner", planning,
+            "Pick gear to craft: what you have, what is missing and where to farm it");
+
+        bool picking = planning && (_pickingCraft || st.Planner == null);
+        PlannerSearchPanel.Visibility = picking ? Visibility.Visible : Visibility.Collapsed;
+        if (!picking) return;
+        PlannerKinds.Children.Clear();
+        foreach (var kind in PlannerKindNames)
+        {
+            bool on = _craftKind == kind;
+            var pill = NornPalette.MakeClickablePill(
+                kind.ToUpperInvariant(),
+                on ? NornPalette.Sky200 : NornPalette.Slate200,
+                on ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                () =>
+                {
+                    _craftKind = on ? "" : kind;
+                    RenderAll();
+                    _ = SearchCraftAsync();
+                });
+            pill.Margin = new Thickness(0, 0, 4, 3);
+            PlannerKinds.Children.Add(pill);
+        }
+
+        void AddTab(string label, string id, bool on, string tip)
+        {
+            var tab = NornPalette.MakeClickablePill(
+                label,
+                on ? NornPalette.Sky200 : NornPalette.Muted(ghostText),
+                on ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                () => OpenPrepTab(id),
+                tip);
+            ((NornText)tab.Child).HorizontalAlignment = HorizontalAlignment.Center;
+            tab.Margin = new Thickness(id == "mission" ? 0 : 2, 0, id == "mission" ? 2 : 0, 0);
+            PrepTabs.Children.Add(tab);
+        }
+    }
+
+    private async void PlannerSearchBox_TextChanged(object sender, TextChangedEventArgs e) => await SearchCraftAsync();
+
+    private void PlannerSearchBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            _pickingCraft = false;
+            RenderAll();
+        }
+        else if (e.Key == Key.Enter && _craftHits.Count > 0)
+        {
+            SetCraftTarget(_craftHits[0].Id);
+        }
+    }
+
+    private async Task SearchCraftAsync()
+    {
+        _craftSearchCts?.Cancel();
+        _craftSearchCts = new CancellationTokenSource();
+        var ct = _craftSearchCts.Token;
+        string query = PlannerSearchBox.Text.Trim(), kind = _craftKind;
+        try
+        {
+            await Task.Delay(120, ct);
+            var hits = query.Length < 2 && kind == "" ? new List<CraftHit>() : await _client.SearchCraftableAsync(query, kind);
+            if (ct.IsCancellationRequested) return;
+            _craftHits = hits;
+            BodyScroll.ScrollToTop();
+            RenderAll();
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer search replaced this one
+        }
+    }
+
+    private void RenderPlannerBody(TelemetryState st, bool ghostText)
+    {
+        BodyScroll.Padding = new Thickness(11, 8, 11, 8);
+        BodyStack.Children.Clear();
+        if (_pickingCraft || st.Planner == null)
+            RenderCraftHits(st, ghostText);
+        else
+            RenderCraftPlan(st.Planner, ghostText);
+    }
+
+    private NornText PlannerText(string text, Brush fg, bool ghostText, double size = NornType.Body, bool bold = false,
+        bool mono = false, bool wrap = false) => new()
+        {
+            Text = text,
+            Foreground = fg,
+            GhostOutline = ghostText,
+            FontSize = size,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            FontFamily = mono ? NornPalette.FontMono : NornPalette.FontUi,
+            Wrap = wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+    private Border PlannerRow(UIElement child, bool ghostText, Action? onClick, string? tip = null)
+    {
+        var row = new Border
+        {
+            Background = NornPalette.SubtlePillBg(ghostText),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(8, 4, 8, 4),
+            Margin = new Thickness(0, 0, 0, 3),
+            Child = child,
+            ToolTip = tip,
+        };
+        if (onClick == null) return row;
+        row.Cursor = Cursors.Hand;
+        row.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        row.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            onClick();
+        };
+        return row;
+    }
+
+    private void RenderCraftHits(TelemetryState st, bool ghostText)
+    {
+        if (st.Planner != null)
+        {
+            var back = NornPalette.MakeClickablePill($"← {st.Planner.Name}", NornPalette.Sky200,
+                NornPalette.SubtlePillBg(ghostText), ghostText, () => { _pickingCraft = false; RenderAll(); }, "Back to your current target");
+            back.HorizontalAlignment = HorizontalAlignment.Left;
+            back.Margin = new Thickness(0, 0, 0, 6);
+            BodyStack.Children.Add(back);
+        }
+        if (_craftHits.Count == 0)
+        {
+            bool asked = PlannerSearchBox.Text.Trim().Length >= 2 || _craftKind != "";
+            BodyStack.Children.Add(PlannerText(
+                asked ? "No craftable gear matches." : "What do you want to craft? Type a name or pick a type above.",
+                NornPalette.Muted(ghostText), ghostText, wrap: true));
+            return;
+        }
+        foreach (var hit in _craftHits)
+        {
+            var dp = new DockPanel();
+            string note = hit.Ready ? "READY" : hit.Owned > 0 ? "OWNED" : "";
+            if (note != "")
+            {
+                var tag = PlannerText(note, hit.Ready ? NornPalette.Emerald300 : NornPalette.Muted(ghostText), ghostText, NornType.Small, true, true);
+                tag.Margin = new Thickness(6, 0, 0, 0);
+                DockPanel.SetDock(tag, Dock.Right);
+                dp.Children.Add(tag);
+            }
+            var text = new StackPanel();
+            text.Children.Add(PlannerText(hit.Name, NornPalette.Slate100, ghostText, bold: true));
+            text.Children.Add(PlannerText(hit.Kind, NornPalette.Muted(ghostText), ghostText, NornType.Small));
+            dp.Children.Add(text);
+            int id = hit.Id;
+            BodyStack.Children.Add(PlannerRow(dp, ghostText, () => SetCraftTarget(id)));
+        }
+    }
+
+    private void RenderCraftPlan(CraftPlan plan, bool ghostText)
+    {
+        var muted = NornPalette.Muted(ghostText);
+
+        // Target
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
+        var change = NornPalette.MakeClickablePill("CHANGE", NornPalette.Sky200, NornPalette.SubtlePillBg(ghostText), ghostText,
+            () =>
+            {
+                _pickingCraft = true;
+                RenderAll();
+                Dispatcher.BeginInvoke(() => PlannerSearchBox.Focus());
+            }, "Pick another piece of gear");
+        change.VerticalAlignment = VerticalAlignment.Top;
+        DockPanel.SetDock(change, Dock.Right);
+        head.Children.Add(change);
+        var title = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+        title.Children.Add(PlannerText(plan.Kind + (plan.Owned > 0 ? " · already owned" : ""), muted, ghostText, NornType.Small, true));
+        var name = PlannerText(plan.Name, NornPalette.White, ghostText, NornType.Hero, true, wrap: true);
+        name.FontFamily = NornPalette.FontDisplay;
+        title.Children.Add(name);
+        head.Children.Add(title);
+        BodyStack.Children.Add(head);
+
+        if (plan.Ready)
+        {
+            BodyStack.Children.Add(CraftToastWindow.BuildCard("READY TO CRAFT", "You have every material", ghostText));
+        }
+        else if (!plan.Synced)
+        {
+            var wait = PlannerText("Load your save in the game to check your materials.", NornPalette.Slate200, ghostText, wrap: true);
+            wait.Margin = new Thickness(0, 0, 0, 7);
+            BodyStack.Children.Add(wait);
+        }
+
+        // Base weapon to upgrade
+        if (plan.Base != null)
+        {
+            var b = plan.Base;
+            AddPlannerTitle("UPGRADE FROM", "", ghostText);
+            Action? plan1 = b.Owned || !b.Craftable ? null : () => SetCraftTarget(b.Id);
+            BodyStack.Children.Add(PlannerRow(
+                BuildCheckLine(b.Name, b.Owned ? "" : plan1 != null ? "PLAN IT" : "MISSING", b.Owned, plan1 != null, ghostText),
+                ghostText, plan1, plan1 != null ? "Make this your target first" : null));
+        }
+
+        // Materials
+        AddPlannerTitle("MATERIALS", $"{plan.DoneCount}/{plan.Materials.Count}", ghostText);
+        foreach (var mat in plan.Materials.OrderBy(m => m.Done))
+        {
+            var sp = new StackPanel();
+            sp.Children.Add(BuildCheckLine(mat.Name, $"{mat.Have}/{mat.Need}", mat.Done, false, ghostText));
+            foreach (var other in mat.Other)
+            {
+                var line = PlannerText(other, muted, ghostText, NornType.Small, wrap: true);
+                line.Margin = new Thickness(19, 1, 0, 0);
+                sp.Children.Add(line);
+            }
+            BodyStack.Children.Add(PlannerRow(sp, ghostText, null));
+        }
+        var cost = PlannerText($"Cost {plan.Price:N0} fc", muted, ghostText, NornType.Small);
+        cost.Margin = new Thickness(0, 2, 0, 0);
+        BodyStack.Children.Add(cost);
+
+        // Where to farm what is missing
+        if (plan.Missions.Count == 0) return;
+        AddPlannerTitle("WHERE TO FARM", "chance per reward", ghostText);
+        foreach (var fm in plan.Missions)
+        {
+            var sp = new StackPanel();
+            var line = new DockPanel();
+            var rank = PlannerText(fm.RankLabel, NornPalette.Sky400, ghostText, NornType.Small, true, true);
+            rank.Margin = new Thickness(0, 0, 6, 0);
+            line.Children.Add(rank);
+            line.Children.Add(PlannerText(fm.Name, NornPalette.Slate100, ghostText, bold: true));
+            sp.Children.Add(line);
+            if (fm.Field != "") sp.Children.Add(PlannerText(fm.Field, muted, ghostText, NornType.Small));
+            foreach (var drop in fm.Gives)
+            {
+                var dl = new DockPanel { Margin = new Thickness(0, 1, 0, 0) };
+                var rate = PlannerText($"{drop.Rate}%", NornPalette.Slate100, ghostText, NornType.Small, true, true);
+                DockPanel.SetDock(rate, Dock.Right);
+                dl.Children.Add(rate);
+                dl.Children.Add(PlannerText(drop.Name, NornPalette.Slate200, ghostText, NornType.Small));
+                sp.Children.Add(dl);
+            }
+            string missionId = fm.MissionId;
+            BodyStack.Children.Add(PlannerRow(sp, ghostText, missionId == "" ? null : async () =>
+            {
+                await _client.SelectMissionAsync(missionId);
+                OpenPrepTab("mission");
+            }, missionId == "" ? null : "Open this mission's briefing"));
+        }
+    }
+
+    private void AddPlannerTitle(string text, string note, bool ghostText)
+    {
+        var dp = new DockPanel { Margin = new Thickness(0, 6, 0, 4) };
+        if (note != "")
+        {
+            var n = PlannerText(note, NornPalette.Muted(ghostText), ghostText, NornType.Small, mono: true);
+            DockPanel.SetDock(n, Dock.Right);
+            dp.Children.Add(n);
+        }
+        dp.Children.Add(PlannerText(text, NornPalette.Slate200, ghostText, NornType.Small, true, true));
+        BodyStack.Children.Add(dp);
+    }
+
+    private DockPanel BuildCheckLine(string name, string note, bool done, bool link, bool ghostText)
+    {
+        var dp = new DockPanel();
+        var mark = PlannerText(done ? "✓" : "○", done ? NornPalette.Emerald400 : NornPalette.Muted(ghostText), ghostText, bold: true);
+        mark.Width = 19;
+        dp.Children.Add(mark);
+        if (note != "")
+        {
+            var n = PlannerText(note, link ? NornPalette.Sky200 : done ? NornPalette.Emerald300 : NornPalette.White, ghostText, bold: true, mono: true);
+            n.Margin = new Thickness(6, 0, 0, 0);
+            DockPanel.SetDock(n, Dock.Right);
+            dp.Children.Add(n);
+        }
+        dp.Children.Add(PlannerText(name, done ? NornPalette.Muted(ghostText) : NornPalette.Slate100, ghostText));
+        return dp;
+    }
+}

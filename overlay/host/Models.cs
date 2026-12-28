@@ -39,6 +39,77 @@ public sealed class TelemetryState
     public FieldState? Field { get; set; }
     public CombatDps? Combat { get; set; }
     public BriefingData? Briefing { get; set; }
+    public string PrepTab { get; set; } = "mission";
+    public CraftPlan? Planner { get; set; }
+    public CraftAlert? PlannerAlert { get; set; }
+}
+
+public sealed class CraftAlert
+{
+    public int Seq { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+}
+
+public sealed class CraftPlan
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public bool Synced { get; set; }
+    public int Owned { get; set; }
+    public bool Ready { get; set; }
+    public int Price { get; set; }
+    public CraftBase? Base { get; set; }
+    public List<CraftMaterial> Materials { get; set; } = new();
+    public int DoneCount { get; set; }
+    public List<FarmMission> Missions { get; set; } = new();
+}
+
+public sealed class CraftBase
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public bool Owned { get; set; }
+    public bool Craftable { get; set; }
+}
+
+public sealed class CraftMaterial
+{
+    public string Name { get; set; } = "";
+    public int Need { get; set; }
+    public int Have { get; set; }
+    public bool Done { get; set; }
+    public List<string> Other { get; set; } = new();
+}
+
+public sealed class FarmMission
+{
+    public string MissionId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string RankLabel { get; set; } = "";
+    public string Field { get; set; } = "";
+    public List<FarmDrop> Gives { get; set; } = new();
+}
+
+public sealed class FarmDrop
+{
+    public string Name { get; set; } = "";
+    public int Rate { get; set; }
+}
+
+public sealed class CraftHit
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public int Owned { get; set; }
+    public bool Ready { get; set; }
+}
+
+public sealed class CraftSearchResponse
+{
+    public List<CraftHit> Results { get; set; } = new();
 }
 
 public sealed class EquippedInfo

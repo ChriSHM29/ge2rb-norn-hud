@@ -93,6 +93,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $StageDir "data") | Out-Nul
 Copy-Item -Force (Join-Path $RepoRoot "src\data\missions.json") (Join-Path $StageDir "data\")
 Copy-Item -Force (Join-Path $RepoRoot "src\data\aragami.json") (Join-Path $StageDir "data\")
 Copy-Item -Force (Join-Path $RepoRoot "src\data\bloodArts.json") (Join-Path $StageDir "data\")
+Copy-Item -Force (Join-Path $RepoRoot "src\data\planner.json") (Join-Path $StageDir "data\")
 
 if (Test-Path (Join-Path $RepoRoot "public\images\banners")) {
     New-Item -ItemType Directory -Force -Path (Join-Path $StageDir "public\images") | Out-Null

@@ -7,6 +7,7 @@ NORN Overlay v2 Local Bridge Server (HTTP + WebSocket + Static Dist).
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 import contextlib
 import json
 import os
@@ -44,6 +45,7 @@ else:
     CONFIG_PATH = OVERLAY_DIR / "overlay_config.json"
     sys.path.insert(0, str(OVERLAY_DIR))
 
+from craft_planner import CraftPlanner  # noqa: E402
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
 from tactical_advisor import build_native_briefing  # noqa: E402
@@ -75,6 +77,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "dpsEnabled": True,
     "showDps": True,
     "dpsOnly": False,
+    "prepTab": "mission",      # "mission" | "planner"
+    "plannerTarget": None,     # item id of the gear being farmed
+    "plannerNotified": None,   # target already announced as ready
 }
 
 
@@ -86,6 +91,12 @@ class OverlayBridgeState:
         self.missions_by_id = {m["id"]: m for m in self.missions}
         self.aragami_by_id = {a["id"]: a for a in self.aragami}
         self.blood_arts_by_id = {b["id"]: b for b in self.blood_arts}
+        self.planner = CraftPlanner(DATA_DIR / "planner.json")
+        self.stock: Counter = Counter()
+        self.stock_synced: bool = False
+        self._stock_read_at: float = 0.0
+        self.planner_plan: dict | None = None
+        self.planner_alert: dict[str, Any] = {"seq": 0, "name": "", "kind": ""}
         self.reader = Ge2rbTelemetryReader(self.missions, self.aragami, OVERLAY_DIR / "ocr_worker.ps1")
         self.dps = Ge2rbDpsTracker(OVERLAY_DIR / "observer")
 
@@ -163,6 +174,40 @@ class OverlayBridgeState:
         except Exception:
             pass
 
+    def _poll_planner(self, readable: bool) -> bool:
+        """Re-reads the storage every 1.5 s while the planner is in use and announces a target once it is ready."""
+        target = self.config.get("plannerTarget")
+        if target is None and self.config.get("prepTab") != "planner":
+            return False
+        now = time.monotonic()
+        if now - self._stock_read_at < 1.5:
+            return False
+        self._stock_read_at = now
+        stock = self.reader.read_storage() if readable else None
+        self.stock_synced = stock is not None
+        if stock is not None:
+            self.stock = Counter(stock)
+        return self._refresh_plan()
+
+    def _refresh_plan(self) -> bool:
+        target = self.config.get("plannerTarget")
+        plan = self.planner.plan(target, self.stock, self.stock_synced)
+        if plan and plan["ready"] and self.config.get("plannerNotified") != target:
+            self.planner_alert = {"seq": self.planner_alert["seq"] + 1, "name": plan["name"], "kind": plan["kind"]}
+            self.config["plannerNotified"] = target
+            self.save_config()
+        elif plan and plan["synced"] and not plan["ready"] and self.config.get("plannerNotified") is not None:
+            self.config["plannerNotified"] = None
+            self.save_config()
+        changed = plan != self.planner_plan
+        self.planner_plan = plan
+        return changed
+
+    def set_planner_target(self, target: Any):
+        self.config["plannerTarget"] = target if target in self.planner.recipes else None
+        self.config["plannerNotified"] = None
+        self._refresh_plan()
+
     def snapshot(self) -> dict[str, Any]:
         active_mission = self.missions_by_id.get(self.active_mission_id)
         briefing = build_native_briefing(
@@ -210,6 +255,9 @@ class OverlayBridgeState:
             "dpsEnabled": self.config.get("dpsEnabled", True),
             "showDps": self.config.get("showDps", True),
             "dpsOnly": self.config.get("dpsOnly", False),
+            "prepTab": self.config.get("prepTab", "mission"),
+            "planner": self.planner_plan,
+            "plannerAlert": self.planner_alert,
             "combat": self.dps.snapshot(),
             "briefing": briefing,
             "statusText": self.status_text,
@@ -295,6 +343,7 @@ class OverlayBridgeState:
             self.status_text,
         )
         game_ready = bool(res.game_running and res.pool_found and winfo.get("hwnd"))
+        planner_changed = self._poll_planner(bool(res.game_running and res.pool_found))
         party_meta = (
             self.reader.read_party_and_combat_meta()
             if game_ready
@@ -419,7 +468,7 @@ class OverlayBridgeState:
             drain_state_changed=drain_changed,
         )
 
-        if after != before or dps_changed or equip_changed or field_changed:
+        if after != before or dps_changed or equip_changed or field_changed or planner_changed:
             self.updated_at = time.time()
             return True
         return False
@@ -490,6 +539,7 @@ async def api_config(request: Request):
         "docks",
         "showDps",
         "dpsOnly",
+        "prepTab",
     ):
         if k in body:
             state.config[k] = body[k]
@@ -505,6 +555,9 @@ async def api_config(request: Request):
         val = bool(body["dpsEnabled"])
         state.config["dpsEnabled"] = val
         state.dps.set_enabled(val)
+        changed = True
+    if "plannerTarget" in body:
+        state.set_planner_target(body["plannerTarget"])
         changed = True
     if "pinned" in body:
         state.pinned = bool(body["pinned"])
@@ -532,6 +585,12 @@ async def api_dps_reset(_request: Request):
 async def api_dps_detach(_request: Request):
     state.dps.detach()
     return JSONResponse({"detached": True})
+
+
+async def api_planner_search(request: Request):
+    q = request.query_params.get("q") or ""
+    kind = request.query_params.get("kind") or ""
+    return JSONResponse({"results": state.planner.search(q, state.stock, kind)})
 
 
 async def api_search_missions(request: Request):
@@ -646,6 +705,7 @@ async def lifespan(_app: Starlette):
 routes = [
     Route("/api/state", api_state, methods=["GET"]),
     Route("/api/window-geometry", api_window_geometry, methods=["GET"]),
+    Route("/api/planner/search", api_planner_search, methods=["GET"]),
     Route("/api/search-missions", api_search_missions, methods=["GET"]),
     Route("/api/config", api_config, methods=["POST"]),
     Route("/api/select-mission", api_select_mission, methods=["POST"]),

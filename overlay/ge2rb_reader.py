@@ -53,6 +53,12 @@ PARTY_SLOT_STRIDE = 0x1B1D8
 # others after it in slot order, so a block's position equals its room slot only for the host.
 PARTY_SLOT_INDEX_DELTA = -0x4B
 TITLE_FIELD_OFFSET = 5
+# Local player's storage: item, material and gear slots of 0x94 bytes. +0x00 uint16 item id (0xFFFF = empty),
+# +0x02 category, +0x04 uint16 amount, +0x20 ASCII name. Materials come first, gear from slot 1800 on.
+STORAGE_OFFSET = 0x726170
+STORAGE_STRIDE = 0x94
+STORAGE_SLOTS = 3000
+STORAGE_CATEGORIES = range(8, 22)
 TITLE_FIELD_STRIDE = 0xA0
 
 # Verified equipped God Arc slot offsets relative to each player block (PARTY_ROSTER_OFFSET + block * PARTY_SLOT_STRIDE)
@@ -832,6 +838,26 @@ class Ge2rbTelemetryReader:
 
             local_total = max(0, self._read_i32(STATIC_BASE_DEFAULT + RVA_LOCAL_TOTAL_DMG))
             return {"names": names, "localSlot": local_slot, "localTotalDmg": local_total}
+
+    def read_storage(self) -> Optional[dict[int, int]]:
+        """100% read-only amounts of everything in the player's storage (item id -> amount), None if unreadable."""
+        with self._lock:
+            if not self._handle or not self._pool_base or not self._is_handle_alive():
+                return None
+            raw = self._read_bytes(self._pool_base + STORAGE_OFFSET, STORAGE_STRIDE * STORAGE_SLOTS)
+        if not raw:
+            return None
+        stock: dict[int, int] = {}
+        for at in range(0, len(raw), STORAGE_STRIDE):
+            item_id, category, _, amount = struct.unpack_from("<HBBH", raw, at)
+            if item_id in (0, 0xFFFF):
+                continue
+            # Anything else here means the block is not the storage (title screen, save loading)
+            if category not in STORAGE_CATEGORIES or not 32 <= raw[at + 0x20] < 127:
+                break
+            if amount:
+                stock[item_id] = stock.get(item_id, 0) + amount
+        return stock or None
 
     def read_equipped_gear(self) -> dict:
         """

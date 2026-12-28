@@ -573,6 +573,7 @@ public partial class MainWindow : Window
             st.UiScale = _state.UiScale;
         }
         _state = st;
+        ShowCraftAlert(st);
         UpdateFocusBoss(st);
         ApplyEditMode(st.HpBarMoveMode);
         if (!_isResizing && !_isMoving)
@@ -664,6 +665,7 @@ public partial class MainWindow : Window
             GearSection.Visibility = Visibility.Collapsed;
             FooterBorder.Visibility = Visibility.Collapsed;
             PrepDpsBar.Visibility = Visibility.Collapsed;
+            PrepTabsBar.Visibility = Visibility.Collapsed;
 
             if (isGhostStyle)
             {
@@ -687,7 +689,8 @@ public partial class MainWindow : Window
         {
             HeaderBorder.Visibility = Visibility.Visible;
             GhostHoverBar.Visibility = Visibility.Collapsed;
-            GearSection.Visibility = Visibility.Visible;
+            bool planning = st.PrepTab == "planner";
+            GearSection.Visibility = planning ? Visibility.Collapsed : Visibility.Visible;
             FooterBorder.Visibility = isGhostStyle ? Visibility.Collapsed : Visibility.Visible;
             SettingsDrawer.Visibility = _settingsOpen ? Visibility.Visible : Visibility.Collapsed;
             SearchDrawer.Visibility = _searchOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -695,8 +698,16 @@ public partial class MainWindow : Window
             RenderPrepHeader(st, isGhostText, isNarrow);
             if (_settingsOpen) RenderSettingsDrawer(st, isGhostText);
             if (_searchOpen) RenderSearchResults(isGhostText);
-            RenderGearSection(st, isGhostText, isNarrow);
-            RenderPrepBody(st, isGhostStyle, isGhostText, isNarrow, isWide);
+            RenderPrepTabs(st, planning, isGhostText);
+            if (planning)
+            {
+                RenderPlannerBody(st, isGhostText);
+            }
+            else
+            {
+                RenderGearSection(st, isGhostText, isNarrow);
+                RenderPrepBody(st, isGhostStyle, isGhostText, isNarrow, isWide);
+            }
             RenderPrepDps(st, isGhostText, isNarrow);
             if (!isGhostStyle) RenderFooter(st, isGhostText);
         }
@@ -3214,6 +3225,7 @@ public partial class MainWindow : Window
         _topmostTimer?.Stop();
         _sliderSaveTimer.Stop();
         _client.StateUpdated -= OnStateUpdated;
+        _craftToast?.Close();
 
         try
         {
