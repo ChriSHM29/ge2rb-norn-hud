@@ -79,6 +79,7 @@ public partial class MainWindow : Window
     private bool _settingsOpen;
     private bool _searchOpen;
     private bool _gearOverrideOpen;
+    private bool _prepDpsOpen;
     private bool _isHovering;
     // Starts true: XAML sliders raise ValueChanged while InitializeComponent is still building the tree
     private bool _suppressUiEvents = true;
@@ -1437,13 +1438,14 @@ public partial class MainWindow : Window
         bool isLastHunt = combat.IsLastHunt && combat.TotalDamage > 0;
         bool bareGhost = isGhostStyle && compact;
         double panelW = Width / Math.Clamp(st.UiScale > 0 ? st.UiScale : 1.0, 0.80, 1.30);
-        // The wide Prep panel shows this section in the left of two columns
-        double rowInnerW = !compact && panelW >= 480 ? (panelW - 42) * 1.05 / 2.05 : Math.Max(160, panelW - 28);
+        double rowInnerW = Math.Max(160, panelW - 28);
         bool tight = rowInnerW < 300;
+        // Prep is about the next fight, so there the meter stays folded to one line until it is clicked
+        bool folded = !compact && !_prepDpsOpen;
         var root = new StackPanel();
 
         // Slim header line (minimal in bareGhost)
-        var hdr = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, bareGhost ? 3 : 5) };
+        var hdr = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, folded ? 0 : (bareGhost ? 3 : 5)) };
         if (!_clickThrough && (!bareGhost || _isHovering))
         {
             var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -1465,7 +1467,7 @@ public partial class MainWindow : Window
                 fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             onlyBtn.Margin = new Thickness(0, 0, 3, 0);
-            btns.Children.Add(onlyBtn);
+            if (!folded) btns.Children.Add(onlyBtn);
 
             var rstBtn = NornPalette.MakeClickablePill(
                 "↺",
@@ -1477,7 +1479,7 @@ public partial class MainWindow : Window
                 fontSize: NornType.Small,
                 padding: new Thickness(5, 1, 5, 1));
             rstBtn.Margin = new Thickness(0, 0, 3, 0);
-            btns.Children.Add(rstBtn);
+            if (!folded) btns.Children.Add(rstBtn);
 
             btns.Children.Add(NornPalette.MakeClickablePill(
                 (isNarrow ? "" : "METER ") + (combat.Enabled ? "ON" : "OFF"),
@@ -1562,8 +1564,55 @@ public partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
-        hdr.Children.Add(left);
+        if (compact)
+        {
+            hdr.Children.Add(left);
+        }
+        else
+        {
+            if (folded && combat.Status == "error")
+            {
+                left.Children.Add(new NornText
+                {
+                    Text = "METER ERROR",
+                    FontFamily = NornPalette.FontMono,
+                    FontSize = NornType.Small,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = NornPalette.Rose300,
+                    GhostOutline = ghostText,
+                    ToolTip = combat.Detail,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
+            left.Children.Add(new NornText
+            {
+                Text = folded ? "▾" : "▴",
+                FontFamily = NornPalette.FontMono,
+                FontSize = NornType.Small,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            var toggle = new Border
+            {
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand,
+                ToolTip = folded ? "Show damage per player" : "Fold the DPS list",
+                Child = left,
+            };
+            toggle.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                _prepDpsOpen = !_prepDpsOpen;
+                RenderAll();
+                // The list opens below the briefing, which may already fill the panel
+                if (_prepDpsOpen) BodyScroll.ScrollToEnd();
+            };
+            hdr.Children.Add(toggle);
+        }
         root.Children.Add(hdr);
+        if (folded) return root;
 
         var members = combat.Members ?? new List<DpsMember>();
 
@@ -2229,19 +2278,20 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Build Left Column (DPS + Mission Header + Loadout) & Right Column (WHERE TO HIT)
+        // Left Column (Mission Header + Loadout), Right Column (WHERE TO HIT), then the foldable DPS meter
         var leftCol = new StackPanel();
         var rightCol = new StackPanel();
 
-        if (st.ShowDps)
+        void AddDpsBelow()
         {
-            leftCol.Children.Add(BuildDpsSection(st, compact: false, isGhostStyle: false, ghostText, isNarrow));
-            leftCol.Children.Add(new Border
+            if (!st.ShowDps) return;
+            BodyStack.Children.Add(new Border
             {
                 Height = 1,
                 Background = NornPalette.Divider,
-                Margin = new Thickness(0, 7, 0, 8),
+                Margin = new Thickness(0, 7, 0, 7),
             });
+            BodyStack.Children.Add(BuildDpsSection(st, compact: false, isGhostStyle: false, ghostText, isNarrow));
         }
 
         // Mission Header + Angled Flagship Cut-In Banner
@@ -2322,6 +2372,7 @@ public partial class MainWindow : Window
                 Margin = new Thickness(0, 10, 0, 10),
             });
             BodyStack.Children.Add(leftCol);
+            AddDpsBelow();
             return;
         }
 
@@ -2574,6 +2625,7 @@ public partial class MainWindow : Window
             });
             BodyStack.Children.Add(rightCol);
         }
+        AddDpsBelow();
     }
 
     private static UIElement BuildFlagshipCutIn(BriefingFlagship f, Action onImageReady)
