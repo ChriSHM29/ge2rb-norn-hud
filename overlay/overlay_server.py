@@ -87,12 +87,21 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "dpsEnabled": True,
     "showDps": True,
     "dpsOnly": False,
+    "showHpBar": True,
+    "combatAlerts": True,
+    "showPlanner": True,
+    "craftAlerts": True,
+    "showSkills": True,
+    "showBuilds": True,
     "onlyOverGame": False,     # hide the overlay while another program is in front
     "hotkeys": {"edit": "F7", "combat": "F8", "lock": "F9", "hide": "F10"},
     "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds"
     "plannerTarget": None,     # item id of the gear being farmed
     "plannerNotified": None,   # target already announced as ready
 }
+
+MODULE_KEYS = ("showHpBar", "combatAlerts", "showPlanner", "craftAlerts", "showSkills", "showBuilds")
+TAB_MODULE = {"planner": "showPlanner", "skills": "showSkills", "builds": "showBuilds"}
 
 
 def _same_kind(value: Any, default: Any) -> bool:
@@ -182,7 +191,15 @@ class OverlayBridgeState:
         for k, v in self.store.load().items():
             if k == "lastMissionId" or (k in cfg and _same_kind(v, cfg[k])):
                 cfg[k] = v
+        if not cfg["showDps"]:  # v2.4 could hide the meter and leave it recording; now off means off
+            cfg["dpsEnabled"] = False
+        self._leave_hidden_tab(cfg)
         return cfg
+
+    @staticmethod
+    def _leave_hidden_tab(cfg: dict[str, Any]):
+        if not cfg.get(TAB_MODULE.get(cfg["prepTab"], ""), True):
+            cfg["prepTab"] = "mission"
 
     def save_config(self):
         self.store.save({**self.config, "lastMissionId": self.active_mission_id})
@@ -190,6 +207,8 @@ class OverlayBridgeState:
     def _poll_planner(self, readable: bool) -> bool:
         """Re-reads the storage every 1.5 s while the planner is in use and announces a target once it is ready."""
         target = self.config.get("plannerTarget")
+        if not self.config["showPlanner"]:
+            return False
         if target is None and self.config.get("prepTab") != "planner":
             return False
         now = time.monotonic()
@@ -273,6 +292,7 @@ class OverlayBridgeState:
             "dpsEnabled": self.config.get("dpsEnabled", True),
             "showDps": self.config.get("showDps", True),
             "dpsOnly": self.config.get("dpsOnly", False),
+            **{k: self.config[k] for k in MODULE_KEYS},
             "onlyOverGame": self.config["onlyOverGame"],
             "hotkeys": self.config["hotkeys"],
             "prepTab": self.config.get("prepTab", "mission"),
@@ -582,10 +602,12 @@ async def api_config(request: Request):
         "onlyOverGame",
         "hotkeys",
         "prepTab",
+        *MODULE_KEYS,
     ):
         if k in body:
             state.config[k] = body[k]
             changed = True
+    state._leave_hidden_tab(state.config)
     # If user re-enables autoEquip, immediately snap to live equipped weapons!
     if body.get("autoEquip") is True and state.equipped.get("synced"):
         if state.equipped.get("bladeClass"):

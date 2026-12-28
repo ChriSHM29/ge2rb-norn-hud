@@ -46,6 +46,16 @@ class StoreTests(Isolated):
         self.assertEqual(cfg["hotkeys"]["combat"], "F8")
         self.assertEqual((cfg["uiScale"], cfg["compact"], cfg["uiStyle"]), (1, False, "tactical"))
 
+    def test_a_tab_turned_off_is_left(self):
+        self.path.write_text(json.dumps({"prepTab": "builds", "showBuilds": False}))
+        self.assertEqual(server.state._load_config()["prepTab"], "mission")
+        self.path.write_text(json.dumps({"prepTab": "builds", "showSkills": False}))
+        self.assertEqual(server.state._load_config()["prepTab"], "builds")
+
+    def test_a_hidden_meter_from_before_is_off(self):
+        self.path.write_text(json.dumps({"showDps": False, "dpsEnabled": True}))
+        self.assertFalse(server.state._load_config()["dpsEnabled"])
+
     def test_same_mission_is_not_saved_on_every_poll(self):
         st = server.state
         mission = st.missions[50]

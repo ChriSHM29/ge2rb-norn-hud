@@ -2,7 +2,7 @@
 
 A **Relink-Frameless** tactical overlay (**NORN HUD** + **Boss HP Strip**) and local web compendium for **God Eater 2: Rage Burst (PC)**, featuring live combat telemetry, per-character DPS parsing, and weapon-tailored hitzone recommendations.
 
-> **How it interacts with the game:** mission, gear and boss HP data are read from memory without modifying the game. The optional **DPS meter** is not read-only: it loads a small observer DLL into `GE2RB.exe` and hooks its damage calls in memory while active. No game files on disk are changed, and you can turn the meter off with the `METER ON`/`METER OFF` button next to DPS (just `ON`/`OFF` in v2.1 and earlier, or when the panel is very narrow).
+> **How it interacts with the game:** mission, gear and boss HP data are read from memory without modifying the game. The optional **DPS meter** is not read-only: it loads a small observer DLL into `GE2RB.exe` and hooks its damage calls in memory while active. No game files on disk are changed, and you can turn the meter off with the **DPS meter** switch in `⚙` → `MODULES` (up to v2.4, with the `METER ON`/`METER OFF` button next to DPS).
 
 > [!IMPORTANT]
 > **Recommended: the Lightweight edition** — [download the latest version](https://github.com/ChriSHM29/ge2rb-norn-hud/releases/latest) (branch `lightweight-wpf`). It uses about a fifth of the RAM and is the only edition that gets new features: Ghost / Tactical / Perimeter styles, `F7` layout editing, combat alerts and UI scale.
@@ -34,16 +34,17 @@ This repository holds **two overlay architectures** built on the same Python tel
 - **Recommended Builds:** The `BUILDS` tab picks the best set you can wear now for melee, gun, status, tank, support or loot, and suggests what to craft next with a material checklist and where to get what is missing.
 - **Split Dual-Window Layout (Zero GE2RB HUD Collision):**
   - **Boss HP Strip** docks at **Bottom-Center** (clear of top-left Player HP/OP/Stamina bars) with live **HP%**, **25%/50%/75% ticks**, **Enrage alerts (`ENRAGED`)**, **Bond break durability %**, and **Status timers** (`VENOM`, `HOLD`, `BIND`, `DEF↓`, `JAMMED`).
-  - **NORN HUD** docks **Mid-Bottom Right** and collapses downward in Combat Micro-HUD (clear of top-right Clock, Burst Gauge, and Minimap), plus a 1-click **Safe Dock** reset in `⚙` Settings.
+  - **NORN HUD** docks **Mid-Bottom Right** and collapses downward in Combat Micro-HUD (clear of top-right Clock, Burst Gauge, and Minimap), plus a 1-click **Reset position** in `⚙` → `WINDOW`.
 - **Relink-Logs-Style Per-Character DPS Meter:** Tracks Player 1, Co-op teammates, and NPCs (Total Damage, Share %, DPS, Blade/Gun %, Crit %, Max Hit) with living-HP-drop credit filtering (eliminates dead-corpse & overkill phantom damage) and frozen **`LAST HUNT`** lobby review.
 - **0%–95% Ghost Glass Opacity:** Crisp 4-way 1px black text outlines kick in automatically below `30%` opacity so floating text remains sharp over bright Aragami VFX.
+- **Modules:** `⚙` → `MODULES` turns each part on or off: Boss HP bar, combat flashes, DPS meter, Planner, craft notice, Skills and Builds
 - **Global Hotkeys:**
   - `F7` — **Edit layout**: move and resize the panel and Boss HP Strip together, with magnetic edges. Each style keeps its own panel position
-  - `F8` — Toggle **Combat Micro-HUD** / **Prep Briefing** (auto-switches on field entry/exit when `Auto-HUD` is ON)
+  - `F8` — Toggle **Combat Micro-HUD** / **Prep Briefing** (auto-switches on field entry/exit when **Change panel with the hunt** is on)
   - `Shift+F8` — Force Rescan / OCR fallback
   - `F9` — Toggle **Click-Through Lock**
   - `F10` — Minimize / bring back both overlay windows (same as the `–` button)
-  - The keys only work while the game or the overlay is in front, and you can change them in `⚙`
+  - The keys only work while the game or the overlay is in front, and you can change them in `⚙` → `WINDOW`
 - **Tray Icon:** Left click minimizes or brings back the overlay; right click opens a menu to lock it, edit the layout, show it **only over the game**, open the log folder or quit
 
 ### Local Web Compendium (`npm run dev` / `dist/`)

@@ -77,23 +77,84 @@
                         BorderThickness="0,0,0,1"
                         Padding="10,8">
                     <StackPanel>
-                        <!-- Style Preset Switcher (Ghost / Tactical / Perimeter) -->
-                        <DockPanel LastChildFill="True" Margin="0,0,0,7">
-                            <TextBlock DockPanel.Dock="Left"
-                                       Text="Style"
-                                       FontFamily="Cascadia Code, Consolas"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Foreground="#CBD5E1"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,10,0"/>
-                            <StackPanel x:Name="StyleSwitcherPanel"
-                                        Orientation="Horizontal"
-                                        VerticalAlignment="Center"/>
-                        </DockPanel>
+                        <UniformGrid x:Name="SettingsTabs" Rows="1"/>
+                        <StackPanel x:Name="SettingsRows"/>
+                        <StackPanel x:Name="LookPanel" Visibility="Collapsed">
+                            <!-- Style Preset Switcher (Ghost / Tactical / Perimeter) -->
+                            <DockPanel LastChildFill="True" Margin="0,0,0,7">
+                                <TextBlock DockPanel.Dock="Left"
+                                           Text="Style"
+                                           FontFamily="Cascadia Code, Consolas"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="#CBD5E1"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,10,0"/>
+                                <StackPanel x:Name="StyleSwitcherPanel"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel LastChildFill="True" Margin="0,0,0,5">
+                                <TextBlock x:Name="OpacityLabelLeft"
+                                           DockPanel.Dock="Left"
+                                           Text="Glass Opacity"
+                                           Width="94"
+                                           FontFamily="Cascadia Code, Consolas"
+                                           FontSize="11"
+                                           Foreground="#CBD5E1"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,6,0"/>
+                                <TextBlock x:Name="OpacityPctText"
+                                           DockPanel.Dock="Right"
+                                           Text="92%"
+                                           Width="36"
+                                           TextAlignment="Right"
+                                           FontFamily="Cascadia Code, Consolas"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="#F1F5F9"
+                                           VerticalAlignment="Center"
+                                           Margin="8,0,0,0"/>
+                                <Slider x:Name="OpacitySlider"
+                                        Minimum="0"
+                                        Maximum="0.95"
+                                        TickFrequency="0.02"
+                                        IsSnapToTickEnabled="True"
+                                        VerticalAlignment="Center"
+                                        ValueChanged="OpacitySlider_ValueChanged"/>
+                            </DockPanel>
 
-                        <WrapPanel x:Name="SettingsButtonsWrap" Margin="0,0,0,1"/>
-                        <DockPanel LastChildFill="True" Margin="0,0,0,6">
+                            <DockPanel LastChildFill="True">
+                                <TextBlock DockPanel.Dock="Left"
+                                           Text="UI Scale"
+                                           Width="94"
+                                           FontFamily="Cascadia Code, Consolas"
+                                           FontSize="11"
+                                           Foreground="#CBD5E1"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,6,0"/>
+                                <TextBlock x:Name="ScalePctText"
+                                           DockPanel.Dock="Right"
+                                           Text="100%"
+                                           Width="36"
+                                           TextAlignment="Right"
+                                           FontFamily="Cascadia Code, Consolas"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="#F1F5F9"
+                                           VerticalAlignment="Center"
+                                           Margin="8,0,0,0"/>
+                                <Slider x:Name="ScaleSlider"
+                                        Minimum="0.80"
+                                        Maximum="1.30"
+                                        TickFrequency="0.05"
+                                        IsSnapToTickEnabled="True"
+                                        VerticalAlignment="Center"
+                                        ValueChanged="ScaleSlider_ValueChanged"/>
+                            </DockPanel>
+                        </StackPanel>
+                        <WrapPanel x:Name="SettingsButtonsWrap"/>
+                        <DockPanel x:Name="KeysRow" LastChildFill="True" Margin="0,3,0,0">
                             <TextBlock DockPanel.Dock="Left"
                                        Text="Keys"
                                        FontFamily="Cascadia Code, Consolas"
@@ -103,65 +164,7 @@
                                        Margin="0,3,16,0"/>
                             <WrapPanel x:Name="KeysWrap"/>
                         </DockPanel>
-
-                        <DockPanel LastChildFill="True" Margin="0,0,0,5">
-                            <TextBlock x:Name="OpacityLabelLeft"
-                                       DockPanel.Dock="Left"
-                                       Text="Glass Opacity"
-                                       Width="94"
-                                       FontFamily="Cascadia Code, Consolas"
-                                       FontSize="11"
-                                       Foreground="#CBD5E1"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,6,0"/>
-                            <TextBlock x:Name="OpacityPctText"
-                                       DockPanel.Dock="Right"
-                                       Text="92%"
-                                       Width="36"
-                                       TextAlignment="Right"
-                                       FontFamily="Cascadia Code, Consolas"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Foreground="#F1F5F9"
-                                       VerticalAlignment="Center"
-                                       Margin="8,0,0,0"/>
-                            <Slider x:Name="OpacitySlider"
-                                    Minimum="0"
-                                    Maximum="0.95"
-                                    TickFrequency="0.02"
-                                    IsSnapToTickEnabled="True"
-                                    VerticalAlignment="Center"
-                                    ValueChanged="OpacitySlider_ValueChanged"/>
-                        </DockPanel>
-
-                        <DockPanel LastChildFill="True">
-                            <TextBlock DockPanel.Dock="Left"
-                                       Text="UI Scale"
-                                       Width="94"
-                                       FontFamily="Cascadia Code, Consolas"
-                                       FontSize="11"
-                                       Foreground="#CBD5E1"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,6,0"/>
-                            <TextBlock x:Name="ScalePctText"
-                                       DockPanel.Dock="Right"
-                                       Text="100%"
-                                       Width="36"
-                                       TextAlignment="Right"
-                                       FontFamily="Cascadia Code, Consolas"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Foreground="#F1F5F9"
-                                       VerticalAlignment="Center"
-                                       Margin="8,0,0,0"/>
-                            <Slider x:Name="ScaleSlider"
-                                    Minimum="0.80"
-                                    Maximum="1.30"
-                                    TickFrequency="0.05"
-                                    IsSnapToTickEnabled="True"
-                                    VerticalAlignment="Center"
-                                    ValueChanged="ScaleSlider_ValueChanged"/>
-                        </DockPanel>
+                        <Border x:Name="SettingsVersion"/>
                     </StackPanel>
                 </Border>
 

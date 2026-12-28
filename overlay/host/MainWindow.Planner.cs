@@ -20,7 +20,7 @@ public partial class MainWindow
     private void ShowCraftAlert(TelemetryState st)
     {
         int seq = st.PlannerAlert?.Seq ?? 0;
-        if (seq > _craftAlertSeq && !_isHidden)
+        if (seq > _craftAlertSeq && !_isHidden && st.ShowPlanner && st.CraftAlerts)
         {
             _craftToast ??= new CraftToastWindow();
             _craftToast.Announce(st.PlannerAlert!, st.GameRect);
@@ -48,14 +48,14 @@ public partial class MainWindow
 
     private void RenderPrepTabs(TelemetryState st, bool ghostText)
     {
-        PrepTabsBar.Visibility = Visibility.Visible;
+        PrepTabsBar.Visibility = st.ShowPlanner || st.ShowSkills || st.ShowBuilds ? Visibility.Visible : Visibility.Collapsed;
         PrepTabs.Children.Clear();
         bool planning = st.PrepTab == "planner", onSkills = st.PrepTab == "skills";
         AddTab("MISSION", "mission", !planning && !onSkills && st.PrepTab != "builds", "Weak points and loadout for the current mission");
-        AddTab(st.Planner?.Ready == true ? "PLANNER ✓" : "PLANNER", "planner", planning,
+        if (st.ShowPlanner) AddTab(st.Planner?.Ready == true ? "PLANNER ✓" : "PLANNER", "planner", planning,
             "Pick gear to craft: what you have, what is missing and where to farm it");
-        AddTab("SKILLS", "skills", onSkills, "Find which of your God Arcs have the skills you want");
-        AddTab("BUILDS", "builds", st.PrepTab == "builds", "Best set for a play style: what to wear now and what to craft next");
+        if (st.ShowSkills) AddTab("SKILLS", "skills", onSkills, "Find which of your God Arcs have the skills you want");
+        if (st.ShowBuilds) AddTab("BUILDS", "builds", st.PrepTab == "builds", "Best set for a play style: what to wear now and what to craft next");
         SkillSearchPanel.Visibility = onSkills ? Visibility.Visible : Visibility.Collapsed;
         if (onSkills) RenderSkillKinds(ghostText);
 
@@ -78,7 +78,7 @@ public partial class MainWindow
                 () => OpenPrepTab(id),
                 tip);
             ((NornText)tab.Child).HorizontalAlignment = HorizontalAlignment.Center;
-            tab.Margin = new Thickness(id == "mission" ? 0 : 2, 0, id == "builds" ? 0 : 2, 0);
+            tab.Margin = new Thickness(2, 0, 2, 0);
             tab.Padding = new Thickness(2, 2.5, 2, 2.5);
             PrepTabs.Children.Add(tab);
         }

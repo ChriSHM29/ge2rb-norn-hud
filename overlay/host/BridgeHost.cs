@@ -38,7 +38,7 @@ internal sealed class BridgeHost
         if (!HasPayload && File.Exists(Script)) HostLog.Folder = Path.GetDirectoryName(Script)!;
     }
 
-    private static bool HasPayload => Assembly.GetExecutingAssembly().GetManifestResourceInfo(PayloadName) != null;
+    public static bool HasPayload => Assembly.GetExecutingAssembly().GetManifestResourceInfo(PayloadName) != null;
     private string Script => Path.Combine(_repoRoot, "overlay", "overlay_server.py");
 
     public async Task<bool> StartAsync()

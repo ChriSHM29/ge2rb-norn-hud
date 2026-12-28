@@ -426,6 +426,7 @@ public partial class MainWindow : Window
             st.Opacity = _state.Opacity;
             st.UiScale = _state.UiScale;
         }
+        st.DpsOnly &= st.DpsEnabled;
         _state = st;
         ShowCraftAlert(st);
         UpdateFocusBoss(st);
@@ -511,6 +512,7 @@ public partial class MainWindow : Window
             : (isGhostGlass ? NornPalette.BorderGhost : NornPalette.BorderGlass);
         ShellBorder.BorderThickness = new Thickness((!isGhostCombat && (_clickThrough || !isGhostGlass)) ? 1 : 0);
 
+        BodyScroll.Visibility = Visibility.Visible;
         UpdateResizeThumbsHitTest();
         RenderEditBar(st);
 
@@ -771,7 +773,7 @@ public partial class MainWindow : Window
         });
         HeaderLeftContent.Children.Add(new NornText
         {
-            Text = _activeStyle == "perimeter" ? "DPS" : (mission?.Title ?? "NORN HUD"),
+            Text = _activeStyle == "perimeter" && st.DpsEnabled ? "DPS" : (mission?.Title ?? "NORN HUD"),
             FontFamily = NornPalette.FontDisplay,
             FontSize = NornType.Title,
             FontWeight = FontWeights.Bold,
@@ -974,7 +976,7 @@ public partial class MainWindow : Window
                 _searchOpen = false;
                 RenderAll();
             },
-            "Settings: Style, Scale, Move HP Bar, Safe Dock, Auto-HUD, Pin, Rescan, Opacity",
+            "Settings: modules, look and window",
             fontSize: NornType.Body,
             padding: new Thickness(7, 2, 7, 2));
         gearBtn.Margin = new Thickness(0, 0, 4, 0);
@@ -1008,110 +1010,8 @@ public partial class MainWindow : Window
     }
 
     // =========================================================================
-    // SETTINGS & SEARCH DRAWERS
+    // SEARCH DRAWER
     // =========================================================================
-    private void RenderSettingsDrawer(TelemetryState st, bool ghostText)
-    {
-        SettingsDrawer.Background = NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 205 : 100), 8, 11, 16));
-
-        // Style Preset Switcher
-        StyleSwitcherPanel.Children.Clear();
-        foreach (var (id, lbl, tip) in StyleOptions)
-        {
-            bool active = id == _activeStyle;
-            string captured = id;
-            var btn = NornPalette.MakeClickablePill(
-                lbl,
-                active ? NornPalette.White : NornPalette.Slate300,
-                active ? NornPalette.AccentFill : NornPalette.SubtlePillBg(ghostText),
-                ghostText,
-                () => _ = _client.PostConfigAsync(new { uiStyle = captured }),
-                tip,
-                fontSize: NornType.Small,
-                padding: new Thickness(8, 3, 8, 3));
-            btn.Margin = new Thickness(0, 0, 5, 0);
-            StyleSwitcherPanel.Children.Add(btn);
-        }
-
-        SettingsButtonsWrap.Children.Clear();
-        var baseBg = NornPalette.SubtlePillBg(ghostText);
-
-        void AddBtn(string label, Brush fg, Brush bg, Action click, string tip)
-        {
-            var b = NornPalette.MakeClickablePill(label, fg, bg, ghostText, click, tip, fontSize: NornType.Small, padding: new Thickness(7, 3, 7, 3));
-            b.Margin = new Thickness(0, 0, 5, 5);
-            SettingsButtonsWrap.Children.Add(b);
-        }
-
-        AddBtn(
-            st.HpBarMoveMode ? $"Done {KeyFor("edit")}" : $"Edit layout {KeyFor("edit")}",
-            st.HpBarMoveMode ? NornPalette.Sky200 : NornPalette.Sky200,
-            st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : baseBg,
-            ToggleEditMode,
-            $"Move & resize the panel and Boss HP Strip together ({KeyFor("edit")})");
-
-        AddBtn(
-            "Safe Dock",
-            NornPalette.Sky200,
-            baseBg,
-            () => _ = ResetPositionsToSafeDockAsync(),
-            "Snap NORN HUD and Boss HP Strip to GE2RB zero-collision zones");
-
-        AddBtn(
-            $"Auto-HUD {(st.AutoCombatMode ? "ON" : "OFF")}",
-            st.AutoCombatMode ? NornPalette.Emerald300 : NornPalette.Slate300,
-            st.AutoCombatMode ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : baseBg,
-            () => _ = _client.PostConfigAsync(new { autoCombatMode = !st.AutoCombatMode }),
-            "Auto-switch Prep <-> Combat Micro-HUD on field entry/exit");
-
-        AddBtn(
-            st.ShowDps ? "DPS shown" : "DPS hidden",
-            st.ShowDps ? NornPalette.Emerald300 : NornPalette.Slate300,
-            st.ShowDps ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : baseBg,
-            () => _ = _client.PostConfigAsync(new { showDps = !st.ShowDps }),
-            "Show or hide the DPS list. The meter keeps recording; METER ON/OFF turns it off");
-
-        AddBtn(
-            st.Pinned ? "Unpin" : "Pin",
-            st.Pinned ? NornPalette.Sky200 : NornPalette.Slate200,
-            st.Pinned ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : baseBg,
-            () => _ = _client.PostConfigAsync(new { pinned = !st.Pinned }),
-            "Pin current mission briefing");
-
-        AddBtn(
-            "Rescan",
-            NornPalette.Slate100,
-            baseBg,
-            () => _ = _client.RescanAsync(true),
-            $"Force memory rescan / OCR fallback (Shift+{KeyFor("combat")})");
-
-        AddBtn(
-            _clickThrough ? $"Locked {KeyFor("lock")}" : $"Lock {KeyFor("lock")}",
-            NornPalette.Sky200,
-            _clickThrough ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : baseBg,
-            ToggleClickThrough,
-            $"Toggle Click-Through Lock ({KeyFor("lock")})");
-
-        AddBtn(
-            $"Only over game {(st.OnlyOverGame ? "ON" : "OFF")}",
-            st.OnlyOverGame ? NornPalette.Emerald300 : NornPalette.Slate300,
-            st.OnlyOverGame ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : baseBg,
-            ToggleOnlyOverGame,
-            "Hide the overlay while another program is in front of the game");
-        RenderKeySettings(ghostText);
-
-        _suppressUiEvents = true;
-        if (Math.Abs(OpacitySlider.Value - st.Opacity) > 0.005)
-            OpacitySlider.Value = Math.Clamp(st.Opacity, 0.0, 0.95);
-        OpacityPctText.Text = $"{Math.Round(st.Opacity * 100)}%";
-
-        double sc = Math.Clamp(st.UiScale > 0 ? st.UiScale : 1.0, 0.80, 1.30);
-        if (Math.Abs(ScaleSlider.Value - sc) > 0.005)
-            ScaleSlider.Value = sc;
-        ScalePctText.Text = $"{Math.Round(sc * 100)}%";
-        _suppressUiEvents = false;
-    }
-
     private void RenderSearchResults(bool ghostText)
     {
         SearchResultsPanel.Children.Clear();
@@ -1349,28 +1249,10 @@ public partial class MainWindow : Window
 
         // Slim header line (minimal in bareGhost)
         var hdr = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, folded ? 0 : (bareGhost ? 3 : 5)) };
-        if (!_clickThrough && (!bareGhost || _isHovering))
+        if (!_clickThrough && !folded && (!bareGhost || _isHovering))
         {
             var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var subBg = NornPalette.SubtlePillBg(ghostText);
-
-            var onlyBtn = NornPalette.MakeClickablePill(
-                st.DpsOnly ? "FULL HUD" : "DPS ONLY",
-                st.DpsOnly ? NornPalette.Sky100 : NornPalette.Slate100,
-                st.DpsOnly ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : subBg,
-                ghostText,
-                () =>
-                {
-                    if (compact)
-                        _ = _client.PostConfigAsync(new { dpsOnly = !st.DpsOnly, showDps = true });
-                    else
-                        _ = _client.PostConfigAsync(new { compact = true, dpsOnly = true, showDps = true });
-                },
-                st.DpsOnly ? "Show the targets again" : "Combat view with just the DPS list, without the targets",
-                fontSize: NornType.Small,
-                padding: new Thickness(5, 1.5, 5, 1.5));
-            onlyBtn.Margin = new Thickness(0, 0, 3, 0);
-            if (!folded) btns.Children.Add(onlyBtn);
 
             var rstBtn = NornPalette.MakeClickablePill(
                 "↺",
@@ -1381,22 +1263,7 @@ public partial class MainWindow : Window
                 "Reset combat DPS parse",
                 fontSize: NornType.Small,
                 padding: new Thickness(5, 1, 5, 1));
-            rstBtn.Margin = new Thickness(0, 0, 3, 0);
-            if (!folded) btns.Children.Add(rstBtn);
-
-            btns.Children.Add(NornPalette.MakeClickablePill(
-                (isNarrow ? "" : "METER ") + (combat.Enabled ? "ON" : "OFF"),
-                combat.Enabled ? NornPalette.Emerald200 : NornPalette.Slate300,
-                combat.Enabled
-                    ? NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 185 : 55), 16, 185, 129))
-                    : subBg,
-                ghostText,
-                () => _ = _client.PostConfigAsync(new { dpsEnabled = !combat.Enabled }),
-                combat.Enabled
-                    ? "Turn the DPS meter off: stops recording and restores the game code"
-                    : "Turn the DPS meter on: starts recording damage",
-                fontSize: NornType.Small,
-                padding: new Thickness(5, 1.5, 5, 1.5)));
+            btns.Children.Add(rstBtn);
 
             DockPanel.SetDock(btns, Dock.Right);
             hdr.Children.Add(btns);
@@ -1770,6 +1637,9 @@ public partial class MainWindow : Window
     {
         BodyScroll.Padding = new Thickness(8, 6, 8, 6);
         BodyStack.Children.Clear();
+        // Its combat panel is only the meter; without it the header is all that is left
+        BodyScroll.Visibility = st.DpsEnabled ? Visibility.Visible : Visibility.Collapsed;
+        if (!st.DpsEnabled) return;
         BodyStack.Children.Add(BuildDpsSection(st, compact: true, isGhostStyle: false, ghostText, isNarrow));
     }
 
@@ -1781,7 +1651,7 @@ public partial class MainWindow : Window
         BodyScroll.Padding = isGhostStyle ? new Thickness(6, 2, 6, 4) : new Thickness(9, 7, 9, 7);
         BodyStack.Children.Clear();
 
-        if (st.ShowDps || st.DpsOnly)
+        if (st.DpsEnabled)
         {
             BodyStack.Children.Add(BuildDpsSection(st, compact: true, isGhostStyle, ghostText, isNarrow));
         }
@@ -1793,7 +1663,7 @@ public partial class MainWindow : Window
 
         if (!isGhostStyle)
         {
-            BodyStack.Children.Add(new Border
+            if (st.DpsEnabled) BodyStack.Children.Add(new Border
             {
                 Height = 1,
                 Background = NornPalette.Divider,
@@ -2522,10 +2392,10 @@ public partial class MainWindow : Window
     // Pinned DPS meter: the line stays at the foot of the panel and the list opens under it
     private void RenderPrepDps(TelemetryState st, bool ghostText, bool isNarrow)
     {
-        PrepDpsBar.Visibility = st.ShowDps ? Visibility.Visible : Visibility.Collapsed;
+        PrepDpsBar.Visibility = st.DpsEnabled ? Visibility.Visible : Visibility.Collapsed;
         PrepDpsLine.Child = null;
         PrepDpsList.Child = null;
-        if (!st.ShowDps) return;
+        if (!st.DpsEnabled) return;
 
         var section = BuildDpsSection(st, compact: false, isGhostStyle: false, ghostText, isNarrow);
         var line = section.Children[0];

@@ -389,14 +389,14 @@ public partial class HpBarWindow : Window
     private void RenderHpStrip(TelemetryState st)
     {
         bool inField = st.Field?.InField == true;
-        bool moveMode = st.HpBarMoveMode;
+        bool moveMode = st.HpBarMoveMode && st.ShowHpBar;
         var liveEnemies = st.Field?.Enemies ?? new List<LiveEnemy>();
 
         List<LiveEnemy> displayed;
         bool isPreview = false;
         var instanceTags = new Dictionary<string, string>();
 
-        if (inField && liveEnemies.Count > 0)
+        if (inField && st.ShowHpBar && liveEnemies.Count > 0)
         {
             var alive = liveEnemies.Where(e => e.Alive).ToList();
             bool hasMajor = alive.Any(e => !string.Equals(e.Size, "Small", StringComparison.OrdinalIgnoreCase));
@@ -425,7 +425,7 @@ public partial class HpBarWindow : Window
             displayed = new List<LiveEnemy>();
         }
 
-        TrackAlerts(isPreview ? new List<LiveEnemy>() : displayed);
+        TrackAlerts(isPreview || !st.CombatAlerts ? new List<LiveEnemy>() : displayed);
 
         _moveMode = moveMode;
         _wantsVisible = moveMode || displayed.Count > 0;

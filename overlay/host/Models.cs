@@ -31,8 +31,13 @@ public sealed class TelemetryState
     public double Opacity { get; set; } = 0.92;
     public bool Compact { get; set; }
     public bool DpsEnabled { get; set; } = true;
-    public bool ShowDps { get; set; } = true;
     public bool DpsOnly { get; set; }
+    public bool ShowHpBar { get; set; } = true;
+    public bool CombatAlerts { get; set; } = true;
+    public bool ShowPlanner { get; set; } = true;
+    public bool CraftAlerts { get; set; } = true;
+    public bool ShowSkills { get; set; } = true;
+    public bool ShowBuilds { get; set; } = true;
     public bool OnlyOverGame { get; set; }
     public Dictionary<string, string> Hotkeys { get; set; } = new();
     public string StatusText { get; set; } = "Connecting to NORN Bridge...";

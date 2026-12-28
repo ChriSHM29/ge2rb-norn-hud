@@ -181,7 +181,8 @@ public partial class MainWindow
         var part = slot.Goal!;
         var plan = part.Plan!;
         var muted = NornPalette.Muted(ghostText);
-        var open = PlannerText(plan.Ready ? "READY ›" : "PLAN IT ›", plan.Ready ? NornPalette.Emerald300 : NornPalette.Sky200, ghostText,
+        bool canPlan = _state.ShowPlanner;
+        var open = PlannerText(!canPlan ? (plan.Ready ? "READY" : "") : plan.Ready ? "READY ›" : "PLAN IT ›", plan.Ready ? NornPalette.Emerald300 : NornPalette.Sky200, ghostText,
             NornType.Small, true, true);
         var sp = BuildPartCard(slot.Slot, part, open, ghostText);
 
@@ -205,11 +206,11 @@ public partial class MainWindow
             done.Margin = new Thickness(0, 4, 0, 0);
             sp.Children.Add(done);
         }
-        return PortraitCard(sp, part.Image, part.Focus, ghostText, () =>
+        return PortraitCard(sp, part.Image, part.Focus, ghostText, !canPlan ? null : () =>
         {
             _pickingCraft = false;
             BodyScroll.ScrollToTop();
             _ = _client.PostConfigAsync(new { prepTab = "planner", plannerTarget = part.Id });
-        }, "Open it in the planner, with every mission that gives the materials");
+        }, canPlan ? "Open it in the planner, with every mission that gives the materials" : null);
     }
 }
