@@ -504,6 +504,8 @@ public partial class MainWindow : Window
     {
         double wanted = _isCompact ? _combatMaxHeight : _prepMaxHeight;
         ShellBorder.MaxHeight = Math.Min(wanted, (SystemParameters.WorkArea.Height - 24) / UiScale);
+        // An open DPS list scrolls on its own instead of pushing the briefing out of the Prep panel
+        PrepDpsScroll.MaxHeight = Math.Max(48, ShellBorder.MaxHeight * 0.4 - 60);
     }
 
     private async Task ResetPositionsToSafeDockAsync()
@@ -661,6 +663,7 @@ public partial class MainWindow : Window
             SearchDrawer.Visibility = Visibility.Collapsed;
             GearSection.Visibility = Visibility.Collapsed;
             FooterBorder.Visibility = Visibility.Collapsed;
+            PrepDpsBar.Visibility = Visibility.Collapsed;
 
             if (isGhostStyle)
             {
@@ -694,6 +697,7 @@ public partial class MainWindow : Window
             if (_searchOpen) RenderSearchResults(isGhostText);
             RenderGearSection(st, isGhostText, isNarrow);
             RenderPrepBody(st, isGhostStyle, isGhostText, isNarrow, isWide);
+            RenderPrepDps(st, isGhostText, isNarrow);
             if (!isGhostStyle) RenderFooter(st, isGhostText);
         }
     }
@@ -1431,7 +1435,7 @@ public partial class MainWindow : Window
     // =========================================================================
     // DPS METER SECTION (GHOST BARE SLIM BARS + TACTICAL FULL-ROW BARS)
     // =========================================================================
-    private UIElement BuildDpsSection(TelemetryState st, bool compact, bool isGhostStyle, bool ghostText, bool isNarrow)
+    private StackPanel BuildDpsSection(TelemetryState st, bool compact, bool isGhostStyle, bool ghostText, bool isNarrow)
     {
         var combat = st.Combat ?? new CombatDps();
         bool isLive = combat.Status == "active";
@@ -1606,8 +1610,6 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 _prepDpsOpen = !_prepDpsOpen;
                 RenderAll();
-                // The list opens below the briefing, which may already fill the panel
-                if (_prepDpsOpen) BodyScroll.ScrollToEnd();
             };
             hdr.Children.Add(toggle);
         }
@@ -2278,21 +2280,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Left Column (Mission Header + Loadout), Right Column (WHERE TO HIT), then the foldable DPS meter
+        // Left Column (Mission Header + Loadout) & Right Column (WHERE TO HIT)
         var leftCol = new StackPanel();
         var rightCol = new StackPanel();
-
-        void AddDpsBelow()
-        {
-            if (!st.ShowDps) return;
-            BodyStack.Children.Add(new Border
-            {
-                Height = 1,
-                Background = NornPalette.Divider,
-                Margin = new Thickness(0, 7, 0, 7),
-            });
-            BodyStack.Children.Add(BuildDpsSection(st, compact: false, isGhostStyle: false, ghostText, isNarrow));
-        }
 
         // Mission Header + Angled Flagship Cut-In Banner
         var mHeader = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 9) };
@@ -2372,7 +2362,6 @@ public partial class MainWindow : Window
                 Margin = new Thickness(0, 10, 0, 10),
             });
             BodyStack.Children.Add(leftCol);
-            AddDpsBelow();
             return;
         }
 
@@ -2625,7 +2614,21 @@ public partial class MainWindow : Window
             });
             BodyStack.Children.Add(rightCol);
         }
-        AddDpsBelow();
+    }
+
+    // Pinned DPS meter: the line stays at the foot of the panel and the list opens under it
+    private void RenderPrepDps(TelemetryState st, bool ghostText, bool isNarrow)
+    {
+        PrepDpsBar.Visibility = st.ShowDps ? Visibility.Visible : Visibility.Collapsed;
+        PrepDpsLine.Child = null;
+        PrepDpsList.Child = null;
+        if (!st.ShowDps) return;
+
+        var section = BuildDpsSection(st, compact: false, isGhostStyle: false, ghostText, isNarrow);
+        var line = section.Children[0];
+        section.Children.RemoveAt(0);
+        PrepDpsLine.Child = line;
+        PrepDpsList.Child = section;
     }
 
     private static UIElement BuildFlagshipCutIn(BriefingFlagship f, Action onImageReady)

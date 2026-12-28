@@ -250,7 +250,24 @@
                     </DockPanel>
                 </Border>
 
-                <!-- 6. Main Scrollable Body (Auto-height up to MaxHeight; Responsive 1-col / 2-col) -->
+                <!-- 6. Prep DPS meter: pinned under the briefing so it never scrolls out of view -->
+                <Border x:Name="PrepDpsBar"
+                        DockPanel.Dock="Bottom"
+                        Visibility="Collapsed"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="0,1,0,0"
+                        Padding="11,6">
+                    <StackPanel>
+                        <Border x:Name="PrepDpsLine"/>
+                        <ScrollViewer x:Name="PrepDpsScroll"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <Border x:Name="PrepDpsList"/>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+                <!-- 7. Main Scrollable Body (Auto-height up to MaxHeight; Responsive 1-col / 2-col) -->
                 <ScrollViewer x:Name="BodyScroll"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
