@@ -16,7 +16,7 @@ DATA_DIR = OVERLAY_DIR.parent / "src" / "data"
 sys.path.insert(0, str(OVERLAY_DIR))
 
 from matcher import MissionMatcher
-from norn_overlay import WinRTOcrClient
+from ge2rb_reader import WinRTOcrFallback
 from tactical_advisor import compute_overlay_briefing
 
 
@@ -43,7 +43,7 @@ def main():
     ba_by_id = {b["id"]: b for b in blood_arts}
 
     matcher = MissionMatcher(missions, aragami)
-    ocr = WinRTOcrClient(OVERLAY_DIR / "ocr_worker.ps1")
+    ocr = WinRTOcrFallback(OVERLAY_DIR / "ocr_worker.ps1")
     assert ocr.start(), "WinRT OCR worker failed to start!"
 
     cases = [

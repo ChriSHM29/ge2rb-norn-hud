@@ -194,4 +194,33 @@ public partial class MainWindow
         };
         SettingsRows.Children.Add(row);
     }
+
+    private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_suppressUiEvents) return;
+        double val = Math.Round(e.NewValue, 2);
+        _state.Opacity = val;
+        OpacityPctText.Text = $"{Math.Round(val * 100)}%";
+        RenderAll();
+        RestartSliderSave();
+    }
+
+    private void ScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_suppressUiEvents) return;
+        double val = Math.Round(e.NewValue, 2);
+        _state.UiScale = val;
+        ScalePctText.Text = $"{Math.Round(val * 100)}%";
+        ApplyLayoutSize(_isCompact, _isDpsOnly, _activeStyle, save: false);
+        ApplyMaxHeight();
+        RenderAll();
+        RestartSliderSave();
+    }
+
+    // Trailing save: always persists the final slider value, unlike a leading-edge throttle
+    private void RestartSliderSave()
+    {
+        _sliderSaveTimer.Stop();
+        _sliderSaveTimer.Start();
+    }
 }

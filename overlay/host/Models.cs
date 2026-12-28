@@ -4,17 +4,11 @@ namespace NornOverlayHost;
 
 public sealed class TelemetryState
 {
-    public string ActiveMissionId { get; set; } = "";
     public string DetectionSource { get; set; } = "standby";
     public int Confidence { get; set; }
-    public double LatencyMs { get; set; }
-    public int? RawGameMissionId { get; set; }
-    public string RawGameTitle { get; set; } = "";
     public bool GameRunning { get; set; }
     public int? GamePid { get; set; }
-    public bool GameForeground { get; set; }
     public bool Pinned { get; set; }
-    public bool ClickThrough { get; set; }
     public bool HpBarMoveMode { get; set; }
     public int[]? GameRect { get; set; }
     public string Blade { get; set; } = "Short Blade";
@@ -41,7 +35,6 @@ public sealed class TelemetryState
     public bool OnlyOverGame { get; set; }
     public Dictionary<string, string> Hotkeys { get; set; } = new();
     public string StatusText { get; set; } = "Connecting to NORN Bridge...";
-    public double UpdatedAt { get; set; }
     public EquippedInfo? Equipped { get; set; }
     public FieldState? Field { get; set; }
     public CombatDps? Combat { get; set; }
@@ -133,7 +126,6 @@ public sealed class GearSkill
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public string Text { get; set; } = "";
-    public bool Bundle { get; set; }
     public List<string> Contains { get; set; } = new();
     public List<string> Lowers { get; set; } = new();
     public int Count { get; set; }
@@ -229,13 +221,8 @@ public sealed class CraftSearchResponse
 public sealed class EquippedInfo
 {
     public bool Synced { get; set; }
-    public string? BladeClass { get; set; }
     public string BladeName { get; set; } = "";
-    public List<string> BladeElements { get; set; } = new();
-    public string? GunClass { get; set; }
     public string GunName { get; set; } = "";
-    public List<string> GunElements { get; set; } = new();
-    public string? ShieldClass { get; set; }
     public string ShieldName { get; set; } = "";
 }
 
@@ -261,10 +248,7 @@ public sealed class LiveEnemy
 {
     public int Uid { get; set; }
     public long Ptr { get; set; }
-    public int DbId { get; set; }
     public string Name { get; set; } = "";
-    public string RawName { get; set; } = "";
-    public string? AragamiId { get; set; }
     public string Size { get; set; } = "Medium";
     public int Hp { get; set; }
     public int MaxHp { get; set; }
@@ -274,19 +258,14 @@ public sealed class LiveEnemy
     public bool Enraged { get; set; }
     public List<LiveBond> Bonds { get; set; } = new();
     public List<LiveStatus> Statuses { get; set; } = new();
-    public bool AnyBondBroken { get; set; }
-    public bool AllBondsBroken { get; set; }
 }
 
 public sealed class FieldState
 {
     public bool InField { get; set; }
-    public int MissionTimeLimitSec { get; set; }
     public int SurvivalPhase { get; set; }
     public int SurvivalTotal { get; set; }
     public List<LiveEnemy> Enemies { get; set; } = new();
-    public int AliveCount { get; set; }
-    public int TotalCount { get; set; }
 }
 
 public sealed class DpsMember
@@ -297,10 +276,8 @@ public sealed class DpsMember
     public string Color { get; set; } = "#E63946";
     public long TotalDamage { get; set; }
     public long BladeDamage { get; set; }
-    public long GunDamage { get; set; }
     public double SharePct { get; set; }
     public double Dps { get; set; }
-    public double BurstDps { get; set; }
     public int Hits { get; set; }
     public double CritRatePct { get; set; }
     public long MaxHit { get; set; }
@@ -308,7 +285,6 @@ public sealed class DpsMember
 
 public sealed class CombatDps
 {
-    public bool Enabled { get; set; } = true;
     public string Status { get; set; } = "idle";
     public string Detail { get; set; } = "";
     public bool InCombat { get; set; }
@@ -372,7 +348,6 @@ public sealed class ElementScore
     public string Element { get; set; } = "";
     public int Weak { get; set; }
     public int Resist { get; set; }
-    public int Score { get; set; }
 }
 
 public sealed class IncomingThreat
@@ -398,10 +373,8 @@ public sealed class RecommendedArt
 public sealed class HitSpot
 {
     public string Part { get; set; } = "";
-    public bool IsBond { get; set; }
     public string Type { get; set; } = "";
     public int? DmgPct { get; set; }
-    public string Mult { get; set; } = "";
 }
 
 public sealed class BriefingTarget

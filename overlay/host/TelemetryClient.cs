@@ -31,7 +31,6 @@ public sealed class TelemetryClient : IDisposable
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/telemetry");
     }
 
-    public string HttpBase => _httpBase;
 
     public async Task<bool> IsBridgeAliveAsync()
     {

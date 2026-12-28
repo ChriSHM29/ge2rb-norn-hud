@@ -115,7 +115,6 @@ public static class NornPalette
     public static readonly SolidColorBrush Slate300 = Freeze(Color.FromRgb(203, 213, 225));
     public static readonly SolidColorBrush Slate400 = Freeze(Color.FromRgb(148, 163, 184));
     public static readonly SolidColorBrush Slate500 = Freeze(Color.FromRgb(100, 116, 139));
-    public static readonly SolidColorBrush Slate600 = Freeze(Color.FromRgb(71, 85, 105));
 
     public static readonly SolidColorBrush Crimson = Freeze(Color.FromRgb(230, 57, 70));
     public static readonly SolidColorBrush Rose200 = Freeze(Color.FromRgb(254, 205, 211));
@@ -124,9 +123,6 @@ public static class NornPalette
 
     public static readonly SolidColorBrush Gold = Freeze(Color.FromRgb(242, 183, 5));
     public static readonly SolidColorBrush CritGold = Freeze(Color.FromRgb(255, 229, 143));
-    public static readonly SolidColorBrush Amber200 = Freeze(Color.FromRgb(253, 230, 138));
-    public static readonly SolidColorBrush Amber300 = Freeze(Color.FromRgb(252, 211, 77));
-    public static readonly SolidColorBrush Amber400 = Freeze(Color.FromRgb(251, 191, 36));
 
     public static readonly SolidColorBrush Emerald200 = Freeze(Color.FromRgb(167, 243, 208));
     public static readonly SolidColorBrush Emerald300 = Freeze(Color.FromRgb(110, 231, 183));

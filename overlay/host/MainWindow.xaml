@@ -95,8 +95,7 @@
                                             VerticalAlignment="Center"/>
                             </DockPanel>
                             <DockPanel LastChildFill="True" Margin="0,0,0,5">
-                                <TextBlock x:Name="OpacityLabelLeft"
-                                           DockPanel.Dock="Left"
+                                <TextBlock DockPanel.Dock="Left"
                                            Text="Glass Opacity"
                                            Width="94"
                                            FontFamily="Cascadia Code, Consolas"
@@ -236,8 +235,7 @@
                         BorderBrush="#1AFFFFFF"
                         BorderThickness="0,0,0,1">
                     <StackPanel>
-                        <Border x:Name="GearLineBorder"
-                                Background="Transparent"
+                        <Border Background="Transparent"
                                 Padding="10,6"
                                 Cursor="Hand"
                                 MouseLeftButtonUp="GearLineBorder_MouseLeftButtonUp">

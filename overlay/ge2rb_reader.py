@@ -28,7 +28,6 @@ from matcher import MissionMatcher, is_mission_confirm_screen, normalize_text
 
 # Win32 Constants (Read-Only)
 PROCESS_QUERY_INFORMATION = 0x0400
-PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 PROCESS_VM_READ = 0x0010
 TH32CS_SNAPPROCESS = 0x00000002
 MEM_COMMIT = 0x1000
@@ -216,8 +215,6 @@ _k32.ReadProcessMemory.argtypes = [
     ctypes.POINTER(ctypes.c_size_t),
 ]
 _k32.ReadProcessMemory.restype = wt.BOOL
-_k32.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD)]
-_k32.QueryFullProcessImageNameW.restype = wt.BOOL
 _u32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
 _u32.GetWindowThreadProcessId.restype = wt.DWORD
 _u32.GetForegroundWindow.restype = wt.HWND
@@ -241,20 +238,6 @@ def find_ge2rb_pid() -> Optional[int]:
     finally:
         _k32.CloseHandle(snap)
     return None
-
-
-def get_process_exe_name(pid: int) -> str:
-    h = _k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-    if not h:
-        return ""
-    try:
-        buf = ctypes.create_unicode_buffer(512)
-        sz = wt.DWORD(512)
-        if _k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz)):
-            return Path(buf.value).name.lower()
-    finally:
-        _k32.CloseHandle(h)
-    return ""
 
 
 def get_ge2rb_window_info(target_pid: Optional[int] = None) -> dict:
