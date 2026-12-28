@@ -10,11 +10,12 @@ from collections import Counter
 from pathlib import Path
 from typing import Optional
 
+from ge2rb_reader import weapon_elements
+
 KIND_ORDER = {"Blade": 0, "Gun": 1, "Shield": 2, "Unit": 3, "Top": 4, "Bottom": 5}
 BLADE_CLASSES = ["Short Blade", "Long Blade", "Buster Blade", "Boost Hammer", "Charge Spear", "Variant Scythe"]
 GUN_CLASSES = ["Sniper", "Assault", "Blast", "Shotgun"]
 SHIELD_CLASSES = ["Buckler", "Shield", "Tower Shield"]
-ELEMENTS = ["Blaze", "Freeze", "Spark", "Divine"]
 GEAR_KINDS = {14: "Blade", 15: "Gun", 16: "Shield", 17: "Unit"}
 
 
@@ -222,7 +223,7 @@ class CraftPlanner:
 
     @staticmethod
     def elements(category: int, stats: list[int]) -> list[str]:
-        return [e for e, v in zip(ELEMENTS, stats[3:]) if v] if category == 14 else []
+        return weapon_elements(14, stats) if category == 14 else []
 
     @staticmethod
     def places(gear: list[dict]) -> dict[int, tuple[int, int]]:

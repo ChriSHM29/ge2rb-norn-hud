@@ -211,5 +211,18 @@ class StorageTests(unittest.TestCase):
         self.assertIsNone(self.read({0: (1234, 200, 9, b"\x01\x02")}))
 
 
+class ElementTests(unittest.TestCase):
+    def elements(self, name):
+        item = next(i for i, v in planner.items.items() if v[0] == name)
+        return gr.weapon_elements(14 if planner.items[item][1] == "Blade" else 15, planner.gear[item][2])
+
+    def test_elements_come_from_the_stats_not_the_name(self):
+        self.assertEqual(self.elements("Glinting Fang"), ["Freeze"])
+        self.assertEqual(self.elements("Apega Plasma"), ["Blaze"])
+        self.assertEqual(self.elements("Officer Sidearm F/D"), ["Freeze", "Divine"])
+        self.assertEqual(self.elements("Apega"), [])
+        self.assertEqual(gr.weapon_elements(16, [9, 9, 9, 1, 2, 3, 4]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

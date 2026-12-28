@@ -100,24 +100,18 @@ STATIC_BASE_DEFAULT = 0x00400000
 RVA_MISSION_TIME_LIMIT = 0x013BDA14
 RVA_LOCAL_TOTAL_DMG = 0x013BDA48
 
-# Unambiguous GE2RB elemental weapon name keywords (zero false positives on non-elemental gear)
-WEAPON_ELEMENT_KEYWORDS: dict[str, tuple[str, ...]] = {
-    "Blaze": ("flame", "blaze", "fire", "inferno", "scorch", "pyro", "ignis", "volcan", "lava", "magma", "ember", "crimson", "burn", "flare", "agni"),
-    "Freeze": ("freeze", "freezing", "frost", "ice", "icy", "glacier", "blizzard", "cryo", "snow", "arctic", "winter", "tundra", "cocytus", "cold", "chill"),
-    "Spark": ("shock", "thunder", "lightning", "volt", "spark", "blitz", "electro", "plasma", "bolt", "static", "tempest", "raijin"),
-    "Divine": ("divine", "holy", "sacred", "celestial", "seraph", "saint", "angel", "radiant", "heaven", "aether", "amaterasu"),
-}
+ELEMENTS = ("Blaze", "Freeze", "Spark", "Divine")
 
 
-def detect_weapon_elements(weapon_name: str) -> list[str]:
-    low = (weapon_name or "").lower()
-    if not low:
-        return []
-    found = []
-    for elem, kws in WEAPON_ELEMENT_KEYWORDS.items():
-        if any(kw in low for kw in kws):
-            found.append(elem)
-    return found
+def weapon_elements(category: int, stats) -> list[str]:
+    """
+    Elements of a blade (14) or gun (15) from its 7 stats; the last 4 are the element levels.
+    Every gun has the same base level in all four, so only the ones above it count.
+    """
+    levels = stats[3:7]
+    base = {14: 0, 15: min(levels, default=0)}.get(category)
+    return [] if base is None else [e for e, v in zip(ELEMENTS, levels) if v > base]
+
 
 # Verified read-only static singletons (GE2RB.exe 32-bit WOW64, fixed image base 0x00400000):
 # - g_pGodContext   = *(uint32*)0x017BE9A4 -> pSurv = *(uint32*)(pGod + 0x001B569C) -> iNow (+0x04), iMax (+0x08)
@@ -916,26 +910,27 @@ class Ge2rbTelemetryReader:
             def read_equip_slot(name_off: int, expected_cat: int, sub_map: dict[int, str]):
                 hdr = self._read_bytes(slot_base + name_off + EQUIP_HEADER_DELTA, 2)
                 raw_name = self._read_bytes(slot_base + name_off, 48)
-                if not hdr or not raw_name:
-                    return None, ""
+                raw_stats = self._read_bytes(slot_base + name_off + 0x40, 14)
+                if not hdr or not raw_name or not raw_stats:
+                    return None, "", []
                 cat, sub = hdr[0], hdr[1]
                 name = self._extract_cstr(raw_name)
                 if cat != expected_cat:
-                    return None, name
-                return sub_map.get(sub), name
+                    return None, name, []
+                return sub_map.get(sub), name, weapon_elements(cat, struct.unpack("<7H", raw_stats))
 
-            blade_cls, blade_name = read_equip_slot(EQUIP_BLADE_NAME_OFFSET, 0x0E, BLADE_CLASS_BY_SUB)
-            gun_cls, gun_name = read_equip_slot(EQUIP_GUN_NAME_OFFSET, 0x0F, GUN_CLASS_BY_SUB)
-            shield_cls, shield_name = read_equip_slot(EQUIP_SHIELD_NAME_OFFSET, 0x10, SHIELD_CLASS_BY_SUB)
+            blade_cls, blade_name, blade_elements = read_equip_slot(EQUIP_BLADE_NAME_OFFSET, 0x0E, BLADE_CLASS_BY_SUB)
+            gun_cls, gun_name, gun_elements = read_equip_slot(EQUIP_GUN_NAME_OFFSET, 0x0F, GUN_CLASS_BY_SUB)
+            shield_cls, shield_name, _ = read_equip_slot(EQUIP_SHIELD_NAME_OFFSET, 0x10, SHIELD_CLASS_BY_SUB)
 
             return {
                 "synced": bool(blade_cls or gun_cls),
                 "bladeClass": blade_cls,
                 "bladeName": blade_name,
-                "bladeElements": detect_weapon_elements(blade_name),
+                "bladeElements": blade_elements,
                 "gunClass": gun_cls,
                 "gunName": gun_name,
-                "gunElements": detect_weapon_elements(gun_name),
+                "gunElements": gun_elements,
                 "shieldClass": shield_cls,
                 "shieldName": shield_name,
             }
