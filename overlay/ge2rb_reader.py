@@ -59,6 +59,11 @@ STORAGE_OFFSET = 0x726170
 STORAGE_STRIDE = 0x94
 STORAGE_SLOTS = 3000
 STORAGE_CATEGORIES = range(8, 22)
+# Gear slots also hold up to 4 skills: uint16 skill id, uint8 level, uint8 flags
+GEAR_CATEGORIES = (14, 15, 16, 17)
+GEAR_SKILLS_OFFSET = 0x6E
+# +0x08 uint16 order in the game's lists (class, then rank), +0x0A uint16 storage slot, +0x1F uint8 rank,
+# +0x60 7x uint16: slash, crush, pierce and blaze, freeze, spark, divine for blades
 TITLE_FIELD_STRIDE = 0xA0
 
 # Verified equipped God Arc slot offsets relative to each player block (PARTY_ROSTER_OFFSET + block * PARTY_SLOT_STRIDE)
@@ -839,15 +844,25 @@ class Ge2rbTelemetryReader:
             local_total = max(0, self._read_i32(STATIC_BASE_DEFAULT + RVA_LOCAL_TOTAL_DMG))
             return {"names": names, "localSlot": local_slot, "localTotalDmg": local_total}
 
-    def read_storage(self) -> Optional[dict[int, int]]:
-        """100% read-only amounts of everything in the player's storage (item id -> amount), None if unreadable."""
+    def read_storage(self) -> Optional[tuple[dict[int, int], list[dict]]]:
+        """
+        100% read-only look at the player's storage, None if unreadable:
+        amounts of everything (item id -> amount) and every God Arc part or unit with its skills.
+        """
+        worn = set()
         with self._lock:
             if not self._handle or not self._pool_base or not self._is_handle_alive():
                 return None
             raw = self._read_bytes(self._pool_base + STORAGE_OFFSET, STORAGE_STRIDE * STORAGE_SLOTS)
+            # Blade, gun, shield and two units, copied from their storage slots
+            block = self._pool_base + PARTY_ROSTER_OFFSET + EQUIP_BLADE_NAME_OFFSET - 0x20
+            equipped = self._read_bytes(block, STORAGE_STRIDE * 5) or b""
         if not raw:
             return None
         stock: dict[int, int] = {}
+        gear: list[dict] = []
+        for at in range(0, len(equipped), STORAGE_STRIDE):
+            worn.add((struct.unpack_from("<H", equipped, at)[0], struct.unpack_from("<H", equipped, at + 0x0A)[0]))
         for at in range(0, len(raw), STORAGE_STRIDE):
             item_id, category, _, amount = struct.unpack_from("<HBBH", raw, at)
             if item_id in (0, 0xFFFF):
@@ -857,7 +872,23 @@ class Ge2rbTelemetryReader:
                 break
             if amount:
                 stock[item_id] = stock.get(item_id, 0) + amount
-        return stock or None
+            if amount and category in GEAR_CATEGORIES:
+                slots = [struct.unpack_from("<HB", raw, at + GEAR_SKILLS_OFFSET + 4 * i) for i in range(4)]
+                gear.append(
+                    {
+                        "id": item_id,
+                        "name": raw[at + 0x20 : at + 0x60].split(b"\0")[0].decode("utf-8", "replace"),
+                        "category": category,
+                        "sub": raw[at + 3],
+                        "order": struct.unpack_from("<H", raw, at + 8)[0],
+                        "slot": struct.unpack_from("<H", raw, at + 0x0A)[0],
+                        "rank": raw[at + 0x1F],
+                        "stats": list(struct.unpack_from("<7H", raw, at + 0x60)),
+                        "equipped": (item_id, struct.unpack_from("<H", raw, at + 0x0A)[0]) in worn,
+                        "skills": [(skill, level) for skill, level in slots if skill and level],
+                    }
+                )
+        return (stock, gear) if stock else None
 
     def read_equipped_gear(self) -> dict:
         """

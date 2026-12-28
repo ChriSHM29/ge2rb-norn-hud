@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ge2rb_reader as gr
+from build_advisor import BUILDS, CLASS_SKILLS, BuildAdvisor
 from craft_planner import CraftPlanner
 
 planner = CraftPlanner(Path(__file__).resolve().parent.parent / "src" / "data" / "planner.json")
@@ -60,9 +61,126 @@ class PlannerTests(unittest.TestCase):
         self.assertTrue(all(h["kind"] in ("Sniper", "Assault", "Blast", "Shotgun") for h in planner.search("", Counter(), "Gun")))
 
 
+    def test_tells_when_you_own_it_or_its_upgrade(self):
+        self.assertEqual(planner.plan(SKY, Counter({SKY: 2}))["owned"], 2)
+        self.assertEqual(planner.plan(SKY, Counter({SUN: 1}))["ownedUpgrade"], "Sunlight Jaw")
+        self.assertIsNone(planner.plan(SUN, Counter({SKY: 1}))["ownedUpgrade"])
+
+
+SKILL = {v[0]: k for k, v in reversed(planner.skills.items())}
+
+
+_slots = iter(range(10_000))
+
+
+def arc(name, category, *skills, sub=0, order=0, rank=5, stats=(100, 0, 0, 0, 0, 0, 0)):
+    return {"id": 1, "name": name, "category": category, "sub": sub, "order": order, "slot": next(_slots), "rank": rank,
+            "stats": list(stats), "equipped": False, "skills": [(SKILL[s], lv) for s, lv in skills]}  # fmt: skip
+
+
+class SkillTests(unittest.TestCase):
+    gear = [
+        arc("Plain", 14, ("Trigger Happy", 5)),
+        arc("Bundle", 15, ("Bombardier", 10), ("HP", 2)),
+        arc("Drawback", 14, ("Battle Cry", 5)),
+        arc("Pieces", 14, ("Athlete", 3), ("Steps Master", 4)),
+    ]
+
+    def names(self, *wanted, **kw):
+        rows = planner.skill_search(self.gear, [SKILL[w] for w in wanted], **kw)["gear"]
+        return [(r["name"], r["has"]) for r in rows]
+
+    def test_finds_a_skill_alone_or_inside_a_bundle(self):
+        self.assertEqual(self.names("Trigger Happy"), [("Plain", 1), ("Bundle", 1)])
+        self.assertEqual(self.names("Trigger Happy", kind="Blade"), [("Plain", 1)])
+
+    def test_gear_with_every_wanted_skill_goes_first(self):
+        self.assertEqual(self.names("HP", "Trigger Happy"), [("Bundle", 2), ("Plain", 1)])
+
+    def test_a_drawback_does_not_count(self):
+        self.assertEqual(self.names("Muted"), [])
+        self.assertEqual(self.names("Oracle"), [("Drawback", 1)])
+
+    def test_a_bundle_matches_when_its_parts_are_there(self):
+        self.assertEqual(self.names("Fleet Foot"), [("Pieces", 1)])
+
+    def test_text_search_reaches_inside_bundles(self):
+        found = planner.skill_search(self.gear, [], "trigger")["skills"]
+        self.assertEqual([(s["name"], s["bundle"], s["count"]) for s in found], [("Trigger Happy", False, 2), ("Bombardier", True, 1)])
+
+
+    def test_class_filter_lists_gear_with_its_place_in_the_game(self):
+        gear = [
+            arc("Long", 14, sub=1, order=50),
+            arc("Second", 14, sub=2, order=90, rank=9),
+            arc("First", 14, sub=2, order=80, rank=3),
+        ]
+        rows = planner.skill_search(gear, [], cls="Buster Blade")["gear"]
+        self.assertEqual([(r["name"], r["place"], r["placeTotal"]) for r in rows], [("First", 1, 2), ("Second", 2, 2)])
+
+
+class BuildTests(unittest.TestCase):
+    advisor = BuildAdvisor(planner)
+
+    def recommend(self, build, gear, stock=None, **kw):
+        out = self.advisor.recommend(build, gear, stock or Counter(), **kw)
+        return out, {s["slot"]: s["now"] and s["now"]["name"] for s in out["slots"]}
+
+    def test_every_weighted_skill_exists(self):
+        names = {n for b in BUILDS.values() for n in b["skills"]}
+        names |= {n for per in CLASS_SKILLS.values() for extra in per.values() for n in extra}
+        self.assertEqual(names - self.advisor.effect_of.keys(), set())
+
+    def test_melee_and_gun_pick_different_gear(self):
+        gear = [
+            arc("Sword", 14, ("Melee ATK", 10)),
+            arc("Caster", 14, ("Gun ATK", 10)),
+            arc("Booster", 17, ("Melee ATK", 5)),
+            arc("Battery", 17, ("Frugal", 5)),
+            arc("Bow", 15, ("Gun ATK", 4), stats=(0, 100, 100, 3, 3, 3, 3)),
+        ]
+        _, melee = self.recommend("melee", gear)
+        _, gun = self.recommend("gun", gear)
+        self.assertEqual((melee["BLADE"], gun["BLADE"]), ("Sword", "Caster"))
+        self.assertIn("Battery", (gun["UNIT 1"], gun["UNIT 2"]))
+
+    def test_same_skill_stops_adding_at_level_10(self):
+        gear = [
+            arc("Sword", 14, ("Melee ATK", 10)),
+            arc("More of the same", 16, ("Melee ATK", 10)),
+            arc("Something new", 16, ("Combo Master", 5)),
+        ]
+        self.assertEqual(self.recommend("melee", gear)[1]["SHIELD"], "Something new")
+
+    def test_one_unit_is_not_worn_twice(self):
+        _, now = self.recommend("melee", [arc("Sword", 14), arc("Booster", 17, ("Melee ATK", 5))])
+        self.assertEqual([now["UNIT 1"], now["UNIT 2"]].count("Booster"), 1)
+
+    def test_filters_by_class_and_element(self):
+        gear = [
+            arc("Knife", 14, ("Melee ATK", 10)),
+            arc("Buster", 14, sub=2, stats=(50, 50, 0, 0, 1, 0, 0)),
+        ]
+        self.assertEqual(self.recommend("melee", gear)[1]["BLADE"], "Knife")
+        self.assertEqual(self.recommend("melee", gear, blade="Buster Blade")[1]["BLADE"], "Buster")
+        self.assertEqual(self.recommend("melee", gear, element="Freeze")[1]["BLADE"], "Buster")
+
+    def test_goals_are_craftable_and_within_reach(self):
+        out, _ = self.recommend("melee", [arc("Knife", 14, rank=7)], mats(SKY))
+        goals = [s["goal"] for s in out["slots"] if s["goal"]]
+        self.assertTrue(goals)
+        for g in goals:
+            self.assertLessEqual(g["rank"], 8)
+            self.assertTrue(g["plan"]["base"] is None or g["plan"]["base"]["owned"])
+
+    def test_no_gear_yet(self):
+        self.assertEqual(self.recommend("melee", [])[0]["slots"], [])
+
+
 class StorageTests(unittest.TestCase):
     def read(self, slots):
         raw = bytearray(gr.STORAGE_STRIDE * gr.STORAGE_SLOTS)
+        struct.pack_into("<HBBHBB", raw, 1800 * gr.STORAGE_STRIDE + gr.GEAR_SKILLS_OFFSET, 178, 10, 0, 106, 10, 0x13)
         for k in range(gr.STORAGE_SLOTS):
             struct.pack_into("<H", raw, k * gr.STORAGE_STRIDE, 0xFFFF)
         for k, (item, cat, amount, name) in slots.items():
@@ -74,13 +192,15 @@ class StorageTests(unittest.TestCase):
         r._read_bytes = lambda addr, size: bytes(raw[:size])
         out = r.read_storage()
         r._handle = None
-        return out
+        self.gear = out[1] if out else []
+        return out and out[0]
 
     def test_adds_up_stacks_and_reads_gear(self):
         self.assertEqual(
             self.read({0: (1711, 10, 5, b"Duralumin"), 7: (1711, 10, 2, b"Duralumin"), 1800: (SKY, 14, 1, b"Sky Jaw")}),
             {1711: 7, SKY: 1},
         )
+        self.assertEqual([(g["name"], g["skills"]) for g in self.gear], [("Sky Jaw", [(178, 10), (106, 10)])])
 
     def test_garbage_is_not_a_storage(self):
         self.assertIsNone(self.read({0: (1234, 200, 9, b"\x01\x02")}))

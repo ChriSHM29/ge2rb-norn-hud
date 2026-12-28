@@ -178,7 +178,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 3b. MISSION | PLANNER tabs and the planner's gear search (Prep only) -->
+                <!-- 3b. MISSION | PLANNER | SKILLS | BUILDS tabs and their search boxes (Prep only) -->
                 <Border x:Name="PrepTabsBar"
                         DockPanel.Dock="Top"
                         Visibility="Collapsed"
@@ -199,6 +199,20 @@
                                      TextChanged="PlannerSearchBox_TextChanged"
                                      KeyDown="PlannerSearchBox_KeyDown"/>
                             <WrapPanel x:Name="PlannerKinds" Margin="0,5,0,0"/>
+                        </StackPanel>
+                        <StackPanel x:Name="SkillSearchPanel" Margin="0,6,0,0">
+                            <TextBox x:Name="SkillSearchBox"
+                                     Background="#B8000000"
+                                     Foreground="#F8FAFC"
+                                     CaretBrush="#38BDF8"
+                                     BorderBrush="#35FFFFFF"
+                                     BorderThickness="1"
+                                     Padding="8,4"
+                                     FontSize="12"
+                                     TextChanged="SkillSearchBox_TextChanged"
+                                     KeyDown="SkillSearchBox_KeyDown"/>
+                            <WrapPanel x:Name="SkillKinds" Margin="0,5,0,0"/>
+                            <WrapPanel x:Name="SkillClasses" Margin="0,2,0,0"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

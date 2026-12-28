@@ -1,5 +1,6 @@
 """
-Build Planner: what is missing to craft a piece of gear and which missions give it.
+Build Planner: what is missing to craft a piece of gear and which missions give it,
+plus a search over the skills of the God Arcs you own.
 Recipes, upgrades and reward tables come from src/data/planner.json; amounts come from the live storage.
 """
 from __future__ import annotations
@@ -13,6 +14,8 @@ KIND_ORDER = {"Blade": 0, "Gun": 1, "Shield": 2, "Unit": 3, "Top": 4, "Bottom": 
 BLADE_CLASSES = ["Short Blade", "Long Blade", "Buster Blade", "Boost Hammer", "Charge Spear", "Variant Scythe"]
 GUN_CLASSES = ["Sniper", "Assault", "Blast", "Shotgun"]
 SHIELD_CLASSES = ["Buckler", "Shield", "Tower Shield"]
+ELEMENTS = ["Blaze", "Freeze", "Spark", "Divine"]
+GEAR_KINDS = {14: "Blade", 15: "Gun", 16: "Shield", 17: "Unit"}
 
 
 class CraftPlanner:
@@ -22,14 +25,43 @@ class CraftPlanner:
         self.recipes: dict[int, list[dict]] = {int(k): v for k, v in data["recipes"].items()}
         self.missions: list[list] = data["missions"]
         self.sources: dict[int, dict] = {int(k): v for k, v in data["sources"].items()}
+        self.gear: dict[int, list] = {int(k): v for k, v in data["gear"].items()}
+        self.skills: dict[int, list] = {int(k): v for k, v in data["skills"].items()}
+        # Plain skill that stands for each effect, used to spell out what a bundle contains
+        self.effect_skill: dict[int, int] = {}
+        for i, (_, _, effects) in self.skills.items():
+            if len(effects) == 1 and effects[0][1] == 100:
+                self.effect_skill.setdefault(effects[0][0], i)
+        self.upgrades: dict[int, list[int]] = {}
+        for i, rs in self.recipes.items():
+            for r in rs:
+                if "base" in r:
+                    self.upgrades.setdefault(r["base"], []).append(i)
 
     def name(self, item_id: int) -> str:
         return self.items.get(item_id, ["?"])[0]
 
     def kind_label(self, item_id: int) -> str:
         _, kind, sub = self.items[item_id]
+        return self._class_name(kind, sub)
+
+    @staticmethod
+    def _class_name(kind: str, sub: int) -> str:
         classes = {"Blade": BLADE_CLASSES, "Gun": GUN_CLASSES, "Shield": SHIELD_CLASSES}.get(kind, [])
         return classes[sub] if sub < len(classes) else kind
+
+    def owned_upgrade(self, item_id: int, stock: Counter) -> Optional[str]:
+        """Name of a later version you own: crafting the item again would be a step back."""
+        seen, queue = {item_id}, list(self.upgrades.get(item_id, []))
+        while queue:
+            nxt = queue.pop(0)
+            if nxt in seen:
+                continue
+            if stock[nxt]:
+                return self.name(nxt)
+            seen.add(nxt)
+            queue += self.upgrades.get(nxt, [])
+        return None
 
     # ------------------------------------------------------------------ routes
     def _routes(self, item_id: int, stock: Counter) -> list[dict]:
@@ -139,6 +171,7 @@ class CraftPlanner:
             "kind": self.kind_label(item_id),
             "synced": synced,
             "owned": stock[item_id],
+            "ownedUpgrade": None if stock[item_id] else self.owned_upgrade(item_id, stock),
             "ready": synced and route["ready"],
             "price": route["price"],
             "base": None
@@ -147,4 +180,114 @@ class CraftPlanner:
             "materials": route["mats"],
             "doneCount": sum(m["done"] for m in route["mats"]),
             "missions": self.farm_list(missing),
+        }
+
+    # ------------------------------------------------------------------ skills
+    def _parts(self, skill_id: int) -> tuple[set[int], list[str], list[str]]:
+        """Effects a skill gives, and the names of the plain skills it raises and lowers."""
+        gives, up, down = set(), [], []
+        for effect, pct in self.skills[skill_id][2]:
+            plain = self.effect_skill.get(effect)
+            name = self.skills[plain][0] if plain else ""
+            if pct > 0:
+                gives.add(effect)
+            if name:
+                (up if pct > 0 else down).append(name)
+        return gives, up, down
+
+    def _skill_info(self, skill_id: int) -> dict:
+        gives, up, down = self._parts(skill_id)
+        bundle = len(self.skills[skill_id][2]) > 1
+        return {
+            "id": skill_id,
+            "name": self.skills[skill_id][0],
+            "text": self.skills[skill_id][1],
+            "bundle": bundle,
+            "contains": up if bundle else [],
+            "lowers": down,
+        }
+
+    def _covers(self, wanted: int, gear: dict) -> set[int]:
+        """Slots of the gear that provide the wanted skill: itself, a bundle with it, or together all its parts."""
+        slots = [(k, s) for k, (s, _) in enumerate(gear["skills"]) if s in self.skills]
+        exact = {k for k, s in slots if s == wanted}
+        need = self._parts(wanted)[0]
+        parts = {k: self._parts(s)[0] & need for k, s in slots}
+        if need and need <= set().union(*parts.values(), set()):
+            return exact | {k for k, p in parts.items() if p}
+        return exact
+
+    def gear_class(self, g: dict) -> str:
+        return self._class_name(GEAR_KINDS[g["category"]], g["sub"])
+
+    @staticmethod
+    def elements(category: int, stats: list[int]) -> list[str]:
+        return [e for e, v in zip(ELEMENTS, stats[3:]) if v] if category == 14 else []
+
+    @staticmethod
+    def places(gear: list[dict]) -> dict[int, tuple[int, int]]:
+        """Storage slot -> (position, total) in the game's list of that exact class."""
+        lists: dict[tuple, list[dict]] = {}
+        for g in gear:
+            lists.setdefault((g["category"], g["sub"] if g["category"] != 17 else 0), []).append(g)
+        out = {}
+        for same in lists.values():
+            same.sort(key=lambda g: (g["order"], g["slot"]))
+            out.update({g["slot"]: (n + 1, len(same)) for n, g in enumerate(same)})
+        return out
+
+    def skill_search(self, gear: list[dict], wanted: list[int], query: str = "", kind: str = "", cls: str = "") -> dict:
+        """
+        Skills found on your gear (matching the text) and the gear that has every wanted skill first.
+        With no wanted skill, a kind or class lists that gear in the game's order.
+        """
+        wanted = [w for w in wanted if w in self.skills]
+        places = self.places(gear)
+        gear = [g for g in gear if (not kind or GEAR_KINDS[g["category"]] == kind) and (not cls or self.gear_class(g) == cls)]
+        q = query.strip().lower()
+
+        found = []
+        on_gear = {s for g in gear for s, _ in g["skills"] if s in self.skills}
+        inside = {self.effect_skill[e] for s in on_gear for e in self._parts(s)[0] if e in self.effect_skill}
+        for s in on_gear | inside:
+            info = self._skill_info(s)
+            if s in wanted or (q and not any(q in n.lower() for n in [info["name"], *info["contains"]])):
+                continue
+            info["count"] = sum(bool(self._covers(s, g)) for g in gear)
+            info["rank"] = (q != "" and q not in info["name"].lower(), info["bundle"], -info["count"], info["name"])
+            found.append(info)
+        found.sort(key=lambda i: i.pop("rank"))
+
+        rows = []
+        for g in gear if wanted or kind or cls else []:
+            hits = {w: self._covers(w, g) for w in wanted}
+            has = [w for w in wanted if hits[w]]
+            if wanted and not has:
+                continue
+            matched = set().union(*hits.values())
+            rows.append(
+                {
+                    "name": g["name"],
+                    "kind": self.gear_class(g),
+                    "rank": g["rank"],
+                    "place": places[g["slot"]][0],
+                    "placeTotal": places[g["slot"]][1],
+                    "equipped": g["equipped"],
+                    "elements": self.elements(g["category"], g["stats"]),
+                    "has": len(has),
+                    "missing": [self.skills[w][0] for w in wanted if not hits[w]],
+                    "skills": [
+                        {**self._skill_info(s), "level": lv, "match": k in matched}
+                        for k, (s, lv) in enumerate(g["skills"])
+                        if s in self.skills
+                    ],
+                    "order": (-len(has), g["order"], g["slot"]),
+                }
+            )
+        rows.sort(key=lambda r: r.pop("order"))
+        return {
+            "wanted": [self._skill_info(w) for w in wanted],
+            "skills": found,
+            "gear": rows,
+            "gearTotal": len(gear),
         }

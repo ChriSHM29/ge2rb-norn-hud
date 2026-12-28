@@ -45,6 +45,7 @@ else:
     CONFIG_PATH = OVERLAY_DIR / "overlay_config.json"
     sys.path.insert(0, str(OVERLAY_DIR))
 
+from build_advisor import BuildAdvisor  # noqa: E402
 from craft_planner import CraftPlanner  # noqa: E402
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
@@ -77,7 +78,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "dpsEnabled": True,
     "showDps": True,
     "dpsOnly": False,
-    "prepTab": "mission",      # "mission" | "planner"
+    "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds"
     "plannerTarget": None,     # item id of the gear being farmed
     "plannerNotified": None,   # target already announced as ready
 }
@@ -92,8 +93,10 @@ class OverlayBridgeState:
         self.aragami_by_id = {a["id"]: a for a in self.aragami}
         self.blood_arts_by_id = {b["id"]: b for b in self.blood_arts}
         self.planner = CraftPlanner(DATA_DIR / "planner.json")
+        self.builds = BuildAdvisor(self.planner)
         self.stock: Counter = Counter()
         self.stock_synced: bool = False
+        self.gear: list[dict] = []
         self._stock_read_at: float = 0.0
         self.planner_plan: dict | None = None
         self.planner_alert: dict[str, Any] = {"seq": 0, "name": "", "kind": ""}
@@ -183,16 +186,21 @@ class OverlayBridgeState:
         if now - self._stock_read_at < 1.5:
             return False
         self._stock_read_at = now
-        stock = self.reader.read_storage() if readable else None
-        self.stock_synced = stock is not None
-        if stock is not None:
-            self.stock = Counter(stock)
+        self._read_storage(readable)
         return self._refresh_plan()
+
+    def _read_storage(self, readable: bool = True):
+        """Keeps the last known storage when the game is closed or on the title screen."""
+        storage = self.reader.read_storage() if readable else None
+        self.stock_synced = storage is not None
+        if storage is not None:
+            self.stock, self.gear = Counter(storage[0]), storage[1]
 
     def _refresh_plan(self) -> bool:
         target = self.config.get("plannerTarget")
         plan = self.planner.plan(target, self.stock, self.stock_synced)
-        if plan and plan["ready"] and self.config.get("plannerNotified") != target:
+        news = plan and plan["ready"] and not plan["owned"] and not plan["ownedUpgrade"]
+        if news and self.config.get("plannerNotified") != target:
             self.planner_alert = {"seq": self.planner_alert["seq"] + 1, "name": plan["name"], "kind": plan["kind"]}
             self.config["plannerNotified"] = target
             self.save_config()
@@ -593,6 +601,31 @@ async def api_planner_search(request: Request):
     return JSONResponse({"results": state.planner.search(q, state.stock, kind)})
 
 
+async def api_builds(request: Request):
+    params = request.query_params
+    await asyncio.to_thread(state._read_storage)
+    result = await asyncio.to_thread(
+        state.builds.recommend,
+        params.get("build") or "",
+        state.gear,
+        state.stock,
+        params.get("blade") or "",
+        params.get("gun") or "",
+        params.get("element") or "",
+    )
+    return JSONResponse({**result, "synced": state.stock_synced})
+
+
+async def api_gear_skills(request: Request):
+    params = request.query_params
+    wanted = [int(x) for x in (params.get("ids") or "").split(",") if x.isdigit()]
+    await asyncio.to_thread(state._read_storage)
+    result = state.planner.skill_search(
+        state.gear, wanted, params.get("q") or "", params.get("kind") or "", params.get("cls") or ""
+    )
+    return JSONResponse({**result, "synced": state.stock_synced})
+
+
 async def api_search_missions(request: Request):
     q = (request.query_params.get("q") or "").strip().lower()
     if len(q) < 2:
@@ -705,6 +738,8 @@ async def lifespan(_app: Starlette):
 routes = [
     Route("/api/state", api_state, methods=["GET"]),
     Route("/api/window-geometry", api_window_geometry, methods=["GET"]),
+    Route("/api/builds", api_builds, methods=["GET"]),
+    Route("/api/gear-skills", api_gear_skills, methods=["GET"]),
     Route("/api/planner/search", api_planner_search, methods=["GET"]),
     Route("/api/search-missions", api_search_missions, methods=["GET"]),
     Route("/api/config", api_config, methods=["POST"]),

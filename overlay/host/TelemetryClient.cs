@@ -266,6 +266,34 @@ public sealed class TelemetryClient : IDisposable
         }
     }
 
+    public async Task<GearSkillResponse?> SearchGearSkillsAsync(IEnumerable<int> wanted, string query, string kind, string cls)
+    {
+        try
+        {
+            var json = await _http.GetStringAsync($"{_httpBase}/api/gear-skills?ids={string.Join(",", wanted)}"
+                + $"&q={Uri.EscapeDataString(query)}&kind={Uri.EscapeDataString(kind)}&cls={Uri.EscapeDataString(cls)}");
+            return JsonSerializer.Deserialize<GearSkillResponse>(json, JsonOpts);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<BuildResponse?> GetBuildAsync(string build, string blade, string gun, string element)
+    {
+        try
+        {
+            var json = await _http.GetStringAsync($"{_httpBase}/api/builds?build={build}&blade={Uri.EscapeDataString(blade)}"
+                + $"&gun={Uri.EscapeDataString(gun)}&element={element}");
+            return JsonSerializer.Deserialize<BuildResponse>(json, JsonOpts);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public async Task<JsonDocument?> GetWindowGeometryAsync()
     {
         try

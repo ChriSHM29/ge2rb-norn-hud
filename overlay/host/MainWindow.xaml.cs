@@ -689,8 +689,8 @@ public partial class MainWindow : Window
         {
             HeaderBorder.Visibility = Visibility.Visible;
             GhostHoverBar.Visibility = Visibility.Collapsed;
-            bool planning = st.PrepTab == "planner";
-            GearSection.Visibility = planning ? Visibility.Collapsed : Visibility.Visible;
+            bool onMission = st.PrepTab is not ("planner" or "skills" or "builds");
+            GearSection.Visibility = onMission ? Visibility.Visible : Visibility.Collapsed;
             FooterBorder.Visibility = isGhostStyle ? Visibility.Collapsed : Visibility.Visible;
             SettingsDrawer.Visibility = _settingsOpen ? Visibility.Visible : Visibility.Collapsed;
             SearchDrawer.Visibility = _searchOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -698,10 +698,18 @@ public partial class MainWindow : Window
             RenderPrepHeader(st, isGhostText, isNarrow);
             if (_settingsOpen) RenderSettingsDrawer(st, isGhostText);
             if (_searchOpen) RenderSearchResults(isGhostText);
-            RenderPrepTabs(st, planning, isGhostText);
-            if (planning)
+            RenderPrepTabs(st, isGhostText);
+            if (st.PrepTab == "planner")
             {
                 RenderPlannerBody(st, isGhostText);
+            }
+            else if (st.PrepTab == "skills")
+            {
+                RenderSkillsBody(isGhostText);
+            }
+            else if (st.PrepTab == "builds")
+            {
+                RenderBuildsBody(isGhostText);
             }
             else
             {

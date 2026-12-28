@@ -58,6 +58,7 @@ public sealed class CraftPlan
     public string Kind { get; set; } = "";
     public bool Synced { get; set; }
     public int Owned { get; set; }
+    public string? OwnedUpgrade { get; set; }
     public bool Ready { get; set; }
     public int Price { get; set; }
     public CraftBase? Base { get; set; }
@@ -105,6 +106,87 @@ public sealed class CraftHit
     public string Kind { get; set; } = "";
     public int Owned { get; set; }
     public bool Ready { get; set; }
+}
+
+public sealed class GearSkill
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Text { get; set; } = "";
+    public bool Bundle { get; set; }
+    public List<string> Contains { get; set; } = new();
+    public List<string> Lowers { get; set; } = new();
+    public int Count { get; set; }
+    public int Level { get; set; }
+    public bool Match { get; set; }
+}
+
+public sealed class SkillGear
+{
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public int Rank { get; set; }
+    public int Place { get; set; }
+    public int PlaceTotal { get; set; }
+    public bool Equipped { get; set; }
+    public List<string> Elements { get; set; } = new();
+    public int Has { get; set; }
+    public List<string> Missing { get; set; } = new();
+    public List<GearSkill> Skills { get; set; } = new();
+}
+
+public sealed class BuildInfo
+{
+    public string Id { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Text { get; set; } = "";
+}
+
+public sealed class BuildSkill
+{
+    public string Name { get; set; } = "";
+    public string Text { get; set; } = "";
+    public int Now { get; set; }
+    public int Goal { get; set; }
+}
+
+public sealed class BuildPart
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public int Rank { get; set; }
+    public int Place { get; set; }
+    public int PlaceTotal { get; set; }
+    public bool Equipped { get; set; }
+    public List<string> Elements { get; set; } = new();
+    public List<GearSkill> Skills { get; set; } = new();
+    public CraftPlan? Plan { get; set; }
+}
+
+public sealed class BuildSlot
+{
+    public string Slot { get; set; } = "";
+    public BuildPart? Now { get; set; }
+    public BuildPart? Goal { get; set; }
+}
+
+public sealed class BuildResponse
+{
+    public List<BuildInfo> Builds { get; set; } = new();
+    public string Build { get; set; } = "";
+    public List<BuildSkill> Skills { get; set; } = new();
+    public List<BuildSlot> Slots { get; set; } = new();
+    public bool Synced { get; set; }
+}
+
+public sealed class GearSkillResponse
+{
+    public List<GearSkill> Wanted { get; set; } = new();
+    public List<GearSkill> Skills { get; set; } = new();
+    public List<SkillGear> Gear { get; set; } = new();
+    public int GearTotal { get; set; }
+    public bool Synced { get; set; }
 }
 
 public sealed class CraftSearchResponse

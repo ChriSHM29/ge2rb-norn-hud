@@ -82,7 +82,10 @@ def text_at(data: bytes, off: int):
 
 
 def read_catalog(mem: Memory) -> dict:
-    """id -> (name, category, sub). Rows are 72 bytes: id/category at +0, name offset at +28."""
+    """
+    id -> (name, category, sub, gear). Rows are 72 bytes: id/category at +0, name offset at +28.
+    Gear also has its list order (+6), rank (+25), 7 stats (+32), 4 skills (+46) and their levels (+54).
+    """
     best = {}
     for addr in mem.find(b"\x0a\x00Duralumin\0"):
         data = mem.container(addr)
@@ -99,7 +102,10 @@ def read_catalog(mem: Memory) -> dict:
                 if not name:
                     break
                 item_id, cat, sub = struct.unpack_from("<HBB", data, row)
-                items.setdefault(item_id, (name, cat, sub))
+                order, stats = struct.unpack_from("<H", data, row + 6)[0], struct.unpack_from("<7H", data, row + 32)
+                skills = zip(struct.unpack_from("<4H", data, row + 46), data[row + 54 : row + 58])
+                gear = [order, data[row + 25], list(stats), [[s, lv] for s, lv in skills if s and lv]]
+                items.setdefault(item_id, (name, cat, sub, gear))
                 row += 72
             if len(items) > len(best):
                 best = items
@@ -165,6 +171,36 @@ def read_missions(mem: Memory) -> list:
     raise SystemExit("Mission table not found")
 
 
+def read_skills(mem: Memory) -> dict:
+    """40-byte rows: id, name offset, max level, icon, 4 effects, their 4 percentages, 0, text offset, points.
+    A plain skill has one effect; a bundle has up to four, and a negative percentage is a drawback."""
+    best = {}
+    needle = b"\x0d\x00Combo Master\0"
+    for addr in mem.find(needle):
+        data = mem.container(addr)
+        ref = data.find(struct.pack("<I", data.find(needle))) if data else -1
+        if ref < 4:
+            continue
+        rows, row, last = {}, ref - 4, 1 << 32
+        while row >= 0 and struct.unpack_from("<I", data, row)[0] < last and text_at(data, struct.unpack_from("<I", data, row + 4)[0]):
+            last = struct.unpack_from("<I", data, row)[0]
+            row -= 40
+        row, last = row + 40, 0
+        while row + 40 <= len(data):
+            v = struct.unpack_from("<IIHH4H4hIII", data, row)
+            name = text_at(data, v[1])
+            if v[0] <= last or not name:
+                break
+            last = v[0]
+            # The Burst icon is a private character of the game's font
+            label = re.sub("^\u332b *", "Burst: ", name)
+            rows[v[0]] = [label, (text_at(data, v[13]) or "").replace("\n", " "), [[e, p] for e, p in zip(v[4:8], v[8:12]) if e]]
+            row += 40
+        if len(rows) > len(best):
+            best = rows
+    return {i: s for i, s in best.items() if i < 1000}  # higher ids belong to clothes, NPCs and bullets
+
+
 def norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
@@ -179,11 +215,12 @@ def main():
     exchange = read_tr2(mem, "article_composition")
     upgrades = read_upgrades(mem)
     missions = read_missions(mem)
-    print(f"items {len(catalog)} · recipes {len(create['prize_id'])} · upgrades {len(upgrades)} · missions {len(missions)}")
+    skills = read_skills(mem)
+    print(f"items {len(catalog)} · recipes {len(create['prize_id'])} · upgrades {len(upgrades)} · missions {len(missions)} · skills {len(skills)}")
 
     recipes = defaultdict(list)
     for prize, price, ids, nums in zip(create["prize_id"], create["price"], create["input_article_id"], create["input_article_num"]):
-        if catalog.get(prize[0], ("", 0))[1] in KINDS:
+        if catalog.get(prize[0], ("", 0, 0, None))[1] in KINDS:
             recipes[prize[0]].append({"price": price[0], "mats": [[i, n] for i, n in zip(ids, nums) if i in catalog and n]})
     for r in upgrades:
         recipes[r[1]].append({"base": r[2], "price": r[6], "mats": [[i, n] for i, n in zip(r[7:12], r[12:17]) if i in catalog and n]})
@@ -241,6 +278,8 @@ def main():
         "recipes": {str(i): recipes[i] for i in sorted(recipes)},
         "missions": out_missions,
         "sources": {str(i): s for i, s in sources.items()},
+        "skills": {str(i): s for i, s in skills.items()},
+        "gear": {str(i): catalog[i][3] for i in sorted(recipes) if catalog[i][1] in (14, 15, 16, 17)},
     }
     out = DATA_DIR / "planner.json"
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

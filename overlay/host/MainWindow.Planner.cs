@@ -32,6 +32,8 @@ public partial class MainWindow
     {
         BodyScroll.ScrollToTop();
         _ = _client.PostConfigAsync(new { prepTab });
+        if (prepTab == "skills") _ = SearchSkillsAsync();
+        if (prepTab == "builds") _ = LoadBuildAsync();
     }
 
     private void SetCraftTarget(int? plannerTarget)
@@ -44,35 +46,27 @@ public partial class MainWindow
         _ = _client.PostConfigAsync(new { plannerTarget });
     }
 
-    private void RenderPrepTabs(TelemetryState st, bool planning, bool ghostText)
+    private void RenderPrepTabs(TelemetryState st, bool ghostText)
     {
         PrepTabsBar.Visibility = Visibility.Visible;
         PrepTabs.Children.Clear();
-        AddTab("MISSION", "mission", !planning, "Weak points and loadout for the current mission");
+        bool planning = st.PrepTab == "planner", onSkills = st.PrepTab == "skills";
+        AddTab("MISSION", "mission", !planning && !onSkills && st.PrepTab != "builds", "Weak points and loadout for the current mission");
         AddTab(st.Planner?.Ready == true ? "PLANNER ✓" : "PLANNER", "planner", planning,
             "Pick gear to craft: what you have, what is missing and where to farm it");
+        AddTab("SKILLS", "skills", onSkills, "Find which of your God Arcs have the skills you want");
+        AddTab("BUILDS", "builds", st.PrepTab == "builds", "Best set for a play style: what to wear now and what to craft next");
+        SkillSearchPanel.Visibility = onSkills ? Visibility.Visible : Visibility.Collapsed;
+        if (onSkills) RenderSkillKinds(ghostText);
 
         bool picking = planning && (_pickingCraft || st.Planner == null);
         PlannerSearchPanel.Visibility = picking ? Visibility.Visible : Visibility.Collapsed;
         if (!picking) return;
-        PlannerKinds.Children.Clear();
-        foreach (var kind in PlannerKindNames)
+        RenderKindPills(PlannerKinds, PlannerKindNames, _craftKind, ghostText, kind =>
         {
-            bool on = _craftKind == kind;
-            var pill = NornPalette.MakeClickablePill(
-                kind.ToUpperInvariant(),
-                on ? NornPalette.Sky200 : NornPalette.Slate200,
-                on ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
-                ghostText,
-                () =>
-                {
-                    _craftKind = on ? "" : kind;
-                    RenderAll();
-                    _ = SearchCraftAsync();
-                });
-            pill.Margin = new Thickness(0, 0, 4, 3);
-            PlannerKinds.Children.Add(pill);
-        }
+            _craftKind = kind;
+            _ = SearchCraftAsync();
+        });
 
         void AddTab(string label, string id, bool on, string tip)
         {
@@ -84,8 +78,30 @@ public partial class MainWindow
                 () => OpenPrepTab(id),
                 tip);
             ((NornText)tab.Child).HorizontalAlignment = HorizontalAlignment.Center;
-            tab.Margin = new Thickness(id == "mission" ? 0 : 2, 0, id == "mission" ? 2 : 0, 0);
+            tab.Margin = new Thickness(id == "mission" ? 0 : 2, 0, id == "builds" ? 0 : 2, 0);
+            tab.Padding = new Thickness(2, 2.5, 2, 2.5);
             PrepTabs.Children.Add(tab);
+        }
+    }
+
+    private void RenderKindPills(WrapPanel host, string[] kinds, string current, bool ghostText, Action<string> pick)
+    {
+        host.Children.Clear();
+        foreach (var kind in kinds)
+        {
+            bool on = current == kind;
+            var pill = NornPalette.MakeClickablePill(
+                kind.ToUpperInvariant(),
+                on ? NornPalette.Sky200 : NornPalette.Slate200,
+                on ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
+                ghostText,
+                () =>
+                {
+                    pick(on ? "" : kind);
+                    RenderAll();
+                });
+            pill.Margin = new Thickness(0, 0, 4, 3);
+            host.Children.Add(pill);
         }
     }
 
@@ -191,10 +207,10 @@ public partial class MainWindow
         foreach (var hit in _craftHits)
         {
             var dp = new DockPanel();
-            string note = hit.Ready ? "READY" : hit.Owned > 0 ? "OWNED" : "";
+            string note = hit.Owned > 0 ? "✓ OWNED" : hit.Ready ? "READY" : "";
             if (note != "")
             {
-                var tag = PlannerText(note, hit.Ready ? NornPalette.Emerald300 : NornPalette.Muted(ghostText), ghostText, NornType.Small, true, true);
+                var tag = PlannerText(note, hit.Owned > 0 ? NornPalette.Emerald300 : NornPalette.Slate100, ghostText, NornType.Small, true, true);
                 tag.Margin = new Thickness(6, 0, 0, 0);
                 DockPanel.SetDock(tag, Dock.Right);
                 dp.Children.Add(tag);
@@ -225,14 +241,23 @@ public partial class MainWindow
         DockPanel.SetDock(change, Dock.Right);
         head.Children.Add(change);
         var title = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
-        title.Children.Add(PlannerText(plan.Kind + (plan.Owned > 0 ? " · already owned" : ""), muted, ghostText, NornType.Small, true));
+        title.Children.Add(PlannerText(plan.Kind, muted, ghostText, NornType.Small, true));
         var name = PlannerText(plan.Name, NornPalette.White, ghostText, NornType.Hero, true, wrap: true);
         name.FontFamily = NornPalette.FontDisplay;
         title.Children.Add(name);
         head.Children.Add(title);
         BodyStack.Children.Add(head);
 
-        if (plan.Ready)
+        if (plan.Owned > 0 || plan.OwnedUpgrade != null)
+        {
+            string count = plan.Owned > 1 ? $"You have {plan.Owned} in your storage" : "It is in your storage";
+            BodyStack.Children.Add(CraftToastWindow.BuildCard(
+                plan.Owned > 0 ? "ALREADY YOURS" : "ALREADY UPGRADED",
+                (plan.Owned > 0 ? count : $"You own its upgrade: {plan.OwnedUpgrade}")
+                    + (plan.Ready ? ". You can craft another one" : ""),
+                ghostText));
+        }
+        else if (plan.Ready)
         {
             BodyStack.Children.Add(CraftToastWindow.BuildCard("READY TO CRAFT", "You have every material", ghostText));
         }
