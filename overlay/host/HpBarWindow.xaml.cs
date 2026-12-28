@@ -679,7 +679,7 @@ public partial class HpBarWindow : Window
         if (!isGhostStyle) Grid.SetColumn(body, 1);
         grid.Children.Add(body);
 
-        // Row 1: Enemy Name + Tag + ENRGD + HP Readout
+        // Row 1: Enemy Name + Tag + ENRAGED + HP Readout
         var row1 = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, isGhostStyle ? 3 : 5) };
 
         string curStr = isSolo ? enemy.Hp.ToString("N0", CultureInfo.InvariantCulture) : NornPalette.FormatCompactHp(enemy.Hp);
@@ -725,7 +725,7 @@ public partial class HpBarWindow : Window
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = isGhostText,
-            MaxWidth = Math.Max(90, cardW - 145),
+            MaxWidth = Math.Max(90, cardW - (isEnraged ? 190 : 145)),
         });
         if (!string.IsNullOrEmpty(tag))
         {
@@ -745,7 +745,7 @@ public partial class HpBarWindow : Window
             {
                 leftInfo.Children.Add(new NornText
                 {
-                    Text = " ● ENRGD",
+                    Text = " ● ENRAGED",
                     FontFamily = NornPalette.FontMono,
                     FontSize = NornType.Small,
                     FontWeight = FontWeights.Bold,
@@ -756,7 +756,7 @@ public partial class HpBarWindow : Window
             else
             {
                 var enrPill = NornPalette.MakePill(
-                    "ENRGD",
+                    "ENRAGED",
                     NornPalette.Rose200,
                     NornPalette.Freeze(Color.FromArgb(75, 244, 63, 94)),
                     isGhostText,

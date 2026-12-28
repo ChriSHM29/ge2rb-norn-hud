@@ -1339,7 +1339,7 @@ public partial class MainWindow : Window
         {
             GearRightHint.Children.Add(new NornText
             {
-                Text = st.StateMode == "Unbound" ? "UNBND " : "ENRGD ",
+                Text = st.StateMode == "Unbound" ? "UNBOUND " : "ENRAGED ",
                 FontFamily = NornPalette.FontMono,
                 FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
@@ -1415,10 +1415,9 @@ public partial class MainWindow : Window
             foreach (var opt in StateOptions)
             {
                 bool active = string.Equals(st.StateMode, opt, StringComparison.OrdinalIgnoreCase);
-                string shortLbl = opt == "Normal" ? "NORM" : (opt == "Unbound" ? "UNBND" : "ENRGD");
                 string captured = opt;
                 var b = NornPalette.MakeClickablePill(
-                    shortLbl,
+                    opt.ToUpperInvariant(),
                     active ? NornPalette.White : NornPalette.Slate300,
                     active ? NornPalette.AccentFill : NornPalette.Freeze(Color.FromArgb(130, 0, 0, 0)),
                     ghostText,
@@ -1456,7 +1455,7 @@ public partial class MainWindow : Window
             var subBg = NornPalette.SubtlePillBg(ghostText);
 
             var onlyBtn = NornPalette.MakeClickablePill(
-                st.DpsOnly ? "FULL" : "ONLY",
+                st.DpsOnly ? "FULL HUD" : "DPS ONLY",
                 st.DpsOnly ? NornPalette.Sky100 : NornPalette.Slate100,
                 st.DpsOnly ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : subBg,
                 ghostText,
@@ -1467,7 +1466,7 @@ public partial class MainWindow : Window
                     else
                         _ = _client.PostConfigAsync(new { compact = true, dpsOnly = true, showDps = true });
                 },
-                st.DpsOnly ? "Exit DPS-Only mode" : "Switch to ultra-compact DPS-Only mode",
+                st.DpsOnly ? "Show the targets again" : "Combat view with just the DPS list, without the targets",
                 fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             onlyBtn.Margin = new Thickness(0, 0, 3, 0);
@@ -1540,7 +1539,8 @@ public partial class MainWindow : Window
                 lh.ToolTip = $"Frozen final parse from {combat.LastHuntMission}";
             left.Children.Add(lh);
         }
-        if (!isNarrow || hdr.Children.Count == 0)
+        // On a tight line the buttons need the room of the timer
+        if (hdr.Children.Count == 0 || folded || rowInnerW >= 360)
         {
             left.Children.Add(new NornText
             {
@@ -1999,7 +1999,7 @@ public partial class MainWindow : Window
         }
     }
 
-    // Ghost row: the Boss HP Strip already shows name and ENRGD, so this only answers "where do I hit?"
+    // Ghost row: the Boss HP Strip already shows name and ENRAGED, so this only answers "where do I hit?"
     private static UIElement BuildGhostTargetRow(BriefingTarget t, bool isOnlyTarget, bool dimmed, bool isNarrow)
     {
         bool onHpStrip = t.Key.StartsWith("live-", StringComparison.Ordinal);
@@ -2034,7 +2034,7 @@ public partial class MainWindow : Window
                 label.Children.Add(Mono($" {t.InstanceTag}", NornType.Small, NornPalette.Slate200, bold: true));
         }
         if (t.Enraged && !onHpStrip)
-            label.Children.Add(Mono(" ● ENRGD", NornType.Small, NornPalette.Rose300, bold: true));
+            label.Children.Add(Mono(" ● ENRAGED", NornType.Small, NornPalette.Rose300, bold: true));
         else if (t.AutoSwitched && !t.Enraged)
             label.Children.Add(Mono($" {t.StateUsed}", NornType.Small, NornPalette.Slate200, bold: true));
         if (label.Children.Count > 0) root.Children.Add(label);
@@ -2133,7 +2133,7 @@ public partial class MainWindow : Window
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = ghostText,
-            MaxWidth = isNarrow ? 115 : 175,
+            MaxWidth = isNarrow ? (t.Enraged ? 100 : 115) : 175,
         });
         if (!string.IsNullOrEmpty(t.InstanceTag))
         {
@@ -2151,7 +2151,7 @@ public partial class MainWindow : Window
         {
             left.Children.Add(new NornText
             {
-                Text = "ENRGD",
+                Text = "ENRAGED",
                 FontFamily = NornPalette.FontMono,
                 FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
@@ -2396,15 +2396,18 @@ public partial class MainWindow : Window
             foreach (var rec in b.BestElements.Take(3))
             {
                 var (_, _, fg, bg) = NornPalette.ElementStyle(rec.Element);
-                string resTag = rec.Resist > 0 ? $" (-{rec.Resist})" : "";
+                // How many of the mission's targets are weak to it, and how many resist it
+                string share = b.TotalTargets == 1 ? "" : (rec.Weak == b.TotalTargets ? " ALL" : $" {rec.Weak} of {b.TotalTargets}");
+                string resists = rec.Resist > 0 ? $" · {rec.Resist} {(rec.Resist == 1 ? "resists" : "resist")}" : "";
                 var pill = NornPalette.MakePill(
-                    $"{rec.Element} {rec.Weak}/{b.TotalTargets}{resTag}",
+                    $"{rec.Element}{share}{resists}",
                     fg,
                     bg,
                     ghostText,
                     fontSize: NornType.Small,
                     padding: new Thickness(6, 1.5, 6, 1.5));
                 pill.Margin = new Thickness(0, 0, 5, 3);
+                pill.ToolTip = $"{rec.Weak} of {b.TotalTargets} targets are weak to {rec.Element}" + (rec.Resist > 0 ? $", {rec.Resist} resist it" : "");
                 weakWrap.Children.Add(pill);
             }
         }

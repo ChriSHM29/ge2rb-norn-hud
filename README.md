@@ -30,7 +30,7 @@ This repository holds **two overlay architectures** built on the same Python tel
 ### Live Tactical Overlay (NORN HUD + Boss HP Strip)
 - **Auto-Sync Mission & Equipment:** Reads `GE2RB.exe` memory (read-only) to auto-detect accepted missions, Survival phases, and your equipped **Blade, Gun, and Shield** — including **`⚠ RESISTED ELEMENT`** Prep-mode warnings when your equipped gear clashes with the mission's target.
 - **Split Dual-Window Layout (Zero GE2RB HUD Collision):**
-  - **Boss HP Strip** docks at **Bottom-Center** (clear of top-left Player HP/OP/Stamina bars) with live **HP%**, **25%/50%/75% ticks**, **Enrage alerts (`ENRGD`)**, **Bond break durability %**, and **Status timers** (`VENOM`, `HOLD`, `BIND`, `DEF↓`, `JAMMED`).
+  - **Boss HP Strip** docks at **Bottom-Center** (clear of top-left Player HP/OP/Stamina bars) with live **HP%**, **25%/50%/75% ticks**, **Enrage alerts (`ENRAGED`)**, **Bond break durability %**, and **Status timers** (`VENOM`, `HOLD`, `BIND`, `DEF↓`, `JAMMED`).
   - **NORN HUD** docks **Mid-Bottom Right** and collapses downward in Combat Micro-HUD (clear of top-right Clock, Burst Gauge, and Minimap), plus a 1-click **Safe Dock** reset in `⚙` Settings.
 - **Relink-Logs-Style Per-Character DPS Meter:** Tracks Player 1, Co-op teammates, and NPCs (Total Damage, Share %, DPS, Blade/Gun %, Crit %, Max Hit) with living-HP-drop credit filtering (eliminates dead-corpse & overkill phantom damage) and frozen **`LAST HUNT`** lobby review.
 - **0%–95% Ghost Glass Opacity:** Crisp 4-way 1px black text outlines kick in automatically below `30%` opacity so floating text remains sharp over bright Aragami VFX.
