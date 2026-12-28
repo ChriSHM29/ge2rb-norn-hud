@@ -215,9 +215,18 @@ public partial class MainWindow
                 DockPanel.SetDock(tag, Dock.Right);
                 dp.Children.Add(tag);
             }
-            var text = new StackPanel();
+            dp.Children.Add(GearTile(hit.Kind, hit.Elements, 34, ghostText));
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(PlannerText(hit.Name, NornPalette.Slate100, ghostText, bold: true));
-            text.Children.Add(PlannerText(hit.Kind, NornPalette.Muted(ghostText), ghostText, NornType.Small));
+            var facts = new WrapPanel();
+            facts.Children.Add(PlannerText(hit.Rank > 0 ? $"{hit.Kind} · R{hit.Rank}" : hit.Kind, NornPalette.Muted(ghostText), ghostText, NornType.Small));
+            foreach (var el in hit.Elements)
+            {
+                var name = PlannerText(el, NornPalette.ElementStyle(el).fg, ghostText, NornType.Small, true);
+                name.Margin = new Thickness(7, 0, 0, 0);
+                facts.Children.Add(name);
+            }
+            text.Children.Add(facts);
             dp.Children.Add(text);
             int id = hit.Id;
             BodyStack.Children.Add(PlannerRow(dp, ghostText, () => SetCraftTarget(id)));
@@ -229,7 +238,8 @@ public partial class MainWindow
         var muted = NornPalette.Muted(ghostText);
 
         // Target
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
+        var hero = new StackPanel();
+        var head = new DockPanel();
         var change = NornPalette.MakeClickablePill("CHANGE", NornPalette.Sky200, NornPalette.SubtlePillBg(ghostText), ghostText,
             () =>
             {
@@ -240,13 +250,20 @@ public partial class MainWindow
         change.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(change, Dock.Right);
         head.Children.Add(change);
-        var title = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+        head.Children.Add(GearTile(plan.Kind, plan.Elements, 52, ghostText));
+        var title = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
         title.Children.Add(PlannerText(plan.Kind, muted, ghostText, NornType.Small, true));
         var name = PlannerText(plan.Name, NornPalette.White, ghostText, NornType.Hero, true, wrap: true);
         name.FontFamily = NornPalette.FontDisplay;
         title.Children.Add(name);
         head.Children.Add(title);
-        BodyStack.Children.Add(head);
+        hero.Children.Add(head);
+        var facts = FactChips(plan.Rank, 0, 0, plan.Kind, plan.Elements, ghostText);
+        if (plan.Aragami != "")
+            facts.Children.Add(Chip($"from {plan.Aragami}", NornPalette.Slate200, Color.FromRgb(148, 163, 184), ghostText,
+                "The Aragami that gives most of its materials"));
+        hero.Children.Add(facts);
+        BodyStack.Children.Add(PortraitCard(hero, plan.Image, plan.Focus, ghostText, null));
 
         if (plan.Owned > 0 || plan.OwnedUpgrade != null)
         {
@@ -281,18 +298,9 @@ public partial class MainWindow
 
         // Materials
         AddPlannerTitle("MATERIALS", $"{plan.DoneCount}/{plan.Materials.Count}", ghostText);
+        BodyStack.Children.Add(ProgressBar(plan.DoneCount, plan.Materials.Count));
         foreach (var mat in plan.Materials.OrderBy(m => m.Done))
-        {
-            var sp = new StackPanel();
-            sp.Children.Add(BuildCheckLine(mat.Name, $"{mat.Have}/{mat.Need}", mat.Done, false, ghostText));
-            foreach (var other in mat.Other)
-            {
-                var line = PlannerText(other, muted, ghostText, NornType.Small, wrap: true);
-                line.Margin = new Thickness(19, 1, 0, 0);
-                sp.Children.Add(line);
-            }
-            BodyStack.Children.Add(PlannerRow(sp, ghostText, null));
-        }
+            BodyStack.Children.Add(PlannerRow(BuildMaterial(mat, mat.Other, 30, ghostText), ghostText, null));
         var cost = PlannerText($"Cost {plan.Price:N0} fc", muted, ghostText, NornType.Small);
         cost.Margin = new Thickness(0, 2, 0, 0);
         BodyStack.Children.Add(cost);
@@ -309,18 +317,24 @@ public partial class MainWindow
             line.Children.Add(rank);
             line.Children.Add(PlannerText(fm.Name, NornPalette.Slate100, ghostText, bold: true));
             sp.Children.Add(line);
-            if (fm.Field != "") sp.Children.Add(PlannerText(fm.Field, muted, ghostText, NornType.Small));
+            string about = string.Join(" · ", new[] { fm.Aragami, fm.Field }.Where(s => s != ""));
+            if (about != "") sp.Children.Add(PlannerText(about, muted, ghostText, NornType.Small));
             foreach (var drop in fm.Gives)
             {
                 var dl = new DockPanel { Margin = new Thickness(0, 1, 0, 0) };
-                var rate = PlannerText($"{drop.Rate}%", NornPalette.Slate100, ghostText, NornType.Small, true, true);
+                var rate = PlannerText($"{drop.Rate}%", NornPalette.White, ghostText, NornType.Small, true, true);
                 DockPanel.SetDock(rate, Dock.Right);
                 dl.Children.Add(rate);
                 dl.Children.Add(PlannerText(drop.Name, NornPalette.Slate200, ghostText, NornType.Small));
                 sp.Children.Add(dl);
             }
+            var row = new DockPanel();
+            var face = Portrait(fm.Image, fm.Focus, fm.Aragami, "gun", 34, ghostText);
+            face.VerticalAlignment = VerticalAlignment.Top;
+            row.Children.Add(face);
+            row.Children.Add(sp);
             string missionId = fm.MissionId;
-            BodyStack.Children.Add(PlannerRow(sp, ghostText, missionId == "" ? null : async () =>
+            BodyStack.Children.Add(PlannerRow(row, ghostText, missionId == "" ? null : async () =>
             {
                 await _client.SelectMissionAsync(missionId);
                 OpenPrepTab("mission");
@@ -330,15 +344,41 @@ public partial class MainWindow
 
     private void AddPlannerTitle(string text, string note, bool ghostText)
     {
-        var dp = new DockPanel { Margin = new Thickness(0, 6, 0, 4) };
+        var dp = new DockPanel { Margin = new Thickness(0, 9, 0, 5) };
         if (note != "")
         {
             var n = PlannerText(note, NornPalette.Muted(ghostText), ghostText, NornType.Small, mono: true);
             DockPanel.SetDock(n, Dock.Right);
             dp.Children.Add(n);
         }
-        dp.Children.Add(PlannerText(text, NornPalette.Slate200, ghostText, NornType.Small, true, true));
+        dp.Children.Add(PlannerText(text, NornPalette.White, ghostText, NornType.Small, true, true));
+        dp.Children.Add(new Border
+        {
+            Height = 1,
+            Background = NornPalette.Freeze(Color.FromArgb(70, 148, 163, 184)),
+            Margin = new Thickness(8, 0, note != "" ? 8 : 0, 0),
+        });
         BodyStack.Children.Add(dp);
+    }
+
+    // Portrait of the Aragami that gives it, where to get it and how many you have
+    private DockPanel BuildMaterial(CraftMaterial mat, List<string> where, double size, bool ghostText)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+        row.Children.Add(Portrait(mat.Image, mat.Focus, mat.Aragami, mat.Aragami != "" ? "claw" : "material", size, ghostText));
+        var count = PlannerText($"{(mat.Done ? "✓ " : "")}{mat.Have}/{mat.Need}", mat.Done ? NornPalette.Emerald300 : NornPalette.White,
+            ghostText, bold: true, mono: true);
+        count.Margin = new Thickness(6, 0, 0, 0);
+        DockPanel.SetDock(count, Dock.Right);
+        row.Children.Add(count);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(PlannerText(mat.Name, mat.Done ? NornPalette.Muted(ghostText) : NornPalette.Slate100, ghostText, bold: !mat.Done));
+        if (mat.Aragami != "" && mat.Image == "" && !mat.Done)
+            text.Children.Add(PlannerText($"from {mat.Aragami}", NornPalette.Muted(ghostText), ghostText, NornType.Small));
+        foreach (var line in where)
+            text.Children.Add(PlannerText(line, NornPalette.Muted(ghostText), ghostText, NornType.Small, wrap: true));
+        row.Children.Add(text);
+        return row;
     }
 
     private DockPanel BuildCheckLine(string name, string note, bool done, bool link, bool ghostText)

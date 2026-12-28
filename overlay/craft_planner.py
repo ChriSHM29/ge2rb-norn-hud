@@ -10,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Optional
 
+from gear_art import GearArt
 from ge2rb_reader import weapon_elements
 
 KIND_ORDER = {"Blade": 0, "Gun": 1, "Shield": 2, "Unit": 3, "Top": 4, "Bottom": 5}
@@ -20,7 +21,8 @@ GEAR_KINDS = {14: "Blade", 15: "Gun", 16: "Shield", 17: "Unit"}
 
 
 class CraftPlanner:
-    def __init__(self, data_path: Path):
+    def __init__(self, data_path: Path, art: Optional[GearArt] = None):
+        self.art = art or GearArt([], [], Path())
         data = json.loads(data_path.read_text(encoding="utf-8"))
         self.items: dict[int, list] = {int(k): v for k, v in data["items"].items()}
         self.recipes: dict[int, list[dict]] = {int(k): v for k, v in data["recipes"].items()}
@@ -45,6 +47,13 @@ class CraftPlanner:
     def kind_label(self, item_id: int) -> str:
         _, kind, sub = self.items[item_id]
         return self._class_name(kind, sub)
+
+    def looks(self, item_id: int) -> dict:
+        """What tells a piece apart at a glance: rank, elements and the Aragami it is made from."""
+        _, rank, stats, _ = self.gear.get(item_id, (0, 0, [], []))
+        cat = next((c for c, k in GEAR_KINDS.items() if k == self.items[item_id][1]), 0)
+        mats = [(self.name(i), n) for r in self.recipes.get(item_id, [])[:1] for i, n in r["mats"]]
+        return {"rank": rank, "elements": weapon_elements(cat, stats), **self.art.of_gear(mats)}
 
     @staticmethod
     def _class_name(kind: str, sub: int) -> str:
@@ -103,7 +112,14 @@ class CraftPlanner:
         ]
         hits.sort(key=lambda i: (not self.name(i).lower().startswith(q), KIND_ORDER.get(self.items[i][1], 9), self.name(i)))
         return [
-            {"id": i, "name": self.name(i), "kind": self.kind_label(i), "owned": stock[i], "ready": self.is_ready(i, stock)}
+            {
+                "id": i,
+                "name": self.name(i),
+                "kind": self.kind_label(i),
+                "owned": stock[i],
+                "ready": self.is_ready(i, stock),
+                **self.looks(i),
+            }
             for i in hits[:limit]
         ]
 
@@ -152,6 +168,7 @@ class CraftPlanner:
                     "name": name,
                     "rankLabel": f"R{rank:02d}",
                     "field": field,
+                    **self.art.of_mission(mission_id),
                     "gives": [{"name": n, "rate": r} for n, r in sorted(gives.items(), key=lambda kv: -kv[1])],
                 }
             )
@@ -163,6 +180,8 @@ class CraftPlanner:
             return None
         route = self._routes(item_id, stock)[0]
         missing = [m for m in route["mats"] if not m["done"]]
+        for m in route["mats"]:
+            m.update(self.art.of_material(m["name"]))
         for m in missing:
             m["other"] = self._other_sources(m["id"], m["need"] - m["have"], stock)
         base = route["base"]
@@ -170,6 +189,7 @@ class CraftPlanner:
             "id": item_id,
             "name": self.name(item_id),
             "kind": self.kind_label(item_id),
+            **self.looks(item_id),
             "synced": synced,
             "owned": stock[item_id],
             "ownedUpgrade": None if stock[item_id] else self.owned_upgrade(item_id, stock),
@@ -223,7 +243,7 @@ class CraftPlanner:
 
     @staticmethod
     def elements(category: int, stats: list[int]) -> list[str]:
-        return weapon_elements(14, stats) if category == 14 else []
+        return weapon_elements(category, stats)
 
     @staticmethod
     def places(gear: list[dict]) -> dict[int, tuple[int, int]]:

@@ -218,7 +218,11 @@ class BuildAdvisor:
                 return None
             is_craft = p.get("craft", False)
             place = (0, 0) if is_craft else places[p["slot"]]
+            helps = [(planner.skills[planner.effect_skill[e]][0], round(min(10, p["effects"][e])), e) for e in weights]
+            helps = sorted((h for h in helps if h[1] > 0), key=lambda h: -weights[h[2]] * h[1])
             return {
+                **(planner.looks(p["id"]) if p["id"] in planner.recipes else {}),
+                "helps": [{"name": n, "level": lv} for n, lv, _ in helps],
                 "id": p["id"],
                 "name": p["name"],
                 "kind": planner.gear_class(p),

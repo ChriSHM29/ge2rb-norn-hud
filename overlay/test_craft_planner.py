@@ -1,3 +1,4 @@
+import json
 import struct
 import sys
 import unittest
@@ -8,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ge2rb_reader as gr
 from build_advisor import BUILDS, CLASS_SKILLS, BuildAdvisor
 from craft_planner import CraftPlanner
+from gear_art import FOCUS, GearArt
 
 planner = CraftPlanner(Path(__file__).resolve().parent.parent / "src" / "data" / "planner.json")
 ID = {(v[0], v[1]): k for k, v in planner.items.items()}
@@ -209,6 +211,35 @@ class StorageTests(unittest.TestCase):
 
     def test_garbage_is_not_a_storage(self):
         self.assertIsNone(self.read({0: (1234, 200, 9, b"\x01\x02")}))
+
+
+class ArtTests(unittest.TestCase):
+    root = Path(__file__).resolve().parent.parent
+    aragami = json.loads((root / "src/data/aragami.json").read_text(encoding="utf-8"))
+    missions = json.loads((root / "src/data/missions.json").read_text(encoding="utf-8"))
+    art = GearArt(aragami, missions, root / "public")
+
+    def test_materials_lead_to_their_aragami(self):
+        for material, name in (
+            ("Pazuzu Wing", "Magna Gawain"),
+            ("Pale Fox Armor", "White Iron God Arc Soldier"),
+            ("Knight Needle", "Borg Camlann"),
+            ("Blaze Ogre Tail", "Vajratail (Blaze)"),
+            ("King Cannon", "Quadriga"),
+            ("Mithril Silver", ""),
+            ("Lucifer Fang", "Fallen Zygote"),
+            ("Abyssal Spark Horn", "Fallen Ouroboros"),
+        ):
+            self.assertEqual(self.art.of_material(material)["aragami"], name, material)
+
+    def test_gear_takes_the_aragami_that_gives_most_materials(self):
+        card = self.art.of_gear([("Wolf Pelt", 1), ("Pazuzu Wing", 2), ("Duralumin", 9)])
+        self.assertEqual(card["aragami"], "Magna Gawain")
+        self.assertTrue(Path(card["image"]).is_file())
+
+    def test_every_picture_has_its_head_marked(self):
+        with_picture = {i for i, c in self.art.cards.items() if c["image"]}
+        self.assertEqual(with_picture - FOCUS.keys(), set())
 
 
 class ElementTests(unittest.TestCase):

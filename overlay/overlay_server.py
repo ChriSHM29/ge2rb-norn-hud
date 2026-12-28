@@ -47,6 +47,7 @@ else:
 
 from build_advisor import BuildAdvisor  # noqa: E402
 from craft_planner import CraftPlanner  # noqa: E402
+from gear_art import GearArt  # noqa: E402
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
 from tactical_advisor import build_native_briefing  # noqa: E402
@@ -92,7 +93,7 @@ class OverlayBridgeState:
         self.missions_by_id = {m["id"]: m for m in self.missions}
         self.aragami_by_id = {a["id"]: a for a in self.aragami}
         self.blood_arts_by_id = {b["id"]: b for b in self.blood_arts}
-        self.planner = CraftPlanner(DATA_DIR / "planner.json")
+        self.planner = CraftPlanner(DATA_DIR / "planner.json", GearArt(self.aragami, self.missions, PUBLIC_DIR))
         self.builds = BuildAdvisor(self.planner)
         self.stock: Counter = Counter()
         self.stock_synced: bool = False

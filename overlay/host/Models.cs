@@ -56,6 +56,11 @@ public sealed class CraftPlan
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public string Kind { get; set; } = "";
+    public int Rank { get; set; }
+    public List<string> Elements { get; set; } = new();
+    public string Aragami { get; set; } = "";
+    public string Image { get; set; } = "";
+    public List<double> Focus { get; set; } = new();
     public bool Synced { get; set; }
     public int Owned { get; set; }
     public string? OwnedUpgrade { get; set; }
@@ -81,6 +86,9 @@ public sealed class CraftMaterial
     public int Need { get; set; }
     public int Have { get; set; }
     public bool Done { get; set; }
+    public string Aragami { get; set; } = "";
+    public string Image { get; set; } = "";
+    public List<double> Focus { get; set; } = new();
     public List<string> Other { get; set; } = new();
 }
 
@@ -90,6 +98,9 @@ public sealed class FarmMission
     public string Name { get; set; } = "";
     public string RankLabel { get; set; } = "";
     public string Field { get; set; } = "";
+    public string Aragami { get; set; } = "";
+    public string Image { get; set; } = "";
+    public List<double> Focus { get; set; } = new();
     public List<FarmDrop> Gives { get; set; } = new();
 }
 
@@ -104,6 +115,8 @@ public sealed class CraftHit
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public string Kind { get; set; } = "";
+    public int Rank { get; set; }
+    public List<string> Elements { get; set; } = new();
     public int Owned { get; set; }
     public bool Ready { get; set; }
 }
@@ -150,6 +163,12 @@ public sealed class BuildSkill
     public int Goal { get; set; }
 }
 
+public sealed class BuildHelp
+{
+    public string Name { get; set; } = "";
+    public int Level { get; set; }
+}
+
 public sealed class BuildPart
 {
     public int Id { get; set; }
@@ -161,6 +180,10 @@ public sealed class BuildPart
     public bool Equipped { get; set; }
     public List<string> Elements { get; set; } = new();
     public List<GearSkill> Skills { get; set; } = new();
+    public List<BuildHelp> Helps { get; set; } = new();
+    public string Aragami { get; set; } = "";
+    public string Image { get; set; } = "";
+    public List<double> Focus { get; set; } = new();
     public CraftPlan? Plan { get; set; }
 }
 
