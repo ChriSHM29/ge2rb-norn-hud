@@ -307,16 +307,17 @@ class Ge2rbDpsTracker:
         changed = self._dirty or drain_state_changed
         self._dirty = False
 
-        # Sync live party roster
-        new_names = party_meta.get("names") or {}
-        if new_names and new_names != self.party_names:
-            self.party_names = dict(new_names)
-            changed = True
+        # Sync live party roster. A finished hunt keeps its own: room slots change once players leave the room
+        if not self.is_last_hunt:
+            new_names = party_meta.get("names") or {}
+            if new_names and new_names != self.party_names:
+                self.party_names = dict(new_names)
+                changed = True
 
-        new_local_slot = int(party_meta.get("localSlot", 0))
-        if new_local_slot != self.local_slot:
-            self.local_slot = new_local_slot
-            changed = True
+            new_local_slot = int(party_meta.get("localSlot", 0))
+            if new_local_slot != self.local_slot:
+                self.local_slot = new_local_slot
+                changed = True
 
         # Only reset on localTotalDmg -> 0 while actively in-field (never wipe Last Hunt parse in lobby!)
         local_total = int(party_meta.get("localTotalDmg", 0))

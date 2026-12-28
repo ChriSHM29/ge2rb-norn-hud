@@ -90,6 +90,20 @@ class DpsTrackerTests(unittest.TestCase):
         self.assertFalse(self.dps.is_last_hunt)
         self.assertEqual(self.total(), 600)
 
+    def test_last_hunt_keeps_its_party_after_leaving_the_room(self):
+        def poll(names, local_slot, hits=(), hp_drop=0):
+            self.now += TICK
+            meta = {"names": names, "localSlot": local_slot, "localTotalDmg": 1}
+            self.dps.poll(1, meta, in_field=True, field_hp_drop=hp_drop, drained_batch=list(hits))
+            return {m["slot"]: (m["name"], m["isLocal"]) for m in self.dps.snapshot()["members"]}
+
+        room = {0: ("Host", False), 1: ("Friend", True)}
+        self.assertEqual(poll({0: "Host", 1: "Friend"}, 1, [self.hit(500, slot=1)], 500), room)
+        self.dps.freeze_as_last_hunt("Mission")
+        self.assertEqual(poll({0: "Friend"}, 0), room)
+        self.dps.reset_combat("new hunt")
+        self.assertEqual(poll({0: "Friend"}, 0), {0: ("Friend", True)})
+
     def test_manual_reset_forgets_waiting_hits(self):
         self.tick(self.hit(500))
         self.dps.reset_combat("manual")

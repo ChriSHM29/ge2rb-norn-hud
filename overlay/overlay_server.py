@@ -302,7 +302,7 @@ class OverlayBridgeState:
         )
         equip_changed = False
         if game_ready:
-            eq = self.reader.read_equipped_gear(int(party_meta.get("localSlot", 0)))
+            eq = self.reader.read_equipped_gear()
             if eq != self.equipped:
                 self.equipped = eq
                 equip_changed = True

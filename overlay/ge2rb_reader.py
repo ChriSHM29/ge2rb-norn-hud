@@ -49,10 +49,13 @@ GAME_DATA_POOL_SIZE = 64 * 1024 * 1024
 ACTIVE_MISSION_OFFSET = 0x829A20
 PARTY_ROSTER_OFFSET = 0x06B9A5F
 PARTY_SLOT_STRIDE = 0x1B1D8
+# int16 room slot of a player block, relative to its name. Every PC stores its own player in block 0 and the
+# others after it in slot order, so a block's position equals its room slot only for the host.
+PARTY_SLOT_INDEX_DELTA = -0x4B
 TITLE_FIELD_OFFSET = 5
 TITLE_FIELD_STRIDE = 0xA0
 
-# Verified equipped God Arc slot offsets relative to each player block (PARTY_ROSTER_OFFSET + slot * PARTY_SLOT_STRIDE)
+# Verified equipped God Arc slot offsets relative to each player block (PARTY_ROSTER_OFFSET + block * PARTY_SLOT_STRIDE)
 # Each equipment record is 0x94 bytes: header (cat, sub) sits 0x1E bytes before the ASCII weapon name.
 EQUIP_BLADE_NAME_OFFSET = 0x14D3
 EQUIP_GUN_NAME_OFFSET = 0x1567
@@ -83,7 +86,6 @@ SHIELD_CLASS_BY_SUB = {
 
 # Verified static GE2RB.exe (base 0x00400000) mission combat stat block & live field singletons
 STATIC_BASE_DEFAULT = 0x00400000
-RVA_LOCAL_SLOT = 0x013BDA08
 RVA_MISSION_TIME_LIMIT = 0x013BDA14
 RVA_LOCAL_TOTAL_DMG = 0x013BDA48
 
@@ -802,16 +804,24 @@ class Ge2rbTelemetryReader:
         """
         100% read-only lookup of:
         - Live 4-slot party names (e.g. Slot 0=Eclair, Slot 1=Shopo, Slot 2=Livie)
-        - Local player slot index (0..3)
+        - Local player room slot (0..3; 0 = host), the same index the game uses to report damage
         - Game's built-in local total mission damage counter (resets to 0 on every new hunt!)
         """
         with self._lock:
             if not self._handle or not self._pool_base or not self._is_handle_alive():
                 return {"names": {}, "localSlot": 0, "localTotalDmg": 0}
 
+            roster = self._pool_base + PARTY_ROSTER_OFFSET
+            slot_raw = self._read_bytes(roster + PARTY_SLOT_INDEX_DELTA, 2)
+            local_slot = struct.unpack("<h", slot_raw)[0] if slot_raw else 0
+            if not 0 <= local_slot < 4:
+                local_slot = 0
+
             names: dict[int, str] = {}
             for slot in range(4):
-                raw = self._read_bytes(self._pool_base + PARTY_ROSTER_OFFSET + slot * PARTY_SLOT_STRIDE, 32)
+                # Same slot -> block mapping as the game's own lookup (0x01F8E17A)
+                block = 0 if slot == local_slot else (slot + 1 if slot < local_slot else slot)
+                raw = self._read_bytes(roster + block * PARTY_SLOT_STRIDE, 32)
                 if raw:
                     name = self._extract_cstr(raw)
                     if name:
@@ -820,20 +830,10 @@ class Ge2rbTelemetryReader:
                             name = name.capitalize()
                         names[slot] = name
 
-            local_slot = 0
-            local_total = 0
-            stat_raw = self._read_bytes(STATIC_BASE_DEFAULT + RVA_LOCAL_SLOT, 0x48)
-            if stat_raw and len(stat_raw) >= 0x44:
-                ls = struct.unpack_from("<i", stat_raw, 0)[0]
-                lt = struct.unpack_from("<i", stat_raw, 0x40)[0]
-                if 0 <= ls < 4:
-                    local_slot = ls
-                if lt >= 0:
-                    local_total = lt
-
+            local_total = max(0, self._read_i32(STATIC_BASE_DEFAULT + RVA_LOCAL_TOTAL_DMG))
             return {"names": names, "localSlot": local_slot, "localTotalDmg": local_total}
 
-    def read_equipped_gear(self, local_slot: int = 0) -> dict:
+    def read_equipped_gear(self) -> dict:
         """
         100% read-only detection of the local player's equipped Blade, Gun, and Shield
         (both exact weapon names and GE2RB weapon classes) directly from the 64 MB pool.
@@ -853,8 +853,8 @@ class Ge2rbTelemetryReader:
             if not self._handle or not self._pool_base or not self._is_handle_alive():
                 return empty
 
-            slot = local_slot if 0 <= local_slot < 4 else 0
-            slot_base = self._pool_base + PARTY_ROSTER_OFFSET + slot * PARTY_SLOT_STRIDE
+            # Block 0 is always this PC's own player, whatever their room slot is
+            slot_base = self._pool_base + PARTY_ROSTER_OFFSET
 
             def read_equip_slot(name_off: int, expected_cat: int, sub_map: dict[int, str]):
                 hdr = self._read_bytes(slot_base + name_off + EQUIP_HEADER_DELTA, 2)
@@ -870,13 +870,6 @@ class Ge2rbTelemetryReader:
             blade_cls, blade_name = read_equip_slot(EQUIP_BLADE_NAME_OFFSET, 0x0E, BLADE_CLASS_BY_SUB)
             gun_cls, gun_name = read_equip_slot(EQUIP_GUN_NAME_OFFSET, 0x0F, GUN_CLASS_BY_SUB)
             shield_cls, shield_name = read_equip_slot(EQUIP_SHIELD_NAME_OFFSET, 0x10, SHIELD_CLASS_BY_SUB)
-
-            # Fallback to Slot 0 if local_slot > 0 in co-op didn't mirror local equipment struct
-            if not blade_cls and slot != 0:
-                slot_base = self._pool_base + PARTY_ROSTER_OFFSET
-                blade_cls, blade_name = read_equip_slot(EQUIP_BLADE_NAME_OFFSET, 0x0E, BLADE_CLASS_BY_SUB)
-                gun_cls, gun_name = read_equip_slot(EQUIP_GUN_NAME_OFFSET, 0x0F, GUN_CLASS_BY_SUB)
-                shield_cls, shield_name = read_equip_slot(EQUIP_SHIELD_NAME_OFFSET, 0x10, SHIELD_CLASS_BY_SUB)
 
             return {
                 "synced": bool(blade_cls or gun_cls),
