@@ -10,7 +10,7 @@
         Background="Transparent"
         Topmost="True"
         ShowInTaskbar="True"
-        ResizeMode="NoResize"
+        ResizeMode="CanMinimize"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
         MouseEnter="Window_MouseEnter"
@@ -92,7 +92,17 @@
                                         VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <WrapPanel x:Name="SettingsButtonsWrap" Margin="0,0,0,6"/>
+                        <WrapPanel x:Name="SettingsButtonsWrap" Margin="0,0,0,1"/>
+                        <DockPanel LastChildFill="True" Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="Keys"
+                                       FontFamily="Cascadia Code, Consolas"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="#CBD5E1"
+                                       Margin="0,3,16,0"/>
+                            <WrapPanel x:Name="KeysWrap"/>
+                        </DockPanel>
 
                         <DockPanel LastChildFill="True" Margin="0,0,0,5">
                             <TextBlock x:Name="OpacityLabelLeft"

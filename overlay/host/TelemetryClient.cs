@@ -46,6 +46,33 @@ public sealed class TelemetryClient : IDisposable
         }
     }
 
+    /// <summary>Null when nothing answers, "" for a bridge from before it could identify itself.</summary>
+    public async Task<string?> GetBridgeBuildAsync()
+    {
+        try
+        {
+            using var resp = await _http.GetAsync($"{_httpBase}/api/bridge");
+            if (!resp.IsSuccessStatusCode) return await IsBridgeAliveAsync() ? "" : null;
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            return doc.RootElement.GetProperty("build").GetString();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Clears what would be out of date, so a frozen boss HP bar is not mistaken for a live one.</summary>
+    public void PublishOffline(string reason)
+    {
+        var state = Latest ?? new TelemetryState();
+        state.GameRunning = false;
+        state.DetectionSource = "standby";
+        state.Field = new FieldState();
+        state.StatusText = reason;
+        PublishState(state);
+    }
+
     public void Start()
     {
         if (_cts != null) return;

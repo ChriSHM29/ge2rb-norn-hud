@@ -33,6 +33,8 @@ public sealed class TelemetryState
     public bool DpsEnabled { get; set; } = true;
     public bool ShowDps { get; set; } = true;
     public bool DpsOnly { get; set; }
+    public bool OnlyOverGame { get; set; }
+    public Dictionary<string, string> Hotkeys { get; set; } = new();
     public string StatusText { get; set; } = "Connecting to NORN Bridge...";
     public double UpdatedAt { get; set; }
     public EquippedInfo? Equipped { get; set; }

@@ -1,10 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
-using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -42,10 +39,6 @@ public partial class MainWindow : Window
     private const int WM_HOTKEY = 0x0312;
     private const uint MOD_NONE = 0x0000;
     private const uint MOD_SHIFT = 0x0004;
-    private const uint VK_F7 = 0x76;
-    private const uint VK_F8 = 0x77;
-    private const uint VK_F9 = 0x78;
-    private const uint VK_F10 = 0x79;
 
     private const int HK_TOGGLE_COMPACT = 1001;
     private const int HK_FORCE_RESCAN = 1002;
@@ -59,10 +52,8 @@ public partial class MainWindow : Window
     private const uint SWP_NOACTIVATE = 0x0010;
 
     private readonly TelemetryClient _client = new(Port);
-    private readonly string _repoRoot;
     private IntPtr _hwnd = IntPtr.Zero;
     private HwndSource? _hwndSource;
-    private Process? _bridgeProc;
     private DispatcherTimer? _topmostTimer;
     private HpBarWindow? _hpBarWindow;
 
@@ -130,7 +121,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _repoRoot = ResolveRepoRoot();
+        _bridge = new BridgeHost(_client, Port, ResolveRepoRoot());
 
         foreach (var b in BladeOptions) BladeCombo.Items.Add(b);
         foreach (var g in GunOptions) GunCombo.Items.Add(g);
@@ -164,167 +155,30 @@ public partial class MainWindow : Window
         _hwndSource = HwndSource.FromHwnd(_hwnd);
         _hwndSource?.AddHook(WndProc);
 
-        RegisterHotKey(_hwnd, HK_TOGGLE_COMPACT, MOD_NONE, VK_F8);
-        RegisterHotKey(_hwnd, HK_FORCE_RESCAN, MOD_SHIFT, VK_F8);
-        RegisterHotKey(_hwnd, HK_CLICK_THROUGH, MOD_NONE, VK_F9);
-        RegisterHotKey(_hwnd, HK_TOGGLE_HIDE, MOD_NONE, VK_F10);
-        RegisterHotKey(_hwnd, HK_EDIT_LAYOUT, MOD_NONE, VK_F7);
-
         _topmostTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _topmostTimer.Tick += (_, _) =>
         {
-            if (!_isHidden && _hwnd != IntPtr.Zero)
-            {
-                SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                _hpBarWindow?.EnsureTopmost();
-            }
+            KeepOnTop();
+            UpdateForeground();
         };
         _topmostTimer.Start();
 
-        await EnsureBridgeRunningAsync();
+        await _bridge.StartAsync();
         await ApplyInitialGeometryAsync();
 
         _client.StateUpdated += OnStateUpdated;
         _client.Start();
         await _client.FetchStateOnceAsync();
 
-        _hpBarWindow = new HpBarWindow(_client);
+        _hpBarWindow = new HpBarWindow(_client) { KeyFor = KeyFor };
         _hpBarWindow.Show();
+        StartShell();
     }
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!_geometryInitialized || _isResizing || _isMoving) return;
+        if (!_geometryInitialized || _isResizing || _isMoving || _isHidden) return;
         PlaceFromDock();
-    }
-
-    private async Task EnsureBridgeRunningAsync()
-    {
-        if (await _client.IsBridgeAliveAsync()) return;
-
-        ProcessStartInfo? psi = null;
-
-        string? bundledBridge = await Task.Run(EnsureEmbeddedRuntimeExtracted);
-        if (!string.IsNullOrEmpty(bundledBridge) && File.Exists(bundledBridge))
-        {
-            psi = new ProcessStartInfo
-            {
-                FileName = bundledBridge,
-                Arguments = $"{Port}",
-                WorkingDirectory = System.IO.Path.GetDirectoryName(bundledBridge) ?? Environment.CurrentDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
-            };
-        }
-        else
-        {
-            string scriptPath = System.IO.Path.Combine(_repoRoot, "overlay", "overlay_server.py");
-            if (!File.Exists(scriptPath)) return;
-
-            psi = new ProcessStartInfo
-            {
-                FileName = FindPythonExecutable(),
-                Arguments = $"\"{scriptPath}\" {Port}",
-                WorkingDirectory = _repoRoot,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
-            };
-        }
-
-        try
-        {
-            _bridgeProc = Process.Start(psi);
-        }
-        catch
-        {
-            return;
-        }
-
-        for (int i = 0; i < 60; i++)
-        {
-            if (await _client.IsBridgeAliveAsync()) return;
-            await Task.Delay(150);
-        }
-    }
-
-    private static string? EnsureEmbeddedRuntimeExtracted()
-    {
-        const string resName = "NornOverlayHost.payload.zip";
-        var asm = Assembly.GetExecutingAssembly();
-        using var stream = asm.GetManifestResourceStream(resName);
-        if (stream == null) return null;
-
-        string hash;
-        using (var sha = SHA256.Create())
-        {
-            var digest = sha.ComputeHash(stream);
-            hash = Convert.ToHexString(digest)[..12].ToLowerInvariant();
-        }
-
-        string appRoot = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "NornHudGE2RB");
-        string runtimeDir = System.IO.Path.Combine(appRoot, $"runtime_{hash}");
-        string bridgeExe = System.IO.Path.Combine(runtimeDir, "bridge", "norn_bridge.exe");
-        string readyMarker = System.IO.Path.Combine(runtimeDir, ".ready");
-
-        if (File.Exists(bridgeExe) && File.Exists(readyMarker))
-            return bridgeExe;
-
-        Directory.CreateDirectory(appRoot);
-        string tempDir = System.IO.Path.Combine(appRoot, $"_staging_{hash}_{Environment.ProcessId}");
-        try
-        {
-            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
-            stream.Position = 0;
-            using (var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true))
-            {
-                archive.ExtractToDirectory(tempDir, overwriteFiles: true);
-            }
-            File.WriteAllText(System.IO.Path.Combine(tempDir, ".ready"), hash);
-
-            if (Directory.Exists(runtimeDir))
-            {
-                try { Directory.Delete(runtimeDir, true); } catch { }
-            }
-            if (!Directory.Exists(runtimeDir))
-                Directory.Move(tempDir, runtimeDir);
-            else
-                try { Directory.Delete(tempDir, true); } catch { }
-
-            foreach (var dir in Directory.GetDirectories(appRoot, "runtime_*"))
-            {
-                if (!string.Equals(dir, runtimeDir, StringComparison.OrdinalIgnoreCase))
-                {
-                    try { Directory.Delete(dir, true); } catch { }
-                }
-            }
-        }
-        catch
-        {
-            try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
-            return null;
-        }
-
-        return File.Exists(bridgeExe) ? bridgeExe : null;
-    }
-
-    private static string FindPythonExecutable()
-    {
-        string[] candidates =
-        {
-            @"E:\Python\python.exe",
-            @"E:\Python\pythonw.exe",
-            "python.exe",
-            "pythonw.exe",
-        };
-        foreach (var c in candidates)
-        {
-            if (!c.Contains('\\') || File.Exists(c)) return c;
-        }
-        return "python.exe";
     }
 
     private async Task ApplyInitialGeometryAsync()
@@ -576,6 +430,8 @@ public partial class MainWindow : Window
         ShowCraftAlert(st);
         UpdateFocusBoss(st);
         ApplyEditMode(st.HpBarMoveMode);
+        UpdateForeground();
+        if (_isHidden) return; // Nobody sees it; it is redrawn on the way back
         if (!_isResizing && !_isMoving)
         {
             if (st.PrepWidth >= 300 && st.PrepWidth <= 720) _prepWidth = st.PrepWidth;
@@ -723,6 +579,7 @@ public partial class MainWindow : Window
 
     private (string label, SolidColorBrush dot, SolidColorBrush fg) GetStatusMeta(TelemetryState st)
     {
+        if (_bridge.Down) return ("NO LINK", NornPalette.Rose500, NornPalette.Rose300);
         if (st.Pinned) return ("PINNED", NornPalette.Sky400, NornPalette.Sky200);
         if (st.DetectionSource == "memory")
             return (st.Field?.InField == true ? "FIELD" : "MEM", NornPalette.Emerald400, NornPalette.Emerald300);
@@ -788,13 +645,13 @@ public partial class MainWindow : Window
         }
 
         var neutral = Color.FromArgb(40, 255, 255, 255);
-        AddBtn("Done F7", NornPalette.Emerald200, Color.FromArgb(70, 16, 185, 129), ToggleEditMode,
-            "Save and leave edit mode (F7)");
+        AddBtn($"Done {KeyFor("edit")}", NornPalette.Emerald200, Color.FromArgb(70, 16, 185, 129), ToggleEditMode,
+            $"Save and leave edit mode ({KeyFor("edit")})");
         AddBtn($"{_activeStyle.ToUpperInvariant()} ↻", NornPalette.Sky200, neutral, CycleStyle,
             "Next style; each one keeps its own position");
         AddBtn(st.Compact ? "COMBAT ⇄" : "PREP ⇄", NornPalette.Sky200, neutral,
             () => _ = _client.PostConfigAsync(new { compact = !st.Compact }),
-            "Switch between the Combat and Prep panels (F8)");
+            $"Switch between the Combat and Prep panels ({KeyFor("combat")})");
         AddBtn("Reset", NornPalette.Slate200, neutral, () => _ = ResetPositionsToSafeDockAsync(),
             "Put both windows back in their default places, for every style");
         EditBar.Children.Add(new NornText
@@ -860,33 +717,36 @@ public partial class MainWindow : Window
             st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(170, 2, 132, 199)) : darkBg,
             ghostText: true,
             ToggleEditMode,
-            "Move & resize the panel and Boss HP Strip (F7)",
+            $"Move & resize the panel and Boss HP Strip ({KeyFor("edit")})",
             fontSize: NornType.Small,
             padding: new Thickness(5, 1.5, 5, 1.5));
         hpBtn.Margin = new Thickness(0, 0, 3, 0);
         GhostHoverRight.Children.Add(hpBtn);
 
         var lockBtn = NornPalette.MakeClickablePill(
-            "F9",
+            KeyFor("lock"),
             NornPalette.Sky200,
             darkBg,
             ghostText: true,
             ToggleClickThrough,
-            "Click-Through Lock (F9)",
+            $"Click-Through Lock ({KeyFor("lock")})",
             fontSize: NornType.Small,
             padding: new Thickness(5, 1.5, 5, 1.5));
         lockBtn.Margin = new Thickness(0, 0, 3, 0);
         GhostHoverRight.Children.Add(lockBtn);
 
         GhostHoverRight.Children.Add(NornPalette.MakeClickablePill(
-            "F8",
+            KeyFor("combat"),
             NornPalette.White,
             darkBg,
             ghostText: true,
             () => _ = _client.PostConfigAsync(new { compact = false }),
-            "Expand to Prep Briefing (F8)",
+            $"Expand to Prep Briefing ({KeyFor("combat")})",
             fontSize: NornType.Small,
             padding: new Thickness(5, 1.5, 5, 1.5)));
+        var minimize = MinimizeButton(darkBg, ghostText: true, new Thickness(5, 1.5, 5, 1.5));
+        minimize.Margin = new Thickness(3, 0, 0, 0);
+        GhostHoverRight.Children.Add(minimize);
     }
 
     private void RenderCombatHeader(TelemetryState st, bool ghostText, bool isNarrow)
@@ -898,6 +758,8 @@ public partial class MainWindow : Window
         var (_, dotBrush, _) = GetStatusMeta(st);
         var mission = st.Briefing?.Mission;
         bool inField = st.Field?.InField == true;
+        double panelW = Width / UiScale;
+        bool showStyle = _activeStyle == "perimeter" ? !isNarrow : panelW >= 380;
 
         HeaderLeftContent.Children.Add(new Ellipse
         {
@@ -915,7 +777,7 @@ public partial class MainWindow : Window
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.White,
             GhostOutline = ghostText,
-            MaxWidth = isNarrow ? 105 : 185,
+            MaxWidth = Math.Clamp(panelW - (showStyle ? 222 : 184) + (isNarrow ? 35 : 0), 60, 185),
             VerticalAlignment = VerticalAlignment.Center,
         });
 
@@ -940,7 +802,7 @@ public partial class MainWindow : Window
         if (_clickThrough)
         {
             HeaderRightButtons.Children.Add(NornPalette.MakePill(
-                "LOCK F9",
+                $"LOCK {KeyFor("lock")}",
                 NornPalette.Sky200,
                 NornPalette.Freeze(Color.FromArgb(75, 56, 189, 248)),
                 ghostText,
@@ -948,7 +810,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            if (!isNarrow)
+            if (showStyle)
             {
                 var stBtn = NornPalette.MakeClickablePill(
                     _activeStyle == "perimeter" ? "PERI" : "TACT",
@@ -969,35 +831,42 @@ public partial class MainWindow : Window
                 st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
                 ghostText,
                 ToggleEditMode,
-                "Move & resize the panel and Boss HP Strip (F7)",
+                $"Move & resize the panel and Boss HP Strip ({KeyFor("edit")})",
                 fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             mv.Margin = new Thickness(0, 0, 3, 0);
             HeaderRightButtons.Children.Add(mv);
 
             var lk = NornPalette.MakeClickablePill(
-                "F9",
+                KeyFor("lock"),
                 NornPalette.Sky200,
                 NornPalette.SubtlePillBg(ghostText),
                 ghostText,
                 ToggleClickThrough,
-                "Click-Through Lock (F9)",
+                $"Click-Through Lock ({KeyFor("lock")})",
                 fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             lk.Margin = new Thickness(0, 0, 3, 0);
             HeaderRightButtons.Children.Add(lk);
 
             HeaderRightButtons.Children.Add(NornPalette.MakeClickablePill(
-                "F8",
+                KeyFor("combat"),
                 NornPalette.White,
                 NornPalette.SubtlePillBg(ghostText),
                 ghostText,
                 () => _ = _client.PostConfigAsync(new { compact = false }),
-                "Expand to Prep HUD (F8)",
+                $"Expand to Prep HUD ({KeyFor("combat")})",
                 fontSize: NornType.Small,
                 padding: new Thickness(5, 1.5, 5, 1.5)));
+            var minimize = MinimizeButton(NornPalette.SubtlePillBg(ghostText), ghostText, new Thickness(5, 1.5, 5, 1.5));
+            minimize.Margin = new Thickness(3, 0, 0, 0);
+            HeaderRightButtons.Children.Add(minimize);
         }
     }
+
+    private Border MinimizeButton(Brush background, bool ghostText, Thickness padding) => NornPalette.MakeClickablePill(
+        "–", NornPalette.Slate200, background, ghostText, ToggleHide,
+        $"Minimize to the taskbar ({KeyFor("hide")})", fontSize: NornType.Small, padding: padding);
 
     private void RenderPrepHeader(TelemetryState st, bool ghostText, bool isNarrow)
     {
@@ -1112,16 +981,20 @@ public partial class MainWindow : Window
         HeaderRightButtons.Children.Add(gearBtn);
 
         var miniBtn = NornPalette.MakeClickablePill(
-            "F8",
+            KeyFor("combat"),
             NornPalette.Slate100,
             btnBg,
             ghostText,
             () => _ = _client.PostConfigAsync(new { compact = true }),
-            "Switch to Combat Micro-HUD (F8)",
+            $"Switch to Combat Micro-HUD ({KeyFor("combat")})",
             fontSize: NornType.Small,
             padding: new Thickness(7, 2.5, 7, 2.5));
         miniBtn.Margin = new Thickness(0, 0, 4, 0);
         HeaderRightButtons.Children.Add(miniBtn);
+
+        var minimize = MinimizeButton(btnBg, ghostText, new Thickness(7, 2.5, 7, 2.5));
+        minimize.Margin = new Thickness(0, 0, 4, 0);
+        HeaderRightButtons.Children.Add(minimize);
 
         HeaderRightButtons.Children.Add(NornPalette.MakeClickablePill(
             "✕",
@@ -1171,11 +1044,11 @@ public partial class MainWindow : Window
         }
 
         AddBtn(
-            st.HpBarMoveMode ? "Done F7" : "Edit layout F7",
+            st.HpBarMoveMode ? $"Done {KeyFor("edit")}" : $"Edit layout {KeyFor("edit")}",
             st.HpBarMoveMode ? NornPalette.Sky200 : NornPalette.Sky200,
             st.HpBarMoveMode ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : baseBg,
             ToggleEditMode,
-            "Move & resize the panel and Boss HP Strip together (F7)");
+            $"Move & resize the panel and Boss HP Strip together ({KeyFor("edit")})");
 
         AddBtn(
             "Safe Dock",
@@ -1210,14 +1083,22 @@ public partial class MainWindow : Window
             NornPalette.Slate100,
             baseBg,
             () => _ = _client.RescanAsync(true),
-            "Force memory rescan / OCR fallback (Shift+F8)");
+            $"Force memory rescan / OCR fallback (Shift+{KeyFor("combat")})");
 
         AddBtn(
-            _clickThrough ? "Locked F9" : "Lock F9",
+            _clickThrough ? $"Locked {KeyFor("lock")}" : $"Lock {KeyFor("lock")}",
             NornPalette.Sky200,
             _clickThrough ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : baseBg,
             ToggleClickThrough,
-            "Toggle Click-Through Lock (F9)");
+            $"Toggle Click-Through Lock ({KeyFor("lock")})");
+
+        AddBtn(
+            $"Only over game {(st.OnlyOverGame ? "ON" : "OFF")}",
+            st.OnlyOverGame ? NornPalette.Emerald300 : NornPalette.Slate300,
+            st.OnlyOverGame ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : baseBg,
+            ToggleOnlyOverGame,
+            "Hide the overlay while another program is in front of the game");
+        RenderKeySettings(ghostText);
 
         _suppressUiEvents = true;
         if (Math.Abs(OpacitySlider.Value - st.Opacity) > 0.005)
@@ -2901,7 +2782,9 @@ public partial class MainWindow : Window
         };
         FooterRightHost.Child = new NornText
         {
-            Text = "F7 Edit layout · F8 · F9 · F10",
+            Text = _keysTaken != ""
+                ? $"{_keysTaken} used by another program"
+                : $"{KeyFor("edit")} Edit layout · {KeyFor("combat")} · {KeyFor("lock")} · {KeyFor("hide")}",
             FontFamily = NornPalette.FontMono,
             FontSize = NornType.Small,
             Foreground = NornPalette.Faint(ghostText),
@@ -3151,24 +3034,6 @@ public partial class MainWindow : Window
         RenderAll();
     }
 
-    private void ToggleHide()
-    {
-        _isHidden = !_isHidden;
-        _hpBarWindow?.SetParentHidden(_isHidden);
-        if (_isHidden)
-        {
-            Hide();
-        }
-        else
-        {
-            Show();
-            Topmost = true;
-            if (_hwnd != IntPtr.Zero)
-                SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            _hpBarWindow?.EnsureTopmost();
-        }
-    }
-
     private Task SavePositionAsync()
     {
         _docks[DockSlot(_isCompact, _activeStyle)] = _dock;
@@ -3242,24 +3107,12 @@ public partial class MainWindow : Window
         }
         catch { }
 
-        if (_hwnd != IntPtr.Zero)
-        {
-            UnregisterHotKey(_hwnd, HK_TOGGLE_COMPACT);
-            UnregisterHotKey(_hwnd, HK_FORCE_RESCAN);
-            UnregisterHotKey(_hwnd, HK_CLICK_THROUGH);
-            UnregisterHotKey(_hwnd, HK_TOGGLE_HIDE);
-            UnregisterHotKey(_hwnd, HK_EDIT_LAYOUT);
-        }
+        StopShell();
         _hwndSource?.RemoveHook(WndProc);
 
         _client.DetachDpsSync();
         _client.Dispose();
 
-        try
-        {
-            if (_bridgeProc != null && !_bridgeProc.HasExited)
-                _bridgeProc.Kill(entireProcessTree: true);
-        }
-        catch { }
+        _bridge.Stop();
     }
 }

@@ -9,10 +9,14 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 import contextlib
+import ctypes
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import sys
+import threading
 import time
 from typing import Any
 
@@ -46,11 +50,15 @@ else:
     sys.path.insert(0, str(OVERLAY_DIR))
 
 from build_advisor import BuildAdvisor  # noqa: E402
+from config_store import ConfigStore  # noqa: E402
 from craft_planner import CraftPlanner  # noqa: E402
 from gear_art import GearArt  # noqa: E402
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
+from local_guard import LOCAL_ORIGIN, LocalOnly  # noqa: E402
 from tactical_advisor import build_native_briefing  # noqa: E402
+
+log = logging.getLogger("norn")
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "x": None,
@@ -79,10 +87,19 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "dpsEnabled": True,
     "showDps": True,
     "dpsOnly": False,
+    "onlyOverGame": False,     # hide the overlay while another program is in front
+    "hotkeys": {"edit": "F7", "combat": "F8", "lock": "F9", "hide": "F10"},
     "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds"
     "plannerTarget": None,     # item id of the gear being farmed
     "plannerNotified": None,   # target already announced as ready
 }
+
+
+def _same_kind(value: Any, default: Any) -> bool:
+    """A setting edited by hand with the wrong type would make the host drop every update."""
+    if default is None or type(value) is type(default):
+        return True
+    return {type(value), type(default)} <= {int, float}
 
 
 class OverlayBridgeState:
@@ -104,7 +121,9 @@ class OverlayBridgeState:
         self.reader = Ge2rbTelemetryReader(self.missions, self.aragami, OVERLAY_DIR / "ocr_worker.ps1")
         self.dps = Ge2rbDpsTracker(OVERLAY_DIR / "observer")
 
+        self.store = ConfigStore(CONFIG_PATH)
         self.config = self._load_config()
+        self._poll_lock = threading.Lock()
         self.dps.set_enabled(bool(self.config.get("dpsEnabled", True)))
         self.pinned: bool = False
         self.click_through: bool = False
@@ -160,23 +179,13 @@ class OverlayBridgeState:
 
     def _load_config(self) -> dict[str, Any]:
         cfg = dict(DEFAULT_CONFIG)
-        if CONFIG_PATH.exists():
-            try:
-                loaded = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-                for k, v in loaded.items():
-                    if k in cfg or k == "lastMissionId":
-                        cfg[k] = v
-            except Exception:
-                pass
+        for k, v in self.store.load().items():
+            if k == "lastMissionId" or (k in cfg and _same_kind(v, cfg[k])):
+                cfg[k] = v
         return cfg
 
     def save_config(self):
-        try:
-            payload = dict(self.config)
-            payload["lastMissionId"] = self.active_mission_id
-            CONFIG_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        except Exception:
-            pass
+        self.store.save({**self.config, "lastMissionId": self.active_mission_id})
 
     def _poll_planner(self, readable: bool) -> bool:
         """Re-reads the storage every 1.5 s while the planner is in use and announces a target once it is ready."""
@@ -264,6 +273,8 @@ class OverlayBridgeState:
             "dpsEnabled": self.config.get("dpsEnabled", True),
             "showDps": self.config.get("showDps", True),
             "dpsOnly": self.config.get("dpsOnly", False),
+            "onlyOverGame": self.config["onlyOverGame"],
+            "hotkeys": self.config["hotkeys"],
             "prepTab": self.config.get("prepTab", "mission"),
             "planner": self.planner_plan,
             "plannerAlert": self.planner_alert,
@@ -287,6 +298,10 @@ class OverlayBridgeState:
             self.clients.discard(ws)
 
     def poll_once(self, force_rescan: bool = False) -> bool:
+        with self._poll_lock:  # Rescan arrives while the poll loop is running in its own thread
+            return self._poll(force_rescan)
+
+    def _poll(self, force_rescan: bool) -> bool:
         """Runs a single <1ms read-only memory poll. Returns True if visible state changed."""
         before = (
             self.active_mission_id,
@@ -483,11 +498,27 @@ class OverlayBridgeState:
         return False
 
 
+def _start_log():
+    handler = RotatingFileHandler(CONFIG_PATH.with_name("norn_bridge.log"), maxBytes=200_000, backupCount=1, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logging.basicConfig(level=logging.WARNING, handlers=[handler])
+    log.setLevel(logging.INFO)
+
+
+if __name__ == "__main__":
+    _start_log()
+
+BUILD = "manual"
 state = OverlayBridgeState()
 
 
 async def api_state(_request: Request):
     return JSONResponse(state.snapshot())
+
+
+async def api_bridge(_request: Request):
+    """Lets the host tell its own bridge from one left over by another version."""
+    return JSONResponse({"app": "norn-bridge", "build": BUILD, "pid": os.getpid()})
 
 
 async def api_window_geometry(_request: Request):
@@ -548,6 +579,8 @@ async def api_config(request: Request):
         "docks",
         "showDps",
         "dpsOnly",
+        "onlyOverGame",
+        "hotkeys",
         "prepTab",
     ):
         if k in body:
@@ -674,7 +707,7 @@ async def api_rescan(request: Request):
     use_ocr = bool(body.get("ocrFallback", False))
 
     # First always attempt read-only memory sync
-    state.poll_once(force_rescan=True)
+    await asyncio.to_thread(state.poll_once, True)
     if state.detection_source != "memory" and use_ocr:
         ocr_res = await asyncio.to_thread(state.reader.scan_ocr_fallback, False)
         if ocr_res and ocr_res.get("ok"):
@@ -711,13 +744,17 @@ async def ws_telemetry(ws: WebSocket):
 
 
 async def _poll_loop():
+    last_error = ""
     while True:
         try:
             changed = await asyncio.to_thread(state.poll_once, False)
             if changed:
                 await state.broadcast()
-        except Exception:
-            pass
+            last_error = ""
+        except Exception as exc:
+            if repr(exc) != last_error:  # The same failure repeats five times per second
+                last_error = repr(exc)
+                log.exception("Reading the game failed")
         await asyncio.sleep(0.18)
 
 
@@ -738,6 +775,7 @@ async def lifespan(_app: Starlette):
 
 routes = [
     Route("/api/state", api_state, methods=["GET"]),
+    Route("/api/bridge", api_bridge, methods=["GET"]),
     Route("/api/window-geometry", api_window_geometry, methods=["GET"]),
     Route("/api/builds", api_builds, methods=["GET"]),
     Route("/api/gear-skills", api_gear_skills, methods=["GET"]),
@@ -767,15 +805,37 @@ app = Starlette(routes=routes, lifespan=lifespan)
 app.add_middleware(NoCacheMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=LOCAL_ORIGIN,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(LocalOnly)
+
+
+def _stop_with_host(server: uvicorn.Server, host_pid: int):
+    """If the window crashes, close cleanly so the DPS meter leaves the game and the port is free again."""
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    handle = kernel32.OpenProcess(0x00100000, False, host_pid)  # SYNCHRONIZE
+    if handle:
+        kernel32.WaitForSingleObject(handle, 0xFFFFFFFF)
+    log.info("The overlay window is gone; closing")
+    server.should_exit = True
 
 
 def main():
+    """Arguments: port, build id, host process id. Only the port matters when it is started by hand."""
+    global BUILD
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 17420
-    uvicorn.run(app, host="127.0.0.1", port=port, log_config=None, access_log=False)
+    BUILD = sys.argv[2] if len(sys.argv) > 2 else BUILD
+    log.info("Bridge %s on port %s", BUILD, port)
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None, access_log=False, timeout_graceful_shutdown=2)
+    )
+    if len(sys.argv) > 3:
+        threading.Thread(target=_stop_with_host, args=(server, int(sys.argv[3])), daemon=True).start()
+    server.run()
 
 
 if __name__ == "__main__":

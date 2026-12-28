@@ -42,7 +42,9 @@ This repository holds **two overlay architectures** built on the same Python tel
   - `F8` — Toggle **Combat Micro-HUD** / **Prep Briefing** (auto-switches on field entry/exit when `Auto-HUD` is ON)
   - `Shift+F8` — Force Rescan / OCR fallback
   - `F9` — Toggle **Click-Through Lock**
-  - `F10` — Show / Hide both overlay windows
+  - `F10` — Minimize / bring back both overlay windows (same as the `–` button)
+  - The keys only work while the game or the overlay is in front, and you can change them in `⚙`
+- **Tray Icon:** Left click minimizes or brings back the overlay; right click opens a menu to lock it, edit the layout, show it **only over the game**, open the log folder or quit
 
 ### Local Web Compendium (`npm run dev` / `dist/`)
 - **531 Missions** (Standard, Hard, Extra Story, Special Duties, DLC + 72 Survival Missions), **84 Aragami** with numeric hitzone tables & portraits, **17 Stages** & **9 Salvage Maps**, **204 Materials**, **126 Blood Arts**, and **157 Skills** with `Ctrl+K` omni-search.

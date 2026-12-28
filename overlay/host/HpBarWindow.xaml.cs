@@ -115,6 +115,8 @@ public partial class HpBarWindow : Window
         int cy,
         uint uFlags);
 
+    public required Func<string, string> KeyFor { get; init; }
+
     public HpBarWindow(TelemetryClient client)
     {
         InitializeComponent();
@@ -510,12 +512,12 @@ public partial class HpBarWindow : Window
             };
 
             var doneBtn = NornPalette.MakeClickablePill(
-                "Done F7",
+                $"Done {KeyFor("edit")}",
                 NornPalette.Emerald200,
                 NornPalette.Freeze(Color.FromArgb(70, 16, 185, 129)),
                 ghostText: false,
                 onClick: () => _ = _client.PostConfigAsync(new { hpBarMoveMode = false }),
-                tooltip: "Save and leave edit mode (F7)",
+                tooltip: $"Save and leave edit mode ({KeyFor("edit")})",
                 fontSize: NornType.Small);
             doneBtn.MouseLeftButtonDown += (_, e) => e.Handled = true;
             DockPanel.SetDock(doneBtn, Dock.Right);
