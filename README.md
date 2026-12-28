@@ -30,6 +30,8 @@ This repository holds **two overlay architectures** built on the same Python tel
 ### Live Tactical Overlay (NORN HUD + Boss HP Strip)
 - **Auto-Sync Mission & Equipment:** Reads `GE2RB.exe` memory (read-only) to auto-detect accepted missions, Survival phases, and your equipped **Blade, Gun, and Shield** — including **`⚠ RESISTED ELEMENT`** Prep-mode warnings when your equipped gear clashes with the mission's target.
 - **Build Planner:** Pick any weapon, shield, unit or clothing in the Prep panel's `PLANNER` tab. It checks the materials in your storage (read-only), lists the missions that give the missing ones with their reward chances, and shows **`READY TO CRAFT`** over the game once you have them all.
+- **Skill Finder:** The `SKILLS` tab searches the skills on the God Arcs you own, including the ones inside skill bundles, and filters by exact class. Each result shows its rank, its place in the game's list and whether it is equipped.
+- **Recommended Builds:** The `BUILDS` tab picks the best set you can wear now for melee, gun, status, tank, support or loot, and suggests what to craft next with a material checklist and where to get what is missing.
 - **Split Dual-Window Layout (Zero GE2RB HUD Collision):**
   - **Boss HP Strip** docks at **Bottom-Center** (clear of top-left Player HP/OP/Stamina bars) with live **HP%**, **25%/50%/75% ticks**, **Enrage alerts (`ENRAGED`)**, **Bond break durability %**, and **Status timers** (`VENOM`, `HOLD`, `BIND`, `DEF↓`, `JAMMED`).
   - **NORN HUD** docks **Mid-Bottom Right** and collapses downward in Combat Micro-HUD (clear of top-right Clock, Burst Gauge, and Minimap), plus a 1-click **Safe Dock** reset in `⚙` Settings.
