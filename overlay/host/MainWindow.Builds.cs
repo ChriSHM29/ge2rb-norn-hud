@@ -11,16 +11,14 @@ public partial class MainWindow
 
     private BuildResponse? _build;
     private string _buildId = "melee";
-    private string? _buildBlade, _buildGun; // null: start from the weapons in use; "" means any
+    private string? _buildBlade, _buildGun; // null follows the equipped weapon; "" means any
     private string _buildElement = "";
     private int _buildRequest;
 
     private async Task LoadBuildAsync()
     {
         int request = ++_buildRequest;
-        _buildBlade ??= _state.Blade;
-        _buildGun ??= _state.Gun;
-        var result = await _client.GetBuildAsync(_buildId, _buildBlade, _buildGun, _buildElement);
+        var result = await _client.GetBuildAsync(_buildId, _buildBlade ?? "auto", _buildGun ?? "auto", _buildElement);
         if (request != _buildRequest) return;
         _build = result;
         RenderAll();
@@ -44,10 +42,10 @@ public partial class MainWindow
             AddBuildPill(styles, b.Label, b.Id == _buildId, b.Text, ghostText, () => _buildId = b.Id);
         BodyStack.Children.Add(styles);
         var filters = new WrapPanel();
-        AddBuildPill(filters, $"{Any(_buildBlade, "Any blade")} ↻", false, "Next blade type", ghostText,
-            () => _buildBlade = Next(BladeOptions, _buildBlade));
-        AddBuildPill(filters, $"{Any(_buildGun, "Any gun")} ↻", false, "Next gun type", ghostText,
-            () => _buildGun = Next(GunOptions, _buildGun));
+        AddBuildPill(filters, $"{Any(_buildBlade ?? r.Blade, "Any blade")} ↻", false, "Next blade type", ghostText,
+            () => _buildBlade = Next(BladeOptions, _buildBlade ?? r.Blade));
+        AddBuildPill(filters, $"{Any(_buildGun ?? r.Gun, "Any gun")} ↻", false, "Next gun type", ghostText,
+            () => _buildGun = Next(GunOptions, _buildGun ?? r.Gun));
         AddBuildPill(filters, $"{Any(_buildElement, "Any element")} ↻", false, "Next blade element", ghostText,
             () => _buildElement = Next(BuildElements, _buildElement));
         BodyStack.Children.Add(filters);

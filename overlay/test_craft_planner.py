@@ -165,6 +165,11 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(self.recommend("melee", gear, blade="Buster Blade")[1]["BLADE"], "Buster")
         self.assertEqual(self.recommend("melee", gear, element="Freeze")[1]["BLADE"], "Buster")
 
+    def test_auto_follows_the_equipped_weapon(self):
+        gear = [arc("Knife", 14, ("Melee ATK", 10)), {**arc("Buster", 14, sub=2), "equipped": True}]
+        out, now = self.recommend("melee", gear, blade="auto", gun="auto")
+        self.assertEqual((out["blade"], out["gun"], now["BLADE"]), ("Buster Blade", "", "Buster"))
+
     def test_goals_are_craftable_and_within_reach(self):
         out, _ = self.recommend("melee", [arc("Knife", 14, rank=7)], mats(SKY))
         goals = [s["goal"] for s in out["slots"] if s["goal"]]

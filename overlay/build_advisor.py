@@ -172,9 +172,13 @@ class BuildAdvisor:
         return out
 
     def recommend(self, build_id: str, gear: list[dict], stock: Counter, blade: str = "", gun: str = "", element: str = "") -> dict:
+        """blade and gun: an exact class, "" for any, or "auto" for the class you have equipped."""
+        worn = {g["category"]: self.planner.gear_class(g) for g in gear if g["equipped"]}
+        blade = worn.get(14, "") if blade == "auto" else blade
+        gun = worn.get(15, "") if gun == "auto" else gun
         build_id = build_id if build_id in BUILDS else "melee"
         build, planner = BUILDS[build_id], self.planner
-        head = {"builds": [{"id": k, "label": b["label"], "text": b["text"]} for k, b in BUILDS.items()], "build": build_id}
+        head = {"builds": [{"id": k, "label": b["label"], "text": b["text"]} for k, b in BUILDS.items()], "build": build_id, "blade": blade, "gun": gun}
         if not gear:
             return {**head, "skills": [], "slots": []}
 

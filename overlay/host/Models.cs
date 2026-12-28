@@ -175,6 +175,8 @@ public sealed class BuildResponse
 {
     public List<BuildInfo> Builds { get; set; } = new();
     public string Build { get; set; } = "";
+    public string Blade { get; set; } = "";
+    public string Gun { get; set; } = "";
     public List<BuildSkill> Skills { get; set; } = new();
     public List<BuildSlot> Slots { get; set; } = new();
     public bool Synced { get; set; }
