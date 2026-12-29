@@ -74,6 +74,25 @@ class CraftPlanner:
         return None
 
     # ------------------------------------------------------------------ routes
+    def path_to(self, item_id: int, stock: Counter) -> list[int]:
+        """Pieces to craft in order, ending in the item, from the closest one you own or can start from. Empty if owned."""
+        if stock[item_id] or self.owned_upgrade(item_id, stock):
+            return []
+        seen, queue = {item_id}, [[item_id]]
+        for path in queue:
+            bases = [r.get("base") for r in self.recipes.get(path[0], [])]
+            if None in bases or any(stock[b] for b in bases):
+                return path
+            for base in bases:
+                if base in self.recipes and base not in seen:
+                    seen.add(base)
+                    queue.append([base, *path])
+        return [item_id]
+
+    def can_start(self, steps: list[int], stock: Counter) -> bool:
+        """False for the few story weapons whose first version is given, not crafted, when you do not have it."""
+        return not steps or any(r.get("base") is None or stock[r["base"]] for r in self.recipes[steps[0]])
+
     def _routes(self, item_id: int, stock: Counter) -> list[dict]:
         """Every way to make the item, most advanced first."""
         out = []
@@ -238,6 +257,60 @@ class CraftPlanner:
             return exact | {k for k, p in parts.items() if p}
         return exact
 
+    def effects(self, skills: list) -> Counter:
+        """Effect -> level that a set of (skill, level) adds up to."""
+        out = Counter()
+        for skill, level in skills:
+            effects = self.skills.get(skill, ("", "", []))[2]
+            # A few special unit skills count in thousandths (1000 = the full 10 levels)
+            whole = 1000 if any(abs(pct) > 100 for _, pct in effects) else 100
+            for effect, pct in effects:
+                out[effect] += level * pct / whole
+        return out
+
+    def skill_level(self, wanted: int, skills: list) -> int:
+        """Level at which a piece gives the wanted skill: by itself, inside a bundle, or adding up its parts."""
+        exact = max((lv for s, lv in skills if s == wanted), default=0)
+        need = {e: v for e, v in self.effects([(wanted, 1)]).items() if v > 0}
+        if not need:
+            return exact
+        gives = self.effects(skills)
+        return max(exact, round(min(10, min(gives[e] / v for e, v in need.items()))))
+
+    def where_to_get(self, wanted: list[int], stock: Counter, kind: str = "", cls: str = "", limit: int = 6) -> list[dict]:
+        """Craftable gear that comes with the wanted skills, the closest to your storage first."""
+        found = []
+        for i, (_, rank, _, skills) in self.gear.items():
+            if i not in self.recipes or stock[i] or (kind and self.items[i][1] != kind) or (cls and self.kind_label(i) != cls):
+                continue
+            levels = [self.skill_level(w, skills) for w in wanted]
+            if any(levels):
+                found.append((-sum(lv > 0 for lv in levels), i, rank, levels))
+        most = min((f[0] for f in found), default=0)
+        rows = []
+        for has, i, rank, levels in found:
+            if has != most or self.owned_upgrade(i, stock):
+                continue
+            steps = self.path_to(i, stock)
+            if not self.can_start(steps, stock):
+                continue
+            route = self._routes(steps[0], stock)[0]
+            rows.append(((len(steps), route["missing"], rank, -sum(levels), i), i, steps, levels))
+        rows.sort(key=lambda r: r[0])
+        return [
+            {
+                "id": i,
+                "name": self.name(i),
+                "kind": self.kind_label(i),
+                **self.looks(i),
+                "steps": len(steps),
+                "nextId": steps[0],
+                "ready": len(steps) == 1 and self.is_ready(i, stock),
+                "gives": [{"name": self.skills[w][0], "level": lv} for w, lv in zip(wanted, levels) if lv],
+            }
+            for _, i, steps, levels in rows[:limit]
+        ]
+
     def gear_class(self, g: dict) -> str:
         return self._class_name(GEAR_KINDS[g["category"]], g["sub"])
 
@@ -279,6 +352,11 @@ class CraftPlanner:
             info["rank"] = (q != "" and q not in info["name"].lower(), info["bundle"], -info["count"], info["name"])
             found.append(info)
         found.sort(key=lambda i: i.pop("rank"))
+        # Typing also reaches the skills you do not have yet, to mark them as goals
+        known = {i["name"] for i in found} | {self.skills[w][0] for w in wanted}
+        others = [self._skill_info(s) for s, (name, _, _) in self.skills.items() if len(q) > 1 and name not in known]
+        others = [i for i in others if any(q in n.lower() for n in [i["name"], *i["contains"]])]
+        others.sort(key=lambda i: (q not in i["name"].lower(), not i["name"].lower().startswith(q), i["name"]))
 
         rows = []
         for g in gear if wanted or kind or cls else []:
@@ -311,6 +389,7 @@ class CraftPlanner:
         return {
             "wanted": [self._skill_info(w) for w in wanted],
             "skills": found,
+            "others": others[:20],
             "gear": rows,
             "gearTotal": len(gear),
         }

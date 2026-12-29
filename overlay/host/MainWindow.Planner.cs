@@ -39,6 +39,7 @@ public partial class MainWindow
 
     private void SetCraftTarget(int? plannerTarget)
     {
+        _onGoals = false;
         _pickingCraft = false;
         _craftKind = "";
         _craftHits.Clear();
@@ -62,7 +63,7 @@ public partial class MainWindow
         SkillSearchPanel.Visibility = onSkills ? Visibility.Visible : Visibility.Collapsed;
         if (onSkills) RenderSkillKinds(ghostText);
 
-        bool picking = planning && (_pickingCraft || st.Planner == null);
+        bool picking = planning && !ShowingGoals(st) && (_pickingCraft || st.Planner == null);
         PlannerSearchPanel.Visibility = picking ? Visibility.Visible : Visibility.Collapsed;
         if (!picking) return;
         RenderKindPills(PlannerKinds, PlannerKindNames, _craftKind, ghostText, kind =>
@@ -159,7 +160,9 @@ public partial class MainWindow
     {
         BodyScroll.Padding = new Thickness(11, 8, 11, 8);
         BodyStack.Children.Clear();
-        if (_pickingCraft || st.Planner == null)
+        RenderPlannerSwitch(st, ghostText);
+        if (ShowingGoals(st)) RenderGoals(st.Goals, ghostText);
+        else if (_pickingCraft || st.Planner == null)
             RenderCraftHits(st, ghostText);
         else
             RenderCraftPlan(st.Planner, ghostText);

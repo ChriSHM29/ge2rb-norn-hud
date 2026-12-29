@@ -48,6 +48,7 @@ public sealed class TelemetryState
     public string PrepTab { get; set; } = "mission";
     public CraftPlan? Planner { get; set; }
     public CraftAlert? PlannerAlert { get; set; }
+    public GoalsInfo Goals { get; set; } = new();
     public HuntResult? LastHunt { get; set; }
 }
 
@@ -98,9 +99,45 @@ public sealed class HuntWeapon
     public double Best { get; set; }
 }
 
+public sealed class GoalsInfo
+{
+    public List<GearGoal> Gear { get; set; } = new();
+    public List<SkillGoal> Skills { get; set; } = new();
+    public bool Synced { get; set; }
+    public int Count => Gear.Count + Skills.Count;
+}
+
+public sealed class GearGoal
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public int Rank { get; set; }
+    public List<string> Elements { get; set; } = new();
+    public bool Done { get; set; }
+    public int Steps { get; set; }
+    public int NextId { get; set; }
+    public string NextName { get; set; } = "";
+    public bool Fresh { get; set; }
+    public bool Ready { get; set; }
+    public int DoneCount { get; set; }
+    public int Total { get; set; }
+}
+
+public sealed class SkillGoal
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Text { get; set; } = "";
+    public int Level { get; set; }
+    public int Count { get; set; }
+    public string Best { get; set; } = "";
+}
+
 public sealed class CraftAlert
 {
     public int Seq { get; set; }
+    public string Title { get; set; } = "";
     public string Name { get; set; } = "";
     public string Kind { get; set; } = "";
 }
@@ -217,6 +254,7 @@ public sealed class BuildSkill
     public string Text { get; set; } = "";
     public int Now { get; set; }
     public int Goal { get; set; }
+    public int Final { get; set; }
 }
 
 public sealed class BuildHelp
@@ -250,8 +288,55 @@ public sealed class BuildSlot
     public BuildPart? Goal { get; set; }
 }
 
+public sealed class BuildStep
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+}
+
+/// <summary>Upgrade of a piece you own, almost as good as the best one and with fewer crafts.</summary>
+public sealed class CloserPart
+{
+    public string Name { get; set; } = "";
+    public string From { get; set; } = "";
+    public int Steps { get; set; }
+    public int NextId { get; set; }
+}
+
+public sealed class FinalSlot
+{
+    public string Slot { get; set; } = "";
+    public BuildPart? Part { get; set; }
+    public CloserPart? Closer { get; set; }
+    public List<BuildStep> Steps { get; set; } = new(); // what is left to craft, in order; empty once it is yours
+}
+
+public sealed class FinalBuild
+{
+    public List<FinalSlot> Slots { get; set; } = new();
+    public int Owned { get; set; }
+    public int Total { get; set; }
+    public List<SkillInstall> Installs { get; set; } = new();
+    public List<string> Missing { get; set; } = new(); // key skills the finished set still lacks
+}
+
+public sealed class SkillInstall
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Text { get; set; } = "";
+    public List<string> Contains { get; set; } = new();
+    public List<string> Lowers { get; set; } = new();
+    public string Slot { get; set; } = "";
+    public string Replaces { get; set; } = "";
+    public bool OnGear { get; set; }
+    public bool Extra { get; set; } // fills a slot that the key skills leave free
+    public bool Done { get; set; }
+}
+
 public sealed class BuildResponse
 {
+    public FinalBuild? Final { get; set; }
     public List<BuildInfo> Builds { get; set; } = new();
     public string Build { get; set; } = "";
     public string Blade { get; set; } = "";
@@ -261,8 +346,22 @@ public sealed class BuildResponse
     public bool Synced { get; set; }
 }
 
+public sealed class SkillSource
+{
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public int Rank { get; set; }
+    public List<string> Elements { get; set; } = new();
+    public int Steps { get; set; }
+    public int NextId { get; set; }
+    public bool Ready { get; set; }
+    public List<BuildHelp> Gives { get; set; } = new();
+}
+
 public sealed class GearSkillResponse
 {
+    public List<GearSkill> Others { get; set; } = new(); // match the text but are on none of your God Arcs
+    public List<SkillSource> Craft { get; set; } = new();
     public List<GearSkill> Wanted { get; set; } = new();
     public List<GearSkill> Skills { get; set; } = new();
     public List<SkillGear> Gear { get; set; } = new();

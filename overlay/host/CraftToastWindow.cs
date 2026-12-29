@@ -9,7 +9,7 @@ using System.Windows.Threading;
 
 namespace NornOverlayHost;
 
-/// <summary>Announcement over the game when the Build Planner target can be crafted. Clicks go through it.</summary>
+/// <summary>Announcement over the game when a craft is ready or a goal is reached. Clicks go through it.</summary>
 public sealed class CraftToastWindow : Window
 {
     private const int GWL_EXSTYLE = -20;
@@ -53,7 +53,7 @@ public sealed class CraftToastWindow : Window
 
     public void Announce(CraftAlert alert, int[]? gameRect, double scale)
     {
-        var card = BuildCard("READY TO CRAFT", $"{alert.Name} · {alert.Kind}", ghostText: false);
+        var card = BuildCard(alert.Title, alert.Kind == "" ? alert.Name : $"{alert.Name} · {alert.Kind}", ghostText: false);
         card.Background = NornPalette.Freeze(Color.FromArgb(238, 8, 24, 20));
         card.MinWidth = 300;
         card.MaxWidth = 460;

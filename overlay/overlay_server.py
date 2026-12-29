@@ -52,6 +52,7 @@ else:
 from build_advisor import BuildAdvisor  # noqa: E402
 from config_store import ConfigStore  # noqa: E402
 from craft_planner import CraftPlanner  # noqa: E402
+from goals import Goals  # noqa: E402
 from gear_art import GearArt  # noqa: E402
 from hunt_log import HuntLog, build_hunt  # noqa: E402
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
@@ -100,6 +101,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds" | "hunts"
     "plannerTarget": None,     # item id of the gear being farmed
     "plannerNotified": None,   # target already announced as ready
+    "goals": {},               # gear and skills marked as goals, see goals.py
     "welcomed": False,         # the first screen was answered; the DPS meter waits for it
     "checkUpdates": True,      # the WPF host asks GitHub for new versions
     "updateSkipped": "",       # version whose notice was closed
@@ -132,12 +134,15 @@ class OverlayBridgeState:
         self.gear: list[dict] = []
         self._stock_read_at: float = 0.0
         self.planner_plan: dict | None = None
-        self.planner_alert: dict[str, Any] = {"seq": 0, "name": "", "kind": ""}
+        self.planner_alert: dict[str, Any] = {"seq": 0, "title": "", "name": "", "kind": ""}
         self.reader = Ge2rbTelemetryReader(self.missions, self.aragami, OVERLAY_DIR / "ocr_worker.ps1")
         self.dps = Ge2rbDpsTracker(OVERLAY_DIR / "observer")
 
         self.store = ConfigStore(CONFIG_PATH)
         self.config = self._load_config()
+        self.goals = Goals(self.planner, self.config["goals"])
+        self.goals_view: dict[str, Any] = self.goals.view(self.stock, self.gear, False)
+        self._goals_seen: tuple = ()
         self.hunts = HuntLog(CONFIG_PATH.with_name("hunt_history.json"))
         self._hunt: dict[str, Any] | None = None  # the one being played
         self._saved_start: float | None = None
@@ -224,7 +229,7 @@ class OverlayBridgeState:
         target = self.config.get("plannerTarget")
         if not self.config["showPlanner"]:
             return False
-        if target is None and self.config.get("prepTab") != "planner":
+        if target is None and not self.goals and self.config.get("prepTab") != "planner":
             return False
         now = time.monotonic()
         if now - self._stock_read_at < 1.5:
@@ -243,17 +248,42 @@ class OverlayBridgeState:
     def _refresh_plan(self) -> bool:
         target = self.config.get("plannerTarget")
         plan = self.planner.plan(target, self.stock, self.stock_synced)
+        alerts = []
         news = plan and plan["ready"] and not plan["owned"] and not plan["ownedUpgrade"]
         if news and self.config.get("plannerNotified") != target:
-            self.planner_alert = {"seq": self.planner_alert["seq"] + 1, "name": plan["name"], "kind": plan["kind"]}
+            alerts.append({"title": "READY TO CRAFT", "name": plan["name"], "kind": plan["kind"]})
             self.config["plannerNotified"] = target
             self.save_config()
         elif plan and plan["synced"] and not plan["ready"] and self.config.get("plannerNotified") is not None:
             self.config["plannerNotified"] = None
             self.save_config()
-        changed = plan != self.planner_plan
-        self.planner_plan = plan
+        view = self.goals_view
+        seen = (self.stock, self.gear, self.stock_synced, target, self.goals.dump())
+        if seen != self._goals_seen:  # the storage is read often and seldom changes
+            if self.goals and self.stock_synced:
+                alerts += self.goals.check(self.stock, self.gear, target)
+                if self.goals.dump() != seen[-1]:
+                    self.config["goals"] = self.goals.dump()
+                    self.save_config()
+            view = self.goals.view(self.stock, self.gear, self.stock_synced)
+            self._goals_seen = (*seen[:-1], self.goals.dump())
+        if len(alerts) == 1:
+            self.planner_alert = {"seq": self.planner_alert["seq"] + 1, **alerts[0]}
+        elif alerts:
+            names = " · ".join(a["name"] for a in alerts)
+            self.planner_alert = {"seq": self.planner_alert["seq"] + 1, "title": f"{len(alerts)} GOALS REACHED", "name": names, "kind": ""}
+        changed = plan != self.planner_plan or view != self.goals_view or bool(alerts)
+        self.planner_plan, self.goals_view = plan, view
         return changed
+
+    def mark_goal(self, goal: Any):
+        if not isinstance(goal, dict):
+            return
+        with self._poll_lock:
+            self.goals.mark(goal.get("kind"), goal.get("ids"), goal.get("on"))
+            self.config["goals"] = self.goals.dump()
+            self._read_storage()
+            self._refresh_plan()
 
     def set_planner_target(self, target: Any):
         self.config["plannerTarget"] = target if target in self.planner.recipes else None
@@ -314,6 +344,7 @@ class OverlayBridgeState:
             "prepTab": self.config.get("prepTab", "mission"),
             "planner": self.planner_plan,
             "plannerAlert": self.planner_alert,
+            "goals": self.goals_view,
             "combat": self.dps.snapshot(),
             "lastHunt": self.hunts.last_result,
             "briefing": briefing,
@@ -678,6 +709,9 @@ async def api_config(request: Request):
     if "plannerTarget" in body:
         state.set_planner_target(body["plannerTarget"])
         changed = True
+    if "goal" in body:
+        await asyncio.to_thread(state.mark_goal, body["goal"])
+        changed = True
     if "pinned" in body:
         state.pinned = bool(body["pinned"])
         changed = True
@@ -716,13 +750,17 @@ async def api_planner_search(request: Request):
 async def api_builds(request: Request):
     params = request.query_params
     await asyncio.to_thread(state._read_storage)
+    blade, gun = params.get("blade") or "", params.get("gun") or ""
+    if not state.gear:  # no save yet: the last weapons the overlay saw
+        blade = state.config["blade"] if blade == "auto" else blade
+        gun = state.config["gun"] if gun == "auto" else gun
     result = await asyncio.to_thread(
         state.builds.recommend,
         params.get("build") or "",
         state.gear,
         state.stock,
-        params.get("blade") or "",
-        params.get("gun") or "",
+        blade,
+        gun,
         params.get("element") or "",
     )
     return JSONResponse({**result, "synced": state.stock_synced})
@@ -735,7 +773,12 @@ async def api_gear_skills(request: Request):
     result = state.planner.skill_search(
         state.gear, wanted, params.get("q") or "", params.get("kind") or "", params.get("cls") or ""
     )
-    return JSONResponse({**result, "synced": state.stock_synced})
+    craft = []
+    if wanted := [w for w in wanted if w in state.planner.skills]:
+        craft = await asyncio.to_thread(
+            state.planner.where_to_get, wanted, state.stock, params.get("kind") or "", params.get("cls") or ""
+        )
+    return JSONResponse({**result, "craft": craft, "synced": state.stock_synced})
 
 
 async def api_hunts(request: Request):

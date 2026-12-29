@@ -17,6 +17,7 @@ public sealed class TelemetryClient : IDisposable
     private readonly string _httpBase;
     private readonly Uri _wsUri;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(3) };
+    private readonly HttpClient _slowHttp = new() { Timeout = TimeSpan.FromSeconds(30) }; // the first look at a build takes a moment
     private CancellationTokenSource? _cts;
     private bool _disposed;
 
@@ -310,7 +311,7 @@ public sealed class TelemetryClient : IDisposable
     {
         try
         {
-            var json = await _http.GetStringAsync($"{_httpBase}/api/builds?build={build}&blade={Uri.EscapeDataString(blade)}"
+            var json = await _slowHttp.GetStringAsync($"{_httpBase}/api/builds?build={build}&blade={Uri.EscapeDataString(blade)}"
                 + $"&gun={Uri.EscapeDataString(gun)}&element={element}");
             return JsonSerializer.Deserialize<BuildResponse>(json, JsonOpts);
         }

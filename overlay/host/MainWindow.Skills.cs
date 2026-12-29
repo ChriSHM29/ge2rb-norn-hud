@@ -103,6 +103,13 @@ public partial class MainWindow
                 chip.Margin = new Thickness(0, 0, 4, 3);
                 chips.Children.Add(chip);
             }
+            if (_state.ShowPlanner)
+            {
+                var ids = r.Wanted.Select(s => s.Id).ToList();
+                var goal = GoalPill("skills", ids, "Tells you over the game when your gear gets it. An Abandoned God Arc counts once you install it", ghostText);
+                goal.Margin = new Thickness(0, 0, 4, 3);
+                chips.Children.Add(goal);
+            }
             BodyStack.Children.Add(chips);
         }
         if (r.Wanted.Count > 0 || _skillKind != "")
@@ -111,6 +118,14 @@ public partial class MainWindow
             foreach (var gear in r.Gear) BodyStack.Children.Add(BuildSkillGear(gear, r.Wanted.Count, ghostText));
             if (r.Gear.Count == 0)
                 BodyStack.Children.Add(PlannerText(r.Wanted.Count > 0 ? "None of your God Arcs has it." : "You have none of this type.", muted, ghostText, wrap: true));
+            if (r.Wanted.Count == 1 && r.Craft.Count == 0 && r.Gear.Count == 0)
+                BodyStack.Children.Add(PlannerText("No gear you can craft has it either. Look for it on Abandoned God Arcs.", NornPalette.Slate200, ghostText, wrap: true));
+        }
+
+        if (r.Craft.Count > 0)
+        {
+            AddPlannerTitle("WHERE TO GET IT", "closest to craft", ghostText);
+            foreach (var source in r.Craft) BodyStack.Children.Add(BuildSkillSource(source, ghostText));
         }
 
         bool typing = SkillSearchBox.Text.Trim() != "";
@@ -128,9 +143,42 @@ public partial class MainWindow
             int id = skill.Id;
             BodyStack.Children.Add(PlannerRow(sp, ghostText, () => ToggleWantedSkill(id), skill.Text));
         }
-        if (r.Skills.Count == 0)
-            BodyStack.Children.Add(PlannerText(typing ? "None of your God Arcs has a skill like that." : "No more skills.",
+        if (r.Others.Count > 0)
+        {
+            AddPlannerTitle("NOT ON YOUR GOD ARCS", "pick one to see where it comes from", ghostText);
+            foreach (var skill in r.Others)
+            {
+                var sp = new StackPanel();
+                sp.Children.Add(PlannerText(skill.Name, NornPalette.Slate200, ghostText, bold: true));
+                AddSkillContents(sp, skill, 0, ghostText);
+                int id = skill.Id;
+                BodyStack.Children.Add(PlannerRow(sp, ghostText, () => ToggleWantedSkill(id), skill.Text));
+            }
+        }
+        else if (r.Skills.Count == 0)
+            BodyStack.Children.Add(PlannerText(typing ? "No skill is called like that." : "No more skills.",
                 muted, ghostText, wrap: true));
+    }
+
+    // Craftable gear that comes with the wanted skills
+    private Border BuildSkillSource(SkillSource source, bool ghostText)
+    {
+        var dp = new DockPanel();
+        dp.Children.Add(GearTile(source.Kind, source.Elements, 34, ghostText));
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var line = new DockPanel();
+        var note = PlannerText(source.Ready ? "READY" : source.Steps == 1 ? "1 CRAFT" : $"{source.Steps} CRAFTS",
+            source.Ready ? NornPalette.Emerald300 : NornPalette.Muted(ghostText), ghostText, NornType.Small, true, true);
+        note.Margin = new Thickness(6, 0, 0, 0);
+        DockPanel.SetDock(note, Dock.Right);
+        line.Children.Add(note);
+        line.Children.Add(PlannerText(source.Name, NornPalette.Slate100, ghostText, bold: true));
+        text.Children.Add(line);
+        text.Children.Add(PlannerText($"{source.Kind} · R{source.Rank} · {string.Join(", ", source.Gives.Select(g => $"{g.Name} {g.Level}"))}",
+            NornPalette.Slate200, ghostText, NornType.Small, wrap: true));
+        dp.Children.Add(text);
+        return PlannerRow(dp, ghostText, !_state.ShowPlanner ? null : () => PlanCraft(source.NextId),
+            _state.ShowPlanner ? "Open the first craft in the planner" : null);
     }
 
     // How many of your blades, guns, shields and units have the skill

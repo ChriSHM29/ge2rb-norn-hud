@@ -1,0 +1,259 @@
+import json
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_advisor import BUILDS, EXTRAS, STYLE_EXTRAS, BuildAdvisor
+from craft_planner import CraftPlanner
+from goals import Goals
+
+planner = CraftPlanner(Path(__file__).resolve().parent.parent / "src" / "data" / "planner.json")
+ID = {(v[0], v[1]): k for k, v in planner.items.items()}
+SKILL = {v[0]: k for k, v in reversed(planner.skills.items())}
+SKY, SUN = ID["Sky Jaw", "Blade"], ID["Sunlight Jaw", "Blade"]
+MEDIC = SKILL["Medic"]
+
+
+def mats(item_id):
+    return Counter({i: n for i, n in planner.recipes[item_id][0]["mats"]})
+
+
+def arc(slot, name, *skills, item=1):
+    return {"id": item, "name": name, "category": 14, "sub": 0, "order": 0, "slot": slot, "rank": 5,
+            "stats": [100, 0, 0, 0, 0, 0, 0], "equipped": False, "skills": [(SKILL[s], lv) for s, lv in skills]}  # fmt: skip
+
+
+class SkillGoalTests(unittest.TestCase):
+    def setUp(self):
+        self.goals = Goals(planner)
+        self.goals.mark("skills", [MEDIC], True)
+
+    def look(self, *gear):
+        return [(a["title"], a["name"], a["kind"]) for a in self.goals.check(Counter(), list(gear))]
+
+    def test_announces_a_new_piece_with_the_skill_once(self):
+        self.assertEqual(self.look(arc(1, "Knife")), [])
+        got = [arc(1, "Knife"), arc(2, "Healer", ("Medic", 7))]
+        self.assertEqual(self.look(*got), [("SKILL OBTAINED", "Medic Lv7", "Healer")])
+        self.assertEqual(self.look(*got), [])
+
+    def test_what_you_already_had_is_not_news(self):
+        self.assertEqual(self.look(arc(1, "Healer", ("Medic", 7))), [])
+        self.assertEqual(self.look(arc(1, "Healer", ("Medic", 7)), arc(2, "Other")), [])
+
+    def test_a_better_level_and_a_fused_skill_are_news(self):
+        self.look(arc(1, "Healer", ("Medic", 3)), arc(2, "Knife"))
+        self.assertEqual(self.look(arc(1, "Healer", ("Medic", 10)), arc(2, "Knife")), [("SKILL OBTAINED", "Medic Lv10", "Healer")])
+        self.assertEqual(len(self.look(arc(1, "Healer", ("Medic", 10)), arc(2, "Knife", ("Medic", 5)))), 1)
+
+    def test_upgrading_the_piece_that_had_it_is_not_news(self):
+        self.look(arc(1, "Sky Jaw", ("Medic", 5), item=SKY))
+        self.assertEqual(self.look(arc(8, "Sunlight Jaw", ("Medic", 5), item=SUN)), [])
+
+    def test_a_bundle_that_contains_it_counts(self):
+        bundle = next(s for s, (_, _, e) in planner.skills.items() if len(e) > 1 and planner.skills[MEDIC][2][0] in e)
+        gear = {**arc(3, "Bundle"), "skills": [(bundle, 10)]}
+        self.look()
+        self.assertEqual([a[0] for a in self.look(gear)], ["SKILL OBTAINED"])
+
+    def test_survives_a_restart(self):
+        self.look(arc(1, "Knife"))
+        self.goals = Goals(planner, json.loads(json.dumps(self.goals.dump())))
+        self.assertEqual(len(self.look(arc(1, "Knife"), arc(2, "Healer", ("Medic", 7)))), 1)
+
+    def test_view(self):
+        gear = [arc(1, "Healer", ("Medic", 7)), arc(2, "Nurse", ("Medic", 9))]
+        row = self.goals.view(Counter(), gear, True)["skills"][0]
+        self.assertEqual((row["level"], row["count"], row["best"]), (9, 2, "Nurse"))
+
+
+class GearGoalTests(unittest.TestCase):
+    def setUp(self):
+        self.goals = Goals(planner)
+        self.goals.mark("gear", [SUN], True)
+
+    def test_announces_each_craft_on_the_way(self):
+        names = lambda stock, **kw: [a["name"] for a in self.goals.check(stock, [], **kw)]  # noqa: E731
+        self.assertEqual(names(Counter()), [])
+        self.assertEqual(names(mats(SKY)), ["Sky Jaw"])
+        self.assertEqual(names(mats(SKY)), [])
+        self.assertEqual(names(mats(SUN) + Counter({SKY: 1})), ["Sunlight Jaw"])
+        row = self.goals.view(Counter({SUN: 1}), [], True)["gear"][0]
+        self.assertTrue(row["done"])
+
+    def test_the_planner_announces_its_own_target(self):
+        self.assertEqual(self.goals.check(mats(SKY), [], SKY), [])
+
+    def test_view_points_to_the_next_craft(self):
+        row = self.goals.view(mats(SKY), [], True)["gear"][0]
+        self.assertEqual((row["steps"], row["nextId"], row["ready"], row["doneCount"]), (2, SKY, True, row["total"]))
+        self.assertFalse(self.goals.view(mats(SKY), [], False)["gear"][0]["ready"])
+
+    def test_remove_and_bad_input(self):
+        for kind, ids in (("gear", ["x", None, -1, True]), ("other", [SKY]), ("gear", SKY), (None, None), ([], [SKY])):
+            self.goals.mark(kind, ids, True)
+        self.assertEqual(list(self.goals.gear), [SUN])
+        self.goals.mark("gear", [SUN, SKY], False)
+        self.assertFalse(self.goals)
+
+    def test_a_damaged_file_does_not_break_it(self):
+        for saved in (None, [], {"gear": 5}, {"gear": [1, {"id": "x"}, {}], "skills": [{"id": MEDIC, "on": "?"}, {"id": [1]}]}):
+            Goals(planner, saved).check(Counter(), [])
+
+
+class FinalBuildTests(unittest.TestCase):
+    advisor = BuildAdvisor(planner)
+
+    def final(self, build="melee", stock=None, **kw):
+        out = self.advisor.recommend(build, [], stock or Counter(), **kw)
+        return out["final"], out
+
+    def test_every_style_has_a_complete_set_without_a_save(self):
+        for build in BUILDS:
+            final, out = self.final(build)
+            self.assertTrue(all(s["part"] for s in final["slots"][:3]), build)
+            self.assertGreater(sum(s["final"] for s in out["skills"]), 0)
+
+    def test_it_is_better_than_any_single_swap(self):
+        self.final("tank", blade="Long Blade", gun="Blast")
+        final = self.advisor.final_sets["tank", "Long Blade", "Blast", ""]
+        weights = {self.advisor.effect_of[n]: w for n, w in BUILDS["tank"]["skills"].items()}
+        score = self.advisor._score(final, weights)
+        for i, (_, rank, _, _) in planner.gear.items():
+            g = self.advisor._candidate(self.advisor._game_item(i), BUILDS["tank"], 99)
+            cls = planner.gear_class(g)
+            for k, cat in enumerate((14, 15, 16, 17, 17)):
+                if g["category"] != cat or (cat == 14 and cls != "Long Blade") or (cat == 15 and cls != "Blast"):
+                    continue
+                if cat == 17 and final[7 - k] and final[7 - k]["id"] == i:
+                    continue
+                self.assertLessEqual(self.advisor._score([*final[:k], g, *final[k + 1 :]], weights), score + 1e-6)
+
+    def test_a_compound_skill_takes_one_slot_and_gives_everything_inside(self):
+        blade = SKILL["Justice Blade"]
+        gives = {planner.skills[planner.effect_skill[e]][0]: lv for e, lv in planner.effects([(blade, 10)]).items()}
+        self.assertEqual(gives, {"Burst: Melee ATK": 10, "Melee ATK": 10, "Melee Attack Specialist": 10, "Combo Master": 10})
+        four = [s for s, (_, _, e) in planner.skills.items() if len(e) == 4 and all(p > 0 for _, p in e)]
+        full = {}  # 4 slots x 4 skills
+        for s in four:
+            if len(full) < 4 and not any(planner.effects([(s, 10)]).keys() & planner.effects([(f, 10)]).keys() for f in full):
+                full[s] = 10
+        self.assertEqual(len(planner.effects(list(full.items()))), 16)
+        self.assertEqual(planner.skill_level(SKILL["Combo Master"], [(blade, 6)]), 6)
+        self.assertEqual(planner.skill_level(blade, [(SKILL["Melee ATK"], 10)]), 0)
+
+    def test_installs_fit_in_the_slots_and_improve_the_set(self):
+        for build in BUILDS:
+            final, out = self.final(build)
+            used = Counter(i["slot"] for i in final["installs"])
+            self.assertLessEqual(max(used.values(), default=0), 4)
+            self.assertLessEqual(used.keys(), {"BLADE", "GUN", "SHIELD"})
+            free = {s["slot"]: 4 - len(s["part"]["skills"]) for s in final["slots"][:3]}
+            filled = Counter(i["slot"] for i in final["installs"] if not i["replaces"])
+            self.assertTrue(all(filled[s] <= free[s] for s in filled), build)
+            weights = {self.advisor.effect_of[n]: w for n, w in BUILDS[build]["skills"].items()}
+            before = self.advisor.final_sets[build, "", "", ""]
+            levels = lambda parts: sum(s["final"] * weights[self.advisor.effect_of[s["name"]]] for s in self.advisor._levels(weights, [], [], parts))  # noqa: E731
+            self.assertGreaterEqual(sum(s["final"] * weights[self.advisor.effect_of[s["name"]]] for s in out["skills"]), levels(before))
+
+    def test_extras_only_use_slots_that_stay_free(self):
+        self.assertEqual({n for x in (EXTRAS, *STYLE_EXTRAS.values()) for n in x} - self.advisor.effect_of.keys(), set())
+        for build in BUILDS:
+            installs = self.final(build)[0]["installs"]
+            self.assertFalse([i for i in installs if i["extra"] and i["replaces"]])
+            self.assertEqual(len({i["id"] for i in installs}), len(installs))
+
+    def test_only_unit_skills_cannot_be_installed(self):
+        names = {planner.skills[s][0] for s in self.advisor.installable}
+        # Seen installed on real gear: a support skill, one no gear has and a gear-specific one
+        self.assertTrue({"Justice Blade", "Medic", "Abndoned Arc Rare Up", "Burst: Enemy HP Vision", "War Cry"} <= names)
+        self.assertFalse(names & {"Command Boost", "Agitator"})
+
+    def test_respects_class_and_element(self):
+        blade = self.final(blade="Short Blade", element="Freeze")[0]["slots"][0]["part"]
+        self.assertEqual((blade["kind"], "Freeze" in blade["elements"]), ("Short Blade", True))
+
+    def test_steps_start_from_what_you_own(self):
+        slot = next(s for s in self.final()[0]["slots"] if len(s["steps"]) > 1)
+        steps = [s["id"] for s in slot["steps"]]
+        self.assertEqual((steps[-1], slot["part"]["plan"]["id"]), (slot["part"]["id"], steps[0]))
+        again, _ = self.final(stock=Counter({steps[0]: 1}))
+        self.assertEqual([s["id"] for s in again["slots"][0 if slot["slot"] == "BLADE" else 1 if slot["slot"] == "GUN" else 2]["steps"]], steps[1:])
+        done, _ = self.final(stock=Counter({s["part"]["id"]: 1 for s in again["slots"] if s["part"]}))
+        self.assertEqual(done["owned"], done["total"])
+
+    def test_offers_the_upgrade_of_what_you_own_when_it_is_almost_as_good(self):
+        plasma, platinum = ID["Apega Plasma", "Gun"], ID["Apega Platinum", "Gun"]
+        self.assertNotIn(plasma, planner.path_to(platinum, Counter()))  # another branch
+        gun = {**arc(1, "Apega Plasma", item=plasma), "category": 15, "rank": 11}
+        out = self.advisor.recommend("melee", [gun], Counter({plasma: 1}), "Boost Hammer", "Sniper")
+        slot = out["final"]["slots"][1]
+        self.assertEqual(slot["part"]["name"], "Apega Platinum")
+        self.assertEqual({k: slot["closer"][k] for k in ("name", "from", "steps")}, {"name": "Apega Solar Core", "from": "Apega Plasma", "steps": 2})
+        self.assertIsNone(self.final("melee", blade="Boost Hammer", gun="Sniper")[0]["slots"][1]["closer"])
+
+    def test_every_path_can_be_crafted_in_order(self):
+        for item in planner.gear:
+            stock = Counter()
+            steps = planner.path_to(item, stock)
+            if not planner.can_start(steps, stock):  # story weapons upgraded from the one you are given
+                continue
+            for step in steps:
+                self.assertTrue(any(r["baseOwned"] for r in planner._routes(step, stock)), planner.name(item))
+                stock[step] = 1
+
+    def test_where_to_get_a_skill(self):
+        rows = planner.where_to_get([MEDIC], Counter())
+        self.assertTrue(rows and all(r["gives"][0]["level"] > 0 for r in rows))
+        self.assertEqual(rows[0]["steps"], 1)
+        self.assertTrue(all(r["kind"] == "Sniper" for r in planner.where_to_get([MEDIC], Counter(), "Gun", "Sniper")))
+
+    def test_typing_reaches_skills_you_do_not_have(self):
+        found = planner.skill_search([arc(1, "Knife")], [], "medic")
+        self.assertIn("Medic", [s["name"] for s in found["others"]])
+        self.assertNotIn("Medic", [s["name"] for s in planner.skill_search([arc(1, "A", ("Medic", 5))], [], "medic")["others"]])
+
+
+class ServerTests(unittest.TestCase):
+    def test_without_a_save_builds_follow_the_last_weapons(self):
+        import asyncio
+        from types import SimpleNamespace
+
+        import overlay_server as srv
+
+        with mock.patch.object(srv.state, "gear", []), mock.patch.dict(srv.state.config, blade="Variant Scythe", gun="Sniper"):
+            with mock.patch.object(srv.state, "_read_storage"):
+                request = SimpleNamespace(query_params={"build": "melee", "blade": "auto", "gun": "auto"})
+                out = json.loads(asyncio.run(srv.api_builds(request)).body)
+        self.assertEqual((out["blade"], out["gun"], out["final"]["slots"][0]["part"]["kind"]), ("Variant Scythe", "Sniper", "Variant Scythe"))
+
+    def test_goal_is_saved_and_announced(self):
+        import overlay_server as srv
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(srv, "CONFIG_PATH", Path(tmp) / "c.json"):
+            state = srv.OverlayBridgeState()
+            gear = [arc(1, "Knife")]
+            state.reader.read_storage = lambda: ({SKY: 1}, list(gear))
+            state.mark_goal({"kind": "skills", "ids": [MEDIC], "on": True})
+            state.save_config()
+            self.assertEqual(state.planner_alert["seq"], 0)
+            gear.append(arc(2, "Healer", ("Medic", 7)))
+            state._stock_read_at = 0.0
+            with mock.patch.object(srv.time, "monotonic", return_value=100.0):
+                self.assertTrue(state._poll_planner(True))
+            alert = state.snapshot()["plannerAlert"]
+            self.assertEqual((alert["seq"], alert["title"], alert["kind"]), (1, "SKILL OBTAINED", "Healer"))
+            self.assertEqual(state.snapshot()["goals"]["skills"][0]["level"], 7)
+            self.assertEqual(list(srv.OverlayBridgeState().goals.skills), [MEDIC])
+            state.reader.read_storage = lambda: None  # title screen: nothing is announced or forgotten
+            state._read_storage()
+            state._refresh_plan()
+            self.assertEqual(state.planner_alert["seq"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
