@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO;
-using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -145,15 +144,6 @@ public static class NornPalette
     public static readonly SolidColorBrush BorderEnraged = Freeze(Color.FromArgb(135, 244, 63, 94));
 
     private static readonly Dictionary<string, BitmapImage?> ImageCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> ImagePending = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly HttpClient ImageHttp = CreateImageHttp();
-
-    private static HttpClient CreateImageHttp()
-    {
-        var c = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-        c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-        return c;
-    }
 
     public static SolidColorBrush Freeze(Color c)
     {
@@ -179,9 +169,6 @@ public static class NornPalette
     public static SolidColorBrush HitColor(int pct, int bestPct) =>
         pct > 0 && pct == bestPct ? CritGold : (pct >= 50 ? White : Slate300);
 
-    public static SolidColorBrush HitFill(int pct, int bestPct, bool ghostText) =>
-        pct > 0 && pct == bestPct ? Freeze(Color.FromArgb(62, 242, 183, 5)) : SubtlePillBg(ghostText);
-
     public static SolidColorBrush Muted(bool ghostText) => ghostText ? Slate200 : Slate400;
     public static SolidColorBrush Faint(bool ghostText) => ghostText ? Slate300 : Slate450;
     public static SolidColorBrush SubtlePillBg(bool ghostText) =>
@@ -196,16 +183,6 @@ public static class NornPalette
             "spark" => ("SPK", Color.FromRgb(250, 204, 21), Freeze(Color.FromRgb(254, 240, 138)), Freeze(Color.FromArgb(54, 250, 204, 21))),
             "divine" => ("DIV", Color.FromRgb(192, 132, 252), Freeze(Color.FromRgb(233, 213, 255)), Freeze(Color.FromArgb(58, 192, 132, 252))),
             _ => ("NON", Color.FromRgb(148, 163, 184), Slate200, Freeze(Color.FromArgb(40, 148, 163, 184))),
-        };
-    }
-
-    public static (string label, SolidColorBrush fg, SolidColorBrush bg) PhysicalStyle(string phys)
-    {
-        return phys.ToLowerInvariant() switch
-        {
-            "crush" => ("CRUSH", Slate200, Freeze(Color.FromArgb(40, 148, 163, 184))),
-            "pierce" => ("PIERCE", Slate200, Freeze(Color.FromArgb(40, 148, 163, 184))),
-            _ => ("SLASH", Slate200, Freeze(Color.FromArgb(40, 148, 163, 184))),
         };
     }
 
@@ -312,60 +289,28 @@ public static class NornPalette
         return border;
     }
 
-    public static BitmapImage? LoadCachedImage(string? localPath, string? remoteUrl = null, Action? onRemoteLoaded = null)
+    public static BitmapImage? LoadCachedImage(string? path)
     {
-        string key = !string.IsNullOrEmpty(localPath) ? localPath : (remoteUrl ?? "");
-        if (string.IsNullOrEmpty(key)) return null;
-        if (ImageCache.TryGetValue(key, out var cached)) return cached;
-
+        if (string.IsNullOrEmpty(path)) return null;
+        if (ImageCache.TryGetValue(path, out var cached)) return cached;
+        BitmapImage? image = null;
         try
         {
-            if (!string.IsNullOrEmpty(localPath) && File.Exists(localPath))
+            if (File.Exists(path))
             {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.DecodePixelWidth = 220;
-                bmp.UriSource = new Uri(localPath, UriKind.Absolute);
-                bmp.EndInit();
-                bmp.Freeze();
-                ImageCache[key] = bmp;
-                return bmp;
-            }
-            if (!string.IsNullOrEmpty(remoteUrl) &&
-                remoteUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) &&
-                ImagePending.Add(key))
-            {
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        var bytes = await ImageHttp.GetByteArrayAsync(remoteUrl);
-                        using var ms = new MemoryStream(bytes);
-                        var bmp = new BitmapImage();
-                        bmp.BeginInit();
-                        bmp.CacheOption = BitmapCacheOption.OnLoad;
-                        bmp.DecodePixelWidth = 220;
-                        bmp.StreamSource = ms;
-                        bmp.EndInit();
-                        bmp.Freeze();
-                        ImageCache[key] = bmp;
-                        if (onRemoteLoaded != null)
-                        {
-                            Application.Current?.Dispatcher.BeginInvoke(onRemoteLoaded);
-                        }
-                    }
-                    catch
-                    {
-                        ImageCache[key] = null;
-                    }
-                });
+                image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.DecodePixelWidth = 220;
+                image.UriSource = new Uri(path, UriKind.Absolute);
+                image.EndInit();
+                image.Freeze();
             }
         }
         catch
         {
-            ImageCache[key] = null;
+            image = null; // damaged file: the card goes without it
         }
-        return null;
+        return ImageCache[path] = image;
     }
 }

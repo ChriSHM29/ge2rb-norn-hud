@@ -55,6 +55,7 @@ from craft_planner import CraftPlanner  # noqa: E402
 from goals import Goals  # noqa: E402
 from gear_art import GearArt  # noqa: E402
 from hunt_log import HuntLog, build_hunt  # noqa: E402
+from mission_gear import what_to_take  # noqa: E402
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
 from local_guard import LOCAL_ORIGIN, LocalOnly  # noqa: E402
@@ -231,7 +232,8 @@ class OverlayBridgeState:
         """Re-reads the storage every 1.5 s while something shows or follows it, and announces what is ready."""
         tab, planner_on = self.config.get("prepTab"), self.config["showPlanner"]
         following = planner_on and (self.config.get("plannerTarget") is not None or bool(self.goals))
-        if not following and not (tab in ("planner", "skills", "builds") and self.config[TAB_MODULE[tab]]):
+        briefing = tab == "mission" and not self.config["compact"]
+        if not following and not briefing and not (tab in ("planner", "skills", "builds") and self.config[TAB_MODULE[tab]]):
             return False
         now = time.monotonic()
         if now - self._stock_read_at < 1.5:
@@ -331,6 +333,8 @@ class OverlayBridgeState:
             public_dir=PUBLIC_DIR,
             blood_art_advice=self.blood_art_advice,
         )
+        targets = [self.aragami_by_id[i] for i in (active_mission or {}).get("targetIds") or [] if i in self.aragami_by_id]
+        briefing["take"] = what_to_take(self.gear, self.config["blade"], self.config["gun"], targets)
         return {
             "activeMissionId": self.active_mission_id,
             "detectionSource": self.detection_source,

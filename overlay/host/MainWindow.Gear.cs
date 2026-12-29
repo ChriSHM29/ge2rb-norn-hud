@@ -89,7 +89,7 @@ public partial class MainWindow
         });
 
         var alerts = st.Briefing?.ResistedAlerts;
-        if (alerts != null && alerts.Count > 0)
+        if (alerts != null && alerts.Count > 0 && st.Briefing?.Take == null) // otherwise "What to take" says it
         {
             ResistedAlertBorder.Visibility = Visibility.Visible;
             ResistedAlertDock.Children.Clear();

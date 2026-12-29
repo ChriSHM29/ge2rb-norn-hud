@@ -1,593 +1,230 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Shapes;
 
 namespace NornOverlayHost;
 
-// MISSION tab: briefing, loadout and where to hit; two columns when the panel is wide
+// MISSION tab: what to take from your gear and where to hit; two columns when the panel is wide
 public partial class MainWindow
 {
-    private void RenderPrepBody(TelemetryState st, bool ghostText, bool isNarrow, bool isWide)
+    private void RenderPrepBody(TelemetryState st, bool ghostText, bool isWide)
     {
         BodyScroll.Padding = new Thickness(11, 8, 11, 8);
         BodyStack.Children.Clear();
 
         var b = st.Briefing;
-        var m = b?.Mission;
-        if (b == null || m == null)
+        if (b?.Mission is not { } m)
         {
-            BodyStack.Children.Add(new NornText
-            {
-                Text = "Connecting to NORN tactical database...",
-                FontSize = NornType.Body,
-                Foreground = NornPalette.Muted(ghostText),
-                GhostOutline = ghostText,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 14, 0, 14),
-            });
+            BodyStack.Children.Add(PlannerText("Connecting to NORN tactical database...", NornPalette.Slate200, ghostText, wrap: true));
             return;
         }
 
-        // Left Column (Mission Header + Loadout) & Right Column (WHERE TO HIT)
-        var leftCol = new StackPanel();
-        var rightCol = new StackPanel();
-
-        leftCol.Children.Add(BuildMissionHeader(b, m, ghostText, isNarrow));
-
+        AddMissionHeader(b, m, ghostText);
         if (b.TotalTargets == 0)
         {
-            leftCol.Children.Add(new NornText
-            {
-                Text = "Training / cutscene mission — no Aragami combat dossier linked.",
-                FontSize = NornType.Body,
-                Foreground = NornPalette.Muted(ghostText),
-                GhostOutline = ghostText,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 10, 0, 10),
-            });
-            BodyStack.Children.Add(leftCol);
+            BodyStack.Children.Add(PlannerText("Training or cutscene mission, with no Aragami to study.", NornPalette.Slate200, ghostText, wrap: true));
             return;
         }
 
-        leftCol.Children.Add(BuildLoadout(b, ghostText, isWide));
-        AddWhereToHit(rightCol, st, b, ghostText);
-
-        // Responsive Reflow: 2 columns side-by-side when stretched wide (>= 480px)!
-        if (isWide)
-        {
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
-
-            Grid.SetColumn(leftCol, 0);
-            var midDivider = new Border
-            {
-                Width = 1,
-                Background = NornPalette.Divider,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            Grid.SetColumn(midDivider, 1);
-            Grid.SetColumn(rightCol, 2);
-
-            grid.Children.Add(leftCol);
-            grid.Children.Add(midDivider);
-            grid.Children.Add(rightCol);
-            BodyStack.Children.Add(grid);
-        }
-        else
-        {
-            BodyStack.Children.Add(leftCol);
-            BodyStack.Children.Add(new Border
-            {
-                Height = 1,
-                Background = NornPalette.Divider,
-                Margin = new Thickness(0, 0, 0, 7),
-            });
-            BodyStack.Children.Add(rightCol);
-        }
+        AddWhatToTake(st, b, ghostText);
+        AddElements(b, ghostText);
+        int split = BodyStack.Children.Count;
+        AddWhereToHit(st, b, ghostText);
+        if (isWide) SplitBody(split);
     }
 
-    private DockPanel BuildMissionHeader(BriefingData b, BriefingMission m, bool ghostText, bool isNarrow)
+    // Moves what comes after the split to a second column
+    private void SplitBody(int split)
     {
-        var mHeader = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 9) };
-        if (b.Flagship != null && !isNarrow)
-        {
-            var banner = BuildFlagshipCutIn(b.Flagship, RenderAll);
-            DockPanel.SetDock(banner, Dock.Right);
-            mHeader.Children.Add(banner);
-        }
-
-        var mInfo = new StackPanel { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        var metaSp = new WrapPanel();
-        metaSp.Children.Add(new NornText
-        {
-            Text = $"{m.RankLabel} {m.Category}",
-            Margin = new Thickness(0, 0, 10, 0),
-            FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
-            FontWeight = FontWeights.Bold,
-            Foreground = NornPalette.Slate200,
-            GhostOutline = ghostText,
-        });
-        if (m.IsSurvival)
-        {
-            metaSp.Children.Add(new NornText
-            {
-                Text = m.SurvivalPhase > 0 ? $"PHASE {m.SurvivalPhase}/{m.SurvivalTotal}" : $"{m.SurvivalTotal}P SURVIVAL",
-                FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
-                FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Slate200,
-                GhostOutline = ghostText,
-            });
-        }
-        mInfo.Children.Add(metaSp);
-        mInfo.Children.Add(new NornText
-        {
-            Text = m.Title,
-            FontFamily = NornPalette.FontDisplay,
-            FontSize = NornType.Hero,
-            FontWeight = FontWeights.Bold,
-            Foreground = NornPalette.White,
-            GhostOutline = ghostText,
-            Margin = new Thickness(0, 1, 0, 1),
-        });
-        mInfo.Children.Add(new NornText
-        {
-            Text = m.Field,
-            FontSize = NornType.Body,
-            Foreground = NornPalette.Muted(ghostText),
-            GhostOutline = ghostText,
-        });
-        mHeader.Children.Add(mInfo);
-        return mHeader;
+        var all = BodyStack.Children.Cast<UIElement>().ToList();
+        BodyStack.Children.Clear();
+        var grid = new Grid();
+        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(14), new GridLength(1, GridUnitType.Star) })
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        StackPanel left = new(), right = new();
+        for (int i = 0; i < all.Count; i++) (i < split ? left : right).Children.Add(all[i]);
+        Grid.SetColumn(right, 2);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        BodyStack.Children.Add(grid);
     }
 
-    // What to equip: elements to hit with, elements to guard from, damage types and Blood Art
-    private static Border BuildLoadout(BriefingData b, bool ghostText, bool isWide)
+    private void AddMissionHeader(BriefingData b, BriefingMission m, bool ghostText)
     {
-        var loadoutOuter = new Border
-        {
-            BorderBrush = NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)),
-            BorderThickness = new Thickness(2, 0, 0, 0),
-            Padding = new Thickness(9, 1, 0, 1),
-            Margin = new Thickness(0, 0, 0, isWide ? 0 : 9),
-        };
-        var loadoutStack = new StackPanel();
-
-        var weakWrap = new WrapPanel();
-        if (b.BestElements.Count > 0)
-        {
-            foreach (var rec in b.BestElements.Take(3))
-            {
-                var (_, _, fg, bg) = NornPalette.ElementStyle(rec.Element);
-                // How many of the mission's targets are weak to it, and how many resist it
-                string share = b.TotalTargets == 1 ? "" : (rec.Weak == b.TotalTargets ? " ALL" : $" {rec.Weak} of {b.TotalTargets}");
-                string resists = rec.Resist > 0 ? $" · {rec.Resist} {(rec.Resist == 1 ? "resists" : "resist")}" : "";
-                var pill = NornPalette.MakePill(
-                    $"{rec.Element}{share}{resists}",
-                    fg,
-                    bg,
-                    ghostText,
-                    fontSize: NornType.Small,
-                    padding: new Thickness(6, 1.5, 6, 1.5));
-                pill.Margin = new Thickness(0, 0, 5, 3);
-                pill.ToolTip = $"{rec.Weak} of {b.TotalTargets} targets are weak to {rec.Element}" + (rec.Resist > 0 ? $", {rec.Resist} resist it" : "");
-                weakWrap.Children.Add(pill);
-            }
-        }
-        else
-        {
-            weakWrap.Children.Add(new NornText
-            {
-                Text = "Non-Elemental",
-                FontSize = NornType.Body,
-                Foreground = NornPalette.Muted(ghostText),
-                GhostOutline = ghostText,
-            });
-        }
-        loadoutStack.Children.Add(LoadoutRow("WEAK", NornPalette.Emerald400, weakWrap, ghostText));
-
-        var defWrap = new WrapPanel();
-        if (b.Incoming.Count > 0)
-        {
-            foreach (var inc in b.Incoming)
-            {
-                var (code, _, fg, bg) = NornPalette.ElementStyle(inc.Element);
-                var pill = NornPalette.MakePill(code, fg, bg, ghostText, fontSize: NornType.Small, padding: new Thickness(6, 1.5, 6, 1.5));
-                pill.Margin = new Thickness(0, 0, 5, 3);
-                defWrap.Children.Add(pill);
-            }
-        }
-        else
-        {
-            defWrap.Children.Add(new NornText
-            {
-                Text = "Physical only",
-                FontSize = NornType.Body,
-                Foreground = NornPalette.Muted(ghostText),
-                GhostOutline = ghostText,
-            });
-        }
-        loadoutStack.Children.Add(LoadoutRow("DEF", NornPalette.Rose300, defWrap, ghostText));
-
-        var dmgWrap = new WrapPanel();
-        foreach (var pt in b.PhysicalTypes)
-        {
-            var (lbl, fg, bg) = NornPalette.PhysicalStyle(pt.Type);
-            var pill = NornPalette.MakePill(lbl, fg, bg, ghostText, fontSize: NornType.Small, padding: new Thickness(6, 1.5, 6, 1.5));
-            pill.Margin = new Thickness(0, 0, 5, 3);
-            dmgWrap.Children.Add(pill);
-        }
-        loadoutStack.Children.Add(LoadoutRow("DMG", NornPalette.Muted(ghostText), dmgWrap, ghostText));
-
-        // Recommended Blood Art
-        if (b.RecommendedArt != null)
-        {
-            var artSp = new StackPanel { Margin = new Thickness(0, 2, 0, 0) };
-            var artTop = new StackPanel { Orientation = Orientation.Horizontal };
-            artTop.Children.Add(new NornText
-            {
-                Text = $"★ {b.RecommendedArt.Name}",
-                FontSize = NornType.Body,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = NornPalette.CritGold,
-                GhostOutline = ghostText,
-            });
-            if (!string.IsNullOrEmpty(b.RecommendedArt.Role))
-            {
-                artTop.Children.Add(new NornText
-                {
-                    Text = $" · {b.RecommendedArt.Role}",
-                    FontFamily = NornPalette.FontMono,
-                    FontSize = NornType.Small,
-                    Foreground = NornPalette.Slate200,
-                    GhostOutline = ghostText,
-                    VerticalAlignment = VerticalAlignment.Bottom,
-                });
-            }
-            artSp.Children.Add(artTop);
-            if (!string.IsNullOrEmpty(b.RecommendedArt.Reason))
-            {
-                artSp.Children.Add(new NornText
-                {
-                    Text = b.RecommendedArt.Reason,
-                    FontSize = NornType.Small,
-                    Foreground = NornPalette.Muted(ghostText),
-                    GhostOutline = ghostText,
-                    Wrap = true,
-                    Margin = new Thickness(0, 1, 0, 0),
-                });
-            }
-            if (!string.IsNullOrEmpty(b.RecommendedArt.Unlock))
-            {
-                artSp.Children.Add(new NornText
-                {
-                    Text = b.RecommendedArt.Unlock,
-                    FontSize = NornType.Small,
-                    Foreground = NornPalette.Slate200,
-                    GhostOutline = ghostText,
-                    Wrap = true,
-                    Margin = new Thickness(0, 1, 0, 0),
-                });
-            }
-            loadoutStack.Children.Add(artSp);
-        }
-
-        loadoutOuter.Child = loadoutStack;
-        return loadoutOuter;
+        var title = PlannerText(m.Title, NornPalette.White, ghostText, NornType.Hero, true, wrap: true);
+        title.FontFamily = NornPalette.FontDisplay;
+        BodyStack.Children.Add(title);
+        string rank = int.TryParse(m.RankLabel.TrimStart('R'), out int n) ? $"Rank {n}" : "";
+        string phases = !m.IsSurvival || m.SurvivalTotal < 2 ? "" : m.SurvivalPhase > 0 ? $"phase {m.SurvivalPhase} of {m.SurvivalTotal}" : $"{m.SurvivalTotal} phases";
+        string targets = b.TotalTargets == 0 ? "" : b.TotalTargets == 1 ? "1 target" : $"{b.TotalTargets} targets";
+        BodyStack.Children.Add(PlannerText(string.Join(", ", new[] { $"{rank} {m.Category}".Trim(), phases, targets, m.Field }.Where(s => s != "")),
+            NornPalette.Muted(ghostText), ghostText, wrap: true));
     }
 
-    private static DockPanel LoadoutRow(string label, Brush color, WrapPanel pills, bool ghostText)
+    // "Variant Scythe" -> "scythe"
+    private static string ShortClass(string cls) => cls switch
     {
-        var row = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 5) };
-        var title = new NornText
+        "Variant Scythe" => "scythe",
+        "Charge Spear" => "spear",
+        "Boost Hammer" => "hammer",
+        _ => cls.ToLowerInvariant(),
+    };
+
+    private void AddWhatToTake(TelemetryState st, BriefingData b, bool ghostText)
+    {
+        var take = b.Take;
+        AddBuildTitle("What to take", take != null ? "from your storage" : "", ghostText);
+        if (take?.Blade is { } blade) AddTake(blade, st.Blade, take.Targets, false, ghostText);
+        if (take?.Gun is { } gun) AddTake(gun, st.Gun, take.Targets, true, ghostText);
+        if (take?.Blade == null && b.BestElements.FirstOrDefault() is { } best)
+            BodyStack.Children.Add(BuildTake($"{best.Element} works best", "", best.Element, ElementFit(best.Weak, best.Resist, b.TotalTargets), false, "Load your save to see which of your weapons to take", ghostText));
+
+        if (b.RecommendedArt is not { } art) return;
+        bool open = _openParts.Contains("mission:art");
+        StackPanel? details = null;
+        if (open && art.Reason != "")
         {
-            Text = label,
-            FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
-            FontWeight = FontWeights.Bold,
-            Foreground = color,
-            GhostOutline = ghostText,
-            Width = 42,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        DockPanel.SetDock(title, Dock.Left);
-        row.Children.Add(title);
-        row.Children.Add(pills);
+            details = new StackPanel();
+            details.Children.Add(PlannerText(art.Reason, NornPalette.Slate200, ghostText, wrap: true));
+        }
+        var row = BuildLine($"Blood Art: {art.Name}", art.Role, NornPalette.White, NornPalette.Muted(ghostText), details,
+            art.Reason == "" ? null : () => ToggleOpen("mission:art"), "Why this one", ghostText);
+        if (art.Unlock != "") ((StackPanel)row.Child).Children.Add(PlannerText(art.Unlock, NornPalette.Slate200, ghostText, wrap: true));
+        BodyStack.Children.Add(row);
+    }
+
+    private static string ElementFit(int weak, int resist, int targets)
+    {
+        string who = targets == 1 ? weak > 0 ? "The target is weak to it" : "" : weak > 0 ? $"{weak} of {targets} are weak to it" : "";
+        string not = resist == 0 ? "" : targets == 1 ? "The target resists it" : who == "" ? $"{resist} of {targets} resist it" : $"{resist} resist{(resist == 1 ? "s" : "")}";
+        string fit = string.Join(", ", new[] { who, not }.Where(s => s != ""));
+        return fit != "" ? fit : "No target is weak to it";
+    }
+
+    // The first choice and, when another one has a better element, that one too
+    private void AddTake(TakePick pick, string cls, int targets, bool gun, bool ghostText)
+    {
+        const string rule = "Compares attack and element, not skills. How much damage an element adds is not known, so it only decides between weapons with similar attack";
+        string About(TakeWeapon w) => !gun ? ElementFit(w.Weak, w.Resist, targets)
+            : w.Weak > 0 ? $"Best with {string.Join(" and ", w.Elements)} bullets. {ElementFit(w.Weak, w.Resist, targets)}"
+            : $"Use other bullets: no target is weak to {string.Join(" or ", w.Elements)}";
+        string Value(TakeWeapon w) => w.Elements.Count > 0 ? $"{w.Attack}, {string.Join(" and ", w.Elements)}" : $"{w.Attack}{(w.Type == "" ? "" : $" {w.Type}")}";
+
+        var best = pick.Best;
+        string why = best.Elements.Count > 0 ? About(best) : pick.Strongest ? $"Your strongest {ShortClass(cls)}, no element" : "No element";
+        if (pick.Worn is { } worn) why += $". Your {worn.Name} has {Value(worn)}";
+        string verb = best.Equipped ? "Keep" : "Take";
+        BodyStack.Children.Add(BuildTake($"{verb} {best.Name}", Value(best), best.Elements.FirstOrDefault() ?? "", why, !pick.Close, rule, ghostText));
+        if (pick.Other is { } other)
+            BodyStack.Children.Add(BuildTake($"Or {other.Name}", Value(other), other.Elements.FirstOrDefault() ?? "", About(other) + (pick.Close ? ". Too close to call" : ""), false, rule, ghostText));
+    }
+
+    private Border BuildTake(string title, string value, string element, string why, bool clear, string tip, bool ghostText)
+    {
+        var row = BuildPlace(title, value, why, new(), clear, null, tip, ghostText);
+        var line = (DockPanel)((StackPanel)row.Child).Children[0];
+        if (element != "") ((NornText)line.Children[0]).Foreground = NornPalette.ElementStyle(element).fg;
+        ((NornText)line.Children[1]).FontWeight = FontWeights.Bold;
+        ((NornText)((StackPanel)row.Child).Children[1]).Foreground = NornPalette.Slate200;
         return row;
     }
 
-    private void AddWhereToHit(StackPanel column, TelemetryState st, BriefingData b, bool ghostText)
+    // Elements to hit with and to guard from, and damage types
+    private void AddElements(BriefingData b, bool ghostText)
     {
-        var wthHeader = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 6) };
-        if (b.HiddenSmallCount > 0 || st.ShowSmallEnemies)
+        string guard = b.Incoming.Count == 0 ? "physical attacks only" : $"guard against {b.Incoming[0].Element}";
+        if (!AddFold("mission:elements", "Elements", guard, ghostText)) return;
+        void Row(string label, IEnumerable<string> parts)
         {
-            var smallBtn = SmallToggle(st, b, ghostText, new Thickness(6, 2, 6, 2));
-            DockPanel.SetDock(smallBtn, Dock.Right);
-            wthHeader.Children.Add(smallBtn);
+            string text = string.Join(", ", parts);
+            if (text != "") BodyStack.Children.Add(BuildPlace(label, "", text, new(), false, null, null, ghostText));
         }
-        wthHeader.Children.Add(new NornText
+        Row("Weak to", b.BestElements.Select(e => $"{e.Element} {e.Weak}{(e.Resist > 0 ? $" ({e.Resist} resist{(e.Resist == 1 ? "s" : "")})" : "")}"));
+        Row("They attack with", b.Incoming.Select(e => $"{e.Element} {e.Count}"));
+        Row("Damage that works", b.PhysicalTypes.Select(p => $"{p.Label} {p.Count}"));
+        BodyStack.Children.Add(PlannerText($"Out of {b.TotalTargets} target{(b.TotalTargets == 1 ? "" : "s")}", NornPalette.Muted(ghostText), ghostText));
+    }
+
+    private void AddWhereToHit(TelemetryState st, BriefingData b, bool ghostText)
+    {
+        // The numbers depend on the weapons: this is also the way to look at others
+        var title = BuildTitle("Where to hit", $"{ShortClass(st.Blade)}, then {ShortClass(st.Gun)} {(_gearOverrideOpen ? "▴" : "▾")}", ghostText);
+        BodyStack.Children.Add(Clickable(new Border { Background = Brushes.Transparent, Child = title, ToolTip = "The numbers are for these weapons. Click to look at others" }, () =>
         {
-            Text = $"WHERE TO HIT · {st.Blade.ToUpperInvariant()} + {st.Gun.ToUpperInvariant()}",
-            FontFamily = NornPalette.FontDisplay,
-            FontSize = NornType.Body,
-            FontWeight = FontWeights.Bold,
-            Foreground = NornPalette.Gold,
-            GhostOutline = ghostText,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        column.Children.Add(wthHeader);
+            _gearOverrideOpen = !_gearOverrideOpen;
+            BodyScroll.ScrollToTop();
+            RenderAll();
+        }));
 
         if (b.AllDefeatedInField)
         {
-            column.Children.Add(new NornText
-            {
-                Text = $"ALL TARGETS DEFEATED · {b.DefeatedCount} DOWN",
-                FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Body,
-                FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Emerald300,
-                GhostOutline = ghostText,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 8, 0, 6),
-            });
+            BodyStack.Children.Add(PlannerText($"All targets defeated, {b.DefeatedCount} down", NornPalette.Emerald300, ghostText, bold: true));
+            return;
         }
-        else
-        {
-            foreach (var t in b.Targets)
-            {
-                column.Children.Add(BuildPrepTargetRow(t, ghostText));
-            }
-        }
+        // In the field every one alive matters
+        AddList("targets", b.Targets, st.Field?.InField == true ? int.MaxValue : MaxPlaces, t => BuildPrepTarget(t, ghostText), ghostText);
+        if (b.HiddenSmallCount == 0 && !st.ShowSmallEnemies) return;
+        BodyStack.Children.Add(BuildButton(st.ShowSmallEnemies ? "Hide small ones" : $"+{b.HiddenSmallCount} small", false, "Show or hide small Aragami", ghostText,
+            () => _ = _client.PostConfigAsync(new { showSmallEnemies = !st.ShowSmallEnemies })));
     }
 
-    private static UIElement BuildFlagshipCutIn(BriefingFlagship f, Action onImageReady)
+    // Name and weaknesses, and the best part for the blade and the gun. A click shows the rest
+    private Border BuildPrepTarget(BriefingTarget t, bool ghostText)
     {
-        var (_, elColor, _, _) = NornPalette.ElementStyle(f.PrimaryElement);
-        var host = new Grid
-        {
-            Width = 128,
-            Height = 48,
-            Clip = new PathGeometry(new[]
-            {
-                new PathFigure(
-                    new Point(10, 0),
-                    new PathSegment[]
-                    {
-                        new LineSegment(new Point(128, 0), true),
-                        new LineSegment(new Point(128, 48), true),
-                        new LineSegment(new Point(0, 48), true),
-                        new LineSegment(new Point(0, 34), true),
-                    },
-                    closed: true),
-            }),
-        };
-
-        var grad = new LinearGradientBrush(Color.FromArgb(80, elColor.R, elColor.G, elColor.B), Color.FromRgb(13, 20, 31), 35);
-        grad.Freeze();
-        host.Children.Add(new Border { Background = grad });
-
-        var bmp = NornPalette.LoadCachedImage(f.ImagePath, f.ImageUrl, onImageReady);
-        if (bmp != null)
-        {
-            host.Children.Add(new Image
-            {
-                Source = bmp,
-                Stretch = Stretch.UniformToFill,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-        }
-
-        var vig = new LinearGradientBrush(Color.FromArgb(30, 7, 10, 16), Color.FromArgb(235, 7, 10, 16), 90);
-        vig.Freeze();
-        host.Children.Add(new Border { Background = vig });
-
-        var railGrad = new LinearGradientBrush(Color.FromRgb(203, 213, 225), elColor, 90);
-        railGrad.Freeze();
-        host.Children.Add(new Border
-        {
-            Width = 3,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Background = railGrad,
-        });
-
-        if (f.ExtraCount > 0)
-        {
-            var extra = NornPalette.MakePill(
-                $"+{f.ExtraCount}",
-                NornPalette.Slate200,
-                NornPalette.Freeze(Color.FromArgb(195, 0, 0, 0)),
-                ghostText: false,
-                fontSize: NornType.Small,
-                padding: new Thickness(4, 0.5, 4, 0.5));
-            extra.HorizontalAlignment = HorizontalAlignment.Right;
-            extra.VerticalAlignment = VerticalAlignment.Top;
-            extra.Margin = new Thickness(0, 2, 3, 0);
-            host.Children.Add(extra);
-        }
-
-        host.Children.Add(new NornText
-        {
-            Text = f.Name,
-            FontFamily = NornPalette.FontDisplay,
-            FontSize = NornType.Body,
-            FontWeight = FontWeights.Bold,
-            Foreground = NornPalette.White,
-            GhostOutline = true,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(8, 0, 6, 2),
-        });
-        return host;
-    }
-
-    private static UIElement BuildPrepTargetRow(BriefingTarget t, bool ghostText)
-    {
-        var railBrush = t.Enraged
-            ? NornPalette.Rose500
-            : (t.AutoSwitched ? NornPalette.Slate300 : NornPalette.Freeze(Color.FromArgb(155, 100, 116, 139)));
-
-        var outer = new Border
-        {
-            BorderBrush = railBrush,
-            BorderThickness = new Thickness(2, 0, 0, 0),
-            Background = t.Enraged ? NornPalette.Freeze(Color.FromArgb(26, 244, 63, 94)) : Brushes.Transparent,
-            Padding = new Thickness(9, 4, 4, 4),
-            Margin = new Thickness(0, 0, 0, 6),
-        };
+        string key = $"mission:{t.Key}";
+        bool open = _openParts.Contains(key);
         var sp = new StackPanel();
-        int bestPct = BestPct(t);
-
-        var top = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
-        var sizeState = new NornText
-        {
-            Text = $"{t.Size} · {t.StateUsed}",
-            FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
-            FontWeight = t.AutoSwitched ? FontWeights.Bold : FontWeights.Normal,
-            Foreground = t.AutoSwitched ? (t.Enraged ? NornPalette.Rose300 : NornPalette.Slate200) : NornPalette.Faint(ghostText),
-            GhostOutline = ghostText,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        DockPanel.SetDock(sizeState, Dock.Right);
-        top.Children.Add(sizeState);
-
-        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(new NornText
-        {
-            Text = t.Name,
-            FontFamily = NornPalette.FontDisplay,
-            FontSize = NornType.Title,
-            FontWeight = FontWeights.Bold,
-            Foreground = NornPalette.White,
-            GhostOutline = ghostText,
-            MaxWidth = 170,
-        });
-        if (!string.IsNullOrEmpty(t.InstanceTag))
-        {
-            var tg = NornPalette.MakePill(t.InstanceTag, NornPalette.Slate200, NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)), ghostText, NornType.Small);
-            tg.Margin = new Thickness(5, 0, 0, 0);
-            left.Children.Add(tg);
-        }
+        var top = new DockPanel();
+        var elements = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var w in t.Weaknesses.Take(3))
         {
-            var (code, _, fg, bg) = NornPalette.ElementStyle(w);
-            var wp = NornPalette.MakePill(code, fg, bg, ghostText, fontSize: NornType.Small, padding: new Thickness(5, 1, 5, 1));
-            wp.Margin = new Thickness(5, 0, 0, 0);
-            left.Children.Add(wp);
+            var (code, _, fg, _) = NornPalette.ElementStyle(w);
+            var text = PlannerText(Width / UiScale >= 360 ? w : code, fg, ghostText);
+            text.Margin = new Thickness(7, 0, 0, 0);
+            elements.Children.Add(text);
         }
-        top.Children.Add(left);
+        elements.Children.Add(PlannerText(open ? " ▴" : " ▾", NornPalette.Muted(ghostText), ghostText));
+        DockPanel.SetDock(elements, Dock.Right);
+        top.Children.Add(elements);
+        top.Children.Add(PlannerText(t.InstanceTag == "" ? t.Name : $"{t.Name} {t.InstanceTag}", NornPalette.White, ghostText, NornType.Lead, true, wrap: true));
         sp.Children.Add(top);
 
-        if (t.BladeHits.Count > 0)
+        int bestPct = BestPct(t);
+        string Spot(HitSpot h) => h.DmgPct.HasValue ? $"{h.Part} {h.DmgPct}%" : h.Part;
+        // The best place of all is the only gold one
+        NornText Hit(HitSpot h) => PlannerText(Spot(h), h.DmgPct == bestPct ? NornPalette.CritGold : NornPalette.Slate200, ghostText, wrap: true);
+        var hits = new DockPanel();
+        if (t.GunHits.FirstOrDefault() is { } gun)
         {
-            var bRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 3) };
-            var lbl = new NornText
-            {
-                Text = "BLADE",
-                FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
-                FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Slate300,
-                GhostOutline = ghostText,
-                Width = 42,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            DockPanel.SetDock(lbl, Dock.Left);
-            bRow.Children.Add(lbl);
-            var wrap = new WrapPanel();
-            foreach (var h in t.BladeHits.Take(3))
-            {
-                int pct = h.DmgPct ?? 0;
-                var bg = NornPalette.HitFill(pct, bestPct, ghostText);
-                var fg = NornPalette.HitColor(pct, bestPct);
-                string txt = h.DmgPct.HasValue ? $"{h.Part} {h.Type.ToUpperInvariant()} {h.DmgPct}%" : $"{h.Part} {h.Type.ToUpperInvariant()}";
-                var pill = NornPalette.MakePill(txt, fg, bg, ghostText, fontSize: NornType.Small, weight: pct >= 50 ? FontWeights.Bold : FontWeights.Normal);
-                pill.Margin = new Thickness(0, 0, 4, 2);
-                wrap.Children.Add(pill);
-            }
-            bRow.Children.Add(wrap);
-            sp.Children.Add(bRow);
+            var right = Hit(gun);
+            right.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(right, Dock.Right);
+            hits.Children.Add(right);
         }
+        hits.Children.Add(t.BladeHits.FirstOrDefault() is { } blade ? Hit(blade) : PlannerText("No data for this blade", NornPalette.Muted(ghostText), ghostText, wrap: true));
+        if (t.BladeHits.Count + t.GunHits.Count > 0 || t.Note == "") sp.Children.Add(hits); // the note already says there is no data
+        // Enraged or broken: the numbers are not the usual ones
+        if (t.AutoSwitched || t.Enraged)
+            sp.Children.Add(PlannerText(t.StateUsed, t.Enraged ? NornPalette.Rose300 : NornPalette.Slate200, ghostText, bold: true));
+        if (t.Note != "") sp.Children.Add(PlannerText(t.Note, NornPalette.Slate200, ghostText, wrap: true));
 
-        if (t.GunHits.Count > 0)
+        if (open)
         {
-            var gRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 3) };
-            var lbl = new NornText
+            void Add(string label, IEnumerable<string> parts)
             {
-                Text = "GUN",
-                FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
-                FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Slate300,
-                GhostOutline = ghostText,
-                Width = 42,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            DockPanel.SetDock(lbl, Dock.Left);
-            gRow.Children.Add(lbl);
-            var wrap = new WrapPanel();
-            foreach (var h in t.GunHits.Take(2))
-            {
-                int pct = h.DmgPct ?? 0;
-                var bg = NornPalette.HitFill(pct, bestPct, ghostText);
-                var fg = NornPalette.HitColor(pct, bestPct);
-                string txt = h.DmgPct.HasValue ? $"{h.Part} {h.Type.ToUpperInvariant()} {h.DmgPct}%" : $"{h.Part} {h.Type.ToUpperInvariant()}";
-                var pill = NornPalette.MakePill(txt, fg, bg, ghostText, fontSize: NornType.Small, weight: pct >= 50 ? FontWeights.Bold : FontWeights.Normal);
-                pill.Margin = new Thickness(0, 0, 4, 2);
-                wrap.Children.Add(pill);
+                string text = string.Join(", ", parts);
+                if (text != "") sp.Children.Add(PlannerText($"{label}: {text}", NornPalette.Slate200, ghostText, wrap: true));
             }
-            gRow.Children.Add(wrap);
-            sp.Children.Add(gRow);
+            string Full(HitSpot h) => $"{h.Part} {h.Type.ToLowerInvariant()}{(h.DmgPct.HasValue ? $" {h.DmgPct}%" : "")}";
+            Add("Blade", t.BladeHits.Select(Full));
+            Add("Gun", t.GunHits.Select(Full));
+            Add("Avoid", t.BladeAvoid.Select(Spot));
+            Add("Parts that break", t.Bonds);
+            Add("Size", new[] { t.Size });
         }
-
-        if (!string.IsNullOrEmpty(t.Note))
-        {
-            sp.Children.Add(new NornText
-            {
-                Text = t.Note,
-                FontSize = NornType.Small,
-                Foreground = NornPalette.Muted(ghostText),
-                GhostOutline = ghostText,
-                Wrap = true,
-                Margin = new Thickness(0, 0, 0, 3),
-            });
-        }
-
-        if (t.BladeAvoid.Count > 0 || t.Bonds.Count > 0)
-        {
-            var info = new WrapPanel { Margin = new Thickness(0, 1, 0, 0) };
-            if (t.BladeAvoid.Count > 0)
-            {
-                string avoidStr = string.Join(" · ", t.BladeAvoid.Select(x => $"{x.Part} {x.DmgPct}%"));
-                info.Children.Add(new NornText
-                {
-                    Text = $"AVOID {avoidStr}",
-                    FontFamily = NornPalette.FontMono,
-                    FontSize = NornType.Small,
-                    Foreground = NornPalette.Muted(ghostText),
-                    GhostOutline = ghostText,
-                    Margin = new Thickness(0, 0, 10, 0),
-                });
-            }
-            if (t.Bonds.Count > 0)
-            {
-                info.Children.Add(new NornText
-                {
-                    Text = $"BONDS {string.Join(" · ", t.Bonds)}",
-                    FontFamily = NornPalette.FontMono,
-                    FontSize = NornType.Small,
-                    Foreground = NornPalette.Slate200,
-                    GhostOutline = ghostText,
-                });
-            }
-            sp.Children.Add(info);
-        }
-
-        outer.Child = sp;
-        return outer;
+        var row = PlannerRow(sp, ghostText, () => ToggleOpen(key), open ? null : "Every part, what to avoid and what breaks");
+        row.Padding = new Thickness(9, 4, 9, 5);
+        if (t.Enraged) row.Background = NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 90 : 34), 244, 63, 94));
+        return row;
     }
 }

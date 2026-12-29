@@ -287,7 +287,9 @@ public partial class MainWindow : Window
             GhostHoverBar.Visibility = Visibility.Collapsed;
             bool onMission = st.PrepTab is not ("planner" or "skills" or "builds" or "hunts");
             bool welcome = !settings && (!st.Welcomed || _welcomeOpen);
-            GearSection.Visibility = onMission && !settings && !welcome ? Visibility.Visible : Visibility.Collapsed;
+            // Only when it says something the briefing does not: other weapons, another state, or a clash it could not check
+            bool gearLine = _gearOverrideOpen || !st.AutoEquip || st.StateMode != "Normal" || (st.Briefing?.Take == null && st.Briefing?.ResistedAlerts.Count > 0);
+            GearSection.Visibility = onMission && !settings && !welcome && gearLine ? Visibility.Visible : Visibility.Collapsed;
             FooterBorder.Visibility = isGhostStyle ? Visibility.Collapsed : Visibility.Visible;
             SettingsDrawer.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
             SearchDrawer.Visibility = _searchOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -326,7 +328,7 @@ public partial class MainWindow : Window
             else
             {
                 RenderGearSection(st, isGhostText, isNarrow);
-                RenderPrepBody(st, isGhostText, isNarrow, isWide);
+                RenderPrepBody(st, isGhostText, isWide);
             }
             RenderPrepDps(st, isGhostText, isNarrow);
             if (welcome) PrepDpsBar.Visibility = Visibility.Collapsed;

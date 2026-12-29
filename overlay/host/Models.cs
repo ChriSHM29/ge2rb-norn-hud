@@ -513,7 +513,7 @@ public sealed class CombatDps
 public sealed class BriefingData
 {
     public BriefingMission? Mission { get; set; }
-    public BriefingFlagship? Flagship { get; set; }
+    public WhatToTake? Take { get; set; }
     public List<ResistedAlert> ResistedAlerts { get; set; } = new();
     public List<ElementScore> BestElements { get; set; } = new();
     public List<IncomingThreat> Incoming { get; set; } = new();
@@ -539,15 +539,32 @@ public sealed class BriefingMission
     public int SurvivalTotal { get; set; }
 }
 
-public sealed class BriefingFlagship
+// What to take from your weapons, see mission_gear.py
+public sealed class WhatToTake
 {
-    public string Id { get; set; } = "";
+    public TakePick? Blade { get; set; }
+    public TakePick? Gun { get; set; }
+    public int Targets { get; set; }
+}
+
+public sealed class TakePick
+{
+    public TakeWeapon Best { get; set; } = new();
+    public TakeWeapon? Worn { get; set; } // what you wear, when it is another one
+    public TakeWeapon? Other { get; set; } // less attack, better element
+    public bool Strongest { get; set; }
+    public bool Close { get; set; } // too close to call
+}
+
+public sealed class TakeWeapon
+{
     public string Name { get; set; } = "";
-    public string Size { get; set; } = "";
-    public string PrimaryElement { get; set; } = "None";
-    public string ImagePath { get; set; } = "";
-    public string ImageUrl { get; set; } = "";
-    public int ExtraCount { get; set; }
+    public bool Equipped { get; set; }
+    public int Attack { get; set; }
+    public string Type { get; set; } = "";
+    public List<string> Elements { get; set; } = new();
+    public int Weak { get; set; }
+    public int Resist { get; set; }
 }
 
 public sealed class ResistedAlert
