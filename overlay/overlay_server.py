@@ -100,6 +100,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "hotkeys": {"edit": "F7", "combat": "F8", "lock": "F9", "hide": "F10"},
     "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds" | "hunts"
     "plannerTarget": None,     # item id of the gear being farmed
+    "plannerFor": None,        # piece the target is a step of
     "plannerNotified": None,   # target already announced as ready
     "goals": {},               # gear and skills marked as goals, see goals.py
     "welcomed": False,         # the first screen was answered; the DPS meter waits for it
@@ -248,6 +249,13 @@ class OverlayBridgeState:
     def _refresh_plan(self) -> bool:
         target = self.config.get("plannerTarget")
         plan = self.planner.plan(target, self.stock, self.stock_synced)
+        if plan:
+            final = self._planner_final(target)
+            plan["final"] = {"id": final, "name": self.planner.name(final)}
+            plan["line"] = self.planner.line(final, self.stock)
+            # An upgrade of it on another branch does not help: this line needs a new one
+            if final != target and any(p["id"] == target and p["state"] in ("next", "todo") for p in plan["line"]["pieces"]):
+                plan["ownedUpgrade"] = None
         alerts = []
         news = plan and plan["ready"] and not plan["owned"] and not plan["ownedUpgrade"]
         if news and self.config.get("plannerNotified") != target:
@@ -276,6 +284,15 @@ class OverlayBridgeState:
         self.planner_plan, self.goals_view = plan, view
         return changed
 
+    def _planner_final(self, target: int) -> int:
+        """The piece the target leads to: the one it was opened from, or the closest goal that needs it."""
+        chosen = self.config.get("plannerFor")
+        if isinstance(chosen, int) and chosen in self.planner.recipes:
+            return chosen
+        lines = {g: self.planner.line(g, self.stock) for g in list(self.goals.gear)}
+        needs = [g for g, line in lines.items() if any(p["id"] == target for p in line["pieces"])]
+        return min(needs, key=lambda g: lines[g]["left"]) if needs else target
+
     def mark_goal(self, goal: Any):
         if not isinstance(goal, dict):
             return
@@ -285,8 +302,9 @@ class OverlayBridgeState:
             self._read_storage()
             self._refresh_plan()
 
-    def set_planner_target(self, target: Any):
+    def set_planner_target(self, target: Any, final: Any = None):
         self.config["plannerTarget"] = target if target in self.planner.recipes else None
+        self.config["plannerFor"] = final if final in self.planner.recipes else None
         self.config["plannerNotified"] = None
         self._refresh_plan()
 
@@ -707,7 +725,7 @@ async def api_config(request: Request):
         state.apply_dps_switch()
         state._spoil_hunt()
     if "plannerTarget" in body:
-        state.set_planner_target(body["plannerTarget"])
+        state.set_planner_target(body["plannerTarget"], body.get("plannerFor"))
         changed = True
     if "goal" in body:
         await asyncio.to_thread(state.mark_goal, body["goal"])

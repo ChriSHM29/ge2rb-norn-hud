@@ -302,8 +302,10 @@ public partial class MainWindow
             BodyStack.Children.Add(wait);
         }
 
-        // Base weapon to upgrade
-        if (plan.Base != null)
+        RenderCraftLine(plan, ghostText);
+
+        // Base weapon to upgrade, when the line above does not show it
+        if (plan.Base != null && plan.Line?.Pieces.Any(p => p.Id == plan.Base.Id) != true)
         {
             var b = plan.Base;
             AddPlannerTitle("UPGRADE FROM", "", ghostText);

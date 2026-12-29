@@ -111,7 +111,7 @@ class Goals:
                     "steps": len(steps),
                     "nextId": steps[0] if steps else 0,
                     "nextName": self.planner.name(steps[0]) if steps else "",
-                    "fresh": bool(plan and plan["base"] is None and len(steps) > 1),  # starts a branch from zero
+                    "line": self.planner.line(item, stock),
                     "ready": bool(plan and plan["ready"]),
                     "doneCount": plan["doneCount"] if plan else 0,
                     "total": len(plan["materials"]) if plan else 0,

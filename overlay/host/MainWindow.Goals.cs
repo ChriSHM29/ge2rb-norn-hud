@@ -11,11 +11,12 @@ public partial class MainWindow
 
     private bool ShowingGoals(TelemetryState st) => _onGoals && st.Goals.Count > 0;
 
-    private void PlanCraft(int id)
+    // "final" is the piece it leads to, so the planner can show the whole line
+    private void PlanCraft(int id, int? final = null)
     {
         (_onGoals, _pickingCraft) = (false, false);
         BodyScroll.ScrollToTop();
-        _ = _client.PostConfigAsync(new { prepTab = "planner", plannerTarget = id });
+        _ = _client.PostConfigAsync(new { prepTab = "planner", plannerTarget = id, plannerFor = final });
     }
 
     private Border TogglePill(string label, bool on, string tip, bool ghostText, Action onClick)
@@ -49,7 +50,8 @@ public partial class MainWindow
         }
         if (!goals && !_pickingCraft && st.Planner != null)
         {
-            var keep = GoalPill("gear", new() { st.Planner.Id }, "Keeps it in your goals when you change the target", ghostText);
+            var keep = GoalPill("gear", new() { st.Planner.Final?.Id ?? st.Planner.Id },
+                $"Keeps {st.Planner.Final?.Name ?? st.Planner.Name} in your goals when you change the target", ghostText);
             keep.Margin = new Thickness(0, 0, 4, 5);
             bar.Children.Add(keep);
         }
@@ -78,15 +80,16 @@ public partial class MainWindow
             foreach (var gear in goals.Gear.OrderBy(g => g.Done).ThenBy(g => !g.Ready))
             {
                 string state = gear.Done ? "Yours ✓"
-                    : gear.Ready ? (gear.NextId == gear.Id ? "Ready to craft" : $"Ready to craft: {(gear.Fresh ? "a new " : "")}{gear.NextName}")
-                    : (gear.Steps > 1 ? $"{gear.Steps} crafts left · {(gear.Fresh ? "starts with a new" : "next")} {gear.NextName}" : "Last craft") + $" · materials {gear.DoneCount}/{gear.Total}";
+                    : gear.Ready ? (gear.NextId == gear.Id ? "Ready to craft" : $"Ready to craft: {(gear.Line?.Fresh == true ? "a new " : "")}{gear.NextName}")
+                    : (gear.Steps > 1 ? $"{gear.Steps} crafts left" : "Last craft") + $" · materials {gear.DoneCount}/{gear.Total}";
                 var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 sp.Children.Add(PlannerText(gear.Name, NornPalette.Slate100, ghostText, bold: true));
                 sp.Children.Add(PlannerText($"{gear.Kind} · R{gear.Rank}", muted, ghostText, NornType.Small));
                 sp.Children.Add(PlannerText(state, gear.Done || gear.Ready ? NornPalette.Emerald300 : NornPalette.Slate200, ghostText, NornType.Small, wrap: true));
                 if (!gear.Done) sp.Children.Add(ProgressBar(gear.DoneCount, gear.Total));
+                AddShortLine(sp, gear.Line, ghostText);
                 AddGoal("gear", gear.Id, GearTile(gear.Kind, gear.Elements, 34, ghostText), sp,
-                    gear.Done ? null : () => SetCraftTarget(gear.NextId), gear.Done ? null : "See its next craft and where to farm it");
+                    gear.Done ? null : () => PlanCraft(gear.NextId, gear.Id), gear.Done ? null : "See its next craft and where to farm it");
             }
         }
         if (goals.Skills.Count == 0) return;

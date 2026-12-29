@@ -118,7 +118,7 @@ public sealed class GearGoal
     public int Steps { get; set; }
     public int NextId { get; set; }
     public string NextName { get; set; } = "";
-    public bool Fresh { get; set; }
+    public CraftLine? Line { get; set; }
     public bool Ready { get; set; }
     public int DoneCount { get; set; }
     public int Total { get; set; }
@@ -142,6 +142,23 @@ public sealed class CraftAlert
     public string Kind { get; set; } = "";
 }
 
+/// <summary>Where a piece comes from: every upgrade from the first one to it.</summary>
+public sealed class CraftLine
+{
+    public List<LinePiece> Pieces { get; set; } = new();
+    public int Left { get; set; }
+    public bool Fresh { get; set; } // nothing you own leads to it, so its first piece is crafted new
+    public List<string> Branch { get; set; } = new(); // what you own that went another way
+}
+
+public sealed class LinePiece
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int Rank { get; set; }
+    public string State { get; set; } = ""; // past, yours, next, todo, or given: a story weapon you do not have
+}
+
 public sealed class CraftPlan
 {
     public int Id { get; set; }
@@ -158,6 +175,8 @@ public sealed class CraftPlan
     public bool Ready { get; set; }
     public int Price { get; set; }
     public CraftBase? Base { get; set; }
+    public BuildStep? Final { get; set; } // the piece this one leads to, or itself
+    public CraftLine? Line { get; set; }
     public List<CraftMaterial> Materials { get; set; } = new();
     public int DoneCount { get; set; }
     public List<FarmMission> Missions { get; set; } = new();
@@ -297,6 +316,7 @@ public sealed class BuildStep
 /// <summary>Upgrade of a piece you own, almost as good as the best one and with fewer crafts.</summary>
 public sealed class CloserPart
 {
+    public int Id { get; set; }
     public string Name { get; set; } = "";
     public string From { get; set; } = "";
     public int Steps { get; set; }
@@ -307,6 +327,7 @@ public sealed class FinalSlot
 {
     public string Slot { get; set; } = "";
     public BuildPart? Part { get; set; }
+    public CraftLine? Line { get; set; }
     public CloserPart? Closer { get; set; }
     public List<BuildStep> Steps { get; set; } = new(); // what is left to craft, in order; empty once it is yours
 }
@@ -348,6 +369,8 @@ public sealed class BuildResponse
 
 public sealed class SkillSource
 {
+    public int Id { get; set; }
+    public CraftLine? Line { get; set; }
     public string Name { get; set; } = "";
     public string Kind { get; set; } = "";
     public int Rank { get; set; }

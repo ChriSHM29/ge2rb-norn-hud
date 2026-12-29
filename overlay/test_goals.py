@@ -206,6 +206,34 @@ class FinalBuildTests(unittest.TestCase):
                 self.assertTrue(any(r["baseOwned"] for r in planner._routes(step, stock)), planner.name(item))
                 stock[step] = 1
 
+    def test_line_shows_where_a_piece_comes_from(self):
+        plasma, platinum, solar = (ID[n, "Gun"] for n in ("Apega Plasma", "Apega Platinum", "Apega Solar Core"))
+        look = lambda line: [(p["name"], p["state"]) for p in line["pieces"]]
+        line = planner.line(platinum, Counter({plasma: 1}))
+        self.assertEqual(look(line), [("Apega", "next"), ("Apega II", "todo"), ("Apega Silver", "todo"), ("Apega Platinum", "todo")])
+        self.assertEqual((line["left"], line["fresh"], line["branch"]), (4, True, ["Apega Plasma"]))
+        line = planner.line(solar, Counter({plasma: 1}))
+        self.assertEqual(look(line)[-3:], [("Apega Plasma", "yours"), ("Apega Solar", "next"), ("Apega Solar Core", "todo")])
+        self.assertEqual((line["left"], line["fresh"], line["branch"]), (2, False, []))
+        done = planner.line(solar, Counter({solar: 1}))
+        self.assertEqual((done["left"], look(done)[-1]), (0, ("Apega Solar Core", "yours")))
+        self.assertTrue(all(s == "past" for _, s in look(done)[:-1]))
+
+    def test_line_of_a_story_weapon_starts_at_the_one_you_are_given(self):
+        lunar = ID["Lunar Howl", "Blade"]
+        line = planner.line(lunar, Counter())
+        self.assertEqual([(p["name"], p["state"]) for p in line["pieces"]], [("Brutal Howl", "given"), ("Flashing Howl", "next"), ("Lunar Howl", "todo")])
+        given = line["pieces"][0]["id"]
+        self.assertEqual([p["state"] for p in planner.line(lunar, Counter({given: 1}))["pieces"]], ["yours", "next", "todo"])
+
+    def test_every_line_is_a_chain_of_upgrades(self):
+        for item in planner.gear:
+            pieces = [p["id"] for p in planner.line(item, Counter())["pieces"]]
+            if item in planner.recipes:
+                self.assertEqual(pieces[-1], item)
+            for base, up in zip(pieces, pieces[1:]):
+                self.assertIn(up, planner.upgrades[base], planner.name(item))
+
     def test_where_to_get_a_skill(self):
         rows = planner.where_to_get([MEDIC], Counter())
         self.assertTrue(rows and all(r["gives"][0]["level"] > 0 for r in rows))
@@ -253,6 +281,37 @@ class ServerTests(unittest.TestCase):
             state._read_storage()
             state._refresh_plan()
             self.assertEqual(state.planner_alert["seq"], 1)
+
+    def test_a_step_opened_from_a_goal_keeps_the_whole_line(self):
+        import overlay_server as srv
+
+        first, platinum = ID["Apega", "Gun"], ID["Apega Platinum", "Gun"]
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(srv, "CONFIG_PATH", Path(d) / "overlay_config.json"):
+                state = srv.OverlayBridgeState()
+            state.set_planner_target(first)
+            self.assertEqual(state.planner_plan["final"]["id"], first)
+            state.set_planner_target(first, platinum)
+            self.assertEqual((state.planner_plan["id"], state.planner_plan["final"]["name"]), (first, "Apega Platinum"))
+            state.set_planner_target(first)
+            with mock.patch.object(state, "_read_storage"):
+                state.mark_goal({"kind": "gear", "ids": [platinum], "on": True})
+            self.assertEqual(state.planner_plan["final"]["id"], platinum)
+
+    def test_a_new_first_piece_is_announced_with_its_upgrade_on_another_branch(self):
+        import overlay_server as srv
+
+        first, plasma, platinum = (ID[n, "Gun"] for n in ("Apega", "Apega Plasma", "Apega Platinum"))
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(srv, "CONFIG_PATH", Path(d) / "overlay_config.json"):
+                state = srv.OverlayBridgeState()
+            state.stock, state.stock_synced = Counter({plasma: 1}), True
+            state.set_planner_target(first, platinum)
+            state.stock = Counter({plasma: 1, **dict(planner.recipes[first][0]["mats"])})
+            state._refresh_plan()
+            self.assertEqual((state.planner_plan["ownedUpgrade"], state.planner_alert["name"]), (None, "Apega"))
+            state.set_planner_target(first)  # on its own it would be a step back
+            self.assertEqual(state.planner_plan["ownedUpgrade"], "Apega Plasma")
 
 
 if __name__ == "__main__":

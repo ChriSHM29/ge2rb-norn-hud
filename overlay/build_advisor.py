@@ -406,7 +406,15 @@ class BuildAdvisor:
             part, steps = self._part(p, weights, stock), self.planner.path_to(p["id"], stock) if p else []
             if part and steps:
                 part["plan"] = self.planner.plan(steps[0], stock)
-            slots.append({"slot": slot, "part": part, "steps": [{"id": i, "name": self.planner.name(i)} for i in steps], "closer": (closer or {}).get(k)})
+            slots.append(
+                {
+                    "slot": slot,
+                    "part": part,
+                    "steps": [{"id": i, "name": self.planner.name(i)} for i in steps],
+                    "line": self.planner.line(p["id"], stock) if p else None,
+                    "closer": (closer or {}).get(k),
+                }
+            )
         return {
             "slots": slots,
             "owned": sum(1 for s in slots if s["part"] and not s["steps"]),

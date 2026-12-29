@@ -176,8 +176,9 @@ public partial class MainWindow
         text.Children.Add(line);
         text.Children.Add(PlannerText($"{source.Kind} · R{source.Rank} · {string.Join(", ", source.Gives.Select(g => $"{g.Name} {g.Level}"))}",
             NornPalette.Slate200, ghostText, NornType.Small, wrap: true));
+        AddShortLine(text, source.Line, ghostText);
         dp.Children.Add(text);
-        return PlannerRow(dp, ghostText, !_state.ShowPlanner ? null : () => PlanCraft(source.NextId),
+        return PlannerRow(dp, ghostText, !_state.ShowPlanner ? null : () => PlanCraft(source.NextId, source.Id),
             _state.ShowPlanner ? "Open the first craft in the planner" : null);
     }
 

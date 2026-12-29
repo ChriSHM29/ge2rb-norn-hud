@@ -200,22 +200,22 @@ public partial class MainWindow
         {
             bool last = slot.Steps.Count == 1;
             var next = PlannerText(last ? $"Last craft · materials {plan.DoneCount}/{plan.Materials.Count}"
-                    : $"{slot.Steps.Count} crafts left · {(plan.Base == null ? "starts with a new" : "next")} {plan.Name} · materials {plan.DoneCount}/{plan.Materials.Count}",
+                    : $"{slot.Steps.Count} crafts left · materials {plan.DoneCount}/{plan.Materials.Count}",
                 NornPalette.Slate200, ghostText, NornType.Small, true, wrap: true);
             next.Margin = new Thickness(0, 6, 0, 0);
-            next.ToolTip = string.Join(" → ", slot.Steps.Select(s => s.Name));
             sp.Children.Add(next);
             sp.Children.Add(ProgressBar(plan.DoneCount, plan.Materials.Count));
+            AddShortLine(sp, slot.Line, ghostText);
         }
         if (slot.Closer is { } closer)
         {
             string text = $"Closer: {closer.Name}, {closer.Steps} craft{(closer.Steps == 1 ? "" : "s")} from your {closer.From}";
             var row = PlannerRow(PlannerText(text, NornPalette.Sky200, ghostText, NornType.Small, true, wrap: true), ghostText,
-                _state.ShowPlanner ? () => PlanCraft(closer.NextId) : null, "Almost as good for this build, and you already own its base");
+                _state.ShowPlanner ? () => PlanCraft(closer.NextId, closer.Id) : null, "Almost as good for this build, and you already own its base");
             row.Margin = new Thickness(0, 5, 0, 0);
             sp.Children.Add(row);
         }
-        return PortraitCard(sp, part.Image, part.Focus, ghostText, canPlan ? () => PlanCraft(slot.Steps[0].Id) : null,
+        return PortraitCard(sp, part.Image, part.Focus, ghostText, canPlan ? () => PlanCraft(slot.Steps[0].Id, part.Id) : null,
             canPlan ? "Open the next craft in the planner, with where to farm it" : null);
     }
 

@@ -78,20 +78,64 @@ class CraftPlanner:
         """Pieces to craft in order, ending in the item, from the closest one you own or can start from. Empty if owned."""
         if stock[item_id] or self.owned_upgrade(item_id, stock):
             return []
+        given = None  # way that starts from a story weapon you do not have
         seen, queue = {item_id}, [[item_id]]
         for path in queue:
             bases = [r.get("base") for r in self.recipes.get(path[0], [])]
             if None in bases or any(stock[b] for b in bases):
                 return path
+            if given is None and any(b not in self.recipes for b in bases):
+                given = path
             for base in bases:
                 if base in self.recipes and base not in seen:
                     seen.add(base)
                     queue.append([base, *path])
-        return [item_id]
+        return given or [item_id]
 
     def can_start(self, steps: list[int], stock: Counter) -> bool:
         """False for the few story weapons whose first version is given, not crafted, when you do not have it."""
         return not steps or any(r.get("base") is None or stock[r["base"]] for r in self.recipes[steps[0]])
+
+    def _origin(self, item_id: int) -> list[int]:
+        """The item and what it comes from, starting with the first piece of its line."""
+        if item_id not in self.recipes:
+            return [item_id]
+        path = self.path_to(item_id, Counter())
+        return path if self.can_start(path, Counter()) else [self.recipes[path[0]][0]["base"], *path]
+
+    def line(self, item_id: int, stock: Counter) -> dict:
+        """Every piece from the first one to the item, and what you own that left the line for another branch."""
+        steps, base = self.path_to(item_id, stock), None
+        if not steps:
+            past = self._origin(item_id)
+        else:
+            base = self._routes(steps[0], stock)[0]["base"]
+            past = [] if base is None else self._origin(base) if stock[base] else [base]
+        states = ["yours" if stock[i] else "past" for i in past] + ["next" if i == steps[0] else "todo" for i in steps]
+        if steps and past and not stock[base]:
+            states[0] = "given"
+        fresh = bool(steps) and base is None
+        return {
+            "pieces": [
+                {"id": i, "name": self.name(i), "rank": self.gear.get(i, (0, 0))[1], "state": state}
+                for i, state in zip([*past, *steps], states)
+            ],
+            "left": len(steps),
+            "fresh": fresh,  # nothing you own leads to it, so its first piece is crafted new
+            "branch": self._other_branch(steps, stock) if fresh else [],
+        }
+
+    def _other_branch(self, steps: list[int], stock: Counter) -> list[str]:
+        """Pieces you own that come from the line but cannot become its last piece."""
+        seen, queue, found = set(steps), list(steps[:-1]), []
+        for item in queue:
+            for up in self.upgrades.get(item, []):
+                if up not in seen:
+                    seen.add(up)
+                    queue.append(up)
+                    if stock[up]:
+                        found.append(self.name(up))
+        return found[:2]
 
     def _routes(self, item_id: int, stock: Counter) -> list[dict]:
         """Every way to make the item, most advanced first."""
@@ -305,6 +349,7 @@ class CraftPlanner:
                 **self.looks(i),
                 "steps": len(steps),
                 "nextId": steps[0],
+                "line": self.line(i, stock),
                 "ready": len(steps) == 1 and self.is_ready(i, stock),
                 "gives": [{"name": self.skills[w][0], "level": lv} for w, lv in zip(wanted, levels) if lv],
             }
