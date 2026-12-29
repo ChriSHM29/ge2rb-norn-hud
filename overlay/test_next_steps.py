@@ -57,7 +57,7 @@ class NextHuntTests(unittest.TestCase):
 
     def test_the_mission_that_ends_a_goal_and_helps_others_goes_first(self):
         first = next_hunts(planner, self.goals, Counter(), set())[0]
-        self.assertEqual((first["name"], sorted(first["goals"])), ("The Feast of Gluttons", ["Lykarion W", "Marchosias W", "Symbol of Dexterity"]))
+        self.assertEqual((first["name"], sorted(first["goals"])), ("Jackpot", ["Lykarion W", "Marchosias W", "Symbol of Dexterity"]))
         self.assertEqual((first["ends"][0]["goal"], first["ends"][0]["rate"], first["ends"][0]["final"]), ("Symbol of Dexterity", 100, True))
 
     def test_skipped_missions_give_way_to_the_next(self):

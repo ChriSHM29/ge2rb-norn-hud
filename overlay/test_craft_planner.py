@@ -249,6 +249,38 @@ class ArcStorageTests(unittest.TestCase):
         self.assertEqual(self.read((77, 200, 1, 50, 9)), [])
 
 
+class MissionDataTests(unittest.TestCase):
+    """The rewards and the rank of a mission belong to it, not to the one next to it in the game's table."""
+
+    root = Path(__file__).resolve().parent.parent
+    aragami = json.loads((root / "src/data/aragami.json").read_text(encoding="utf-8"))
+    missions = {m["id"]: m for m in json.loads((root / "src/data/missions.json").read_text(encoding="utf-8"))}
+
+    def test_materials_come_from_the_aragami_of_the_mission(self):
+        art = GearArt(self.aragami, list(self.missions.values()), self.root / "public")
+        family = {a["id"]: a["name"].split(" (")[0].replace("Fallen ", "") for a in self.aragami}
+        right = total = 0
+        for item, source in planner.sources.items():
+            owner = art.of_material(planner.name(item)).get("aragami", "").split(" (")[0].replace("Fallen ", "")
+            for index, _ in source.get("missions", []) if owner else []:
+                targets = {family.get(t) for t in self.missions.get(planner.missions[index][3], {}).get("targetIds", [])}
+                if targets:
+                    total += 1
+                    right += owner in targets
+        self.assertGreater(total, 3000)
+        self.assertGreater(right / total, 0.8)  # 0.26 when they were off by one
+
+    def test_what_a_real_hunt_brought(self):
+        thin_ice = next(k for k, m in enumerate(planner.missions) if m[3] == "m-082-thin-ice")
+        gives = {planner.name(i) for i, s in planner.sources.items() if thin_ice in dict(s.get("missions", []))}
+        self.assertTrue({"Angel Incisor", "Draconic Oil"} <= gives)
+        self.assertFalse({n for n in gives if n.startswith("Mars")})
+
+    def test_ranks(self):
+        pairs = [(m[1], self.missions[m[3]]["rank"]) for m in planner.missions if m[3] and self.missions[m[3]]["rank"]]
+        self.assertGreater(sum(a == b for a, b in pairs) / len(pairs), 0.95)
+
+
 class ArtTests(unittest.TestCase):
     root = Path(__file__).resolve().parent.parent
     aragami = json.loads((root / "src/data/aragami.json").read_text(encoding="utf-8"))

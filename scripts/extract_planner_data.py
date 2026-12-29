@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "overlay"))
 import ge2rb_reader as gr  # noqa: E402
 
 KINDS = {14: "Blade", 15: "Gun", 16: "Shield", 17: "Unit", 12: "Top", 13: "Bottom"}
-MAX_MISSIONS = 8  # best missions kept per material
+MAX_MISSIONS = 20  # best missions kept per material
 
 
 class Memory:
@@ -152,20 +152,27 @@ def read_upgrades(mem: Memory) -> list:
 
 
 def read_missions(mem: Memory) -> list:
-    """312-byte rows: name offset at 0, rank at +26, 32 reward ids at +48 and their rates at +112."""
+    """
+    One row every 312 bytes, with the name last: rank at -286 of it, 32 reward ids at -264, their rates at -200 and
+    what each one asks for at -168 (0: nothing). Read as if the name came first, every mission gets the rank and the
+    rewards of the next one. Tickets have a high rate, but ask for something not known, so they are left out.
+    """
     for addr in mem.find(b"\x11\x00Basic Training 1\0"):
         data = mem.container(addr)
         if not data:
             continue
-        first = data.find(struct.pack("<I", data.find(b"\x11\x00Basic Training 1\0")))
-        rows, row = [], first
-        while 0 <= row and row + 312 <= len(data) and 1 <= data[row + 26] <= 15:
-            name = text_at(data, struct.unpack_from("<I", data, row)[0])
+        at = data.find(struct.pack("<I", data.find(b"\x11\x00Basic Training 1\0")))
+        rows = []
+        while 286 <= at and at + 4 <= len(data) and 1 <= data[at - 286] <= 15:
+            name = text_at(data, struct.unpack_from("<I", data, at)[0])
             if not name:
                 break
-            ids = struct.unpack_from("<32H", data, row + 48)
-            rows.append((name, data[row + 26], [(x, data[row + 112 + i]) for i, x in enumerate(ids) if 0 < x < 0x8000]))
-            row += 312
+            ids = struct.unpack_from("<32H", data, at - 264)
+            slots = [(data[at - 168 + i] > 0, x, data[at - 200 + i]) for i, x in enumerate(ids) if 0 < x < 0x8000 and data[at - 168 + i] < 10]
+            free = {x for asks, x, _ in slots if not asks}
+            # The rate without conditions; the other one only for what has no better
+            rows.append((name, data[at - 286], [(x, rate) for asks, x, rate in slots if not asks or x not in free]))
+            at += 312
         if len(rows) > 500:
             return rows
     raise SystemExit("Mission table not found")
