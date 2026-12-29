@@ -206,6 +206,23 @@ class FinalBuildTests(unittest.TestCase):
                 self.assertTrue(any(r["baseOwned"] for r in planner._routes(step, stock)), planner.name(item))
                 stock[step] = 1
 
+    def test_key_skills_say_how_the_final_set_gets_them(self):
+        for build in BUILDS:
+            final, out = self.final(build, blade="Variant Scythe", gun="Sniper")
+            pieces = {s["part"]["id"]: s for s in final["slots"] if s["part"]}
+            for skill in out["skills"]:
+                source = skill["source"]
+                self.assertEqual(source is not None, skill["final"] > 0, (build, skill["name"]))
+                if source and source["kind"] == "craft":
+                    self.assertIn(skill["name"], [h["name"] for h in pieces[source["id"]]["part"]["helps"]])
+                    self.assertEqual((source["steps"], source["nextId"]), (len(pieces[source["id"]]["steps"]), pieces[source["id"]]["steps"][0]["id"]))
+                elif source:
+                    self.assertIn(source["id"], [i["id"] for i in final["installs"]])
+        # A piece of the set that you own already is not a craft
+        blade = next(s["part"]["id"] for s in self.final("melee")[0]["slots"] if s["slot"] == "BLADE")
+        kinds = {s["source"]["kind"] for s in self.final("melee", Counter({blade: 1}))[1]["skills"] if s["source"] and s["source"]["id"] == blade}
+        self.assertEqual(kinds, {"own"})
+
     def test_line_shows_where_a_piece_comes_from(self):
         plasma, platinum, solar = (ID[n, "Gun"] for n in ("Apega Plasma", "Apega Platinum", "Apega Solar Core"))
         look = lambda line: [(p["name"], p["state"]) for p in line["pieces"]]

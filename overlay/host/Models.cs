@@ -267,8 +267,21 @@ public sealed class BuildInfo
     public string Text { get; set; } = "";
 }
 
+/// <summary>How the end-game set gets a skill: "own" and "craft" come with a piece, "install" goes on one.</summary>
+public sealed class SkillOrigin
+{
+    public string Kind { get; set; } = "";
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Slot { get; set; } = "";
+    public int Steps { get; set; }
+    public int NextId { get; set; }
+}
+
 public sealed class BuildSkill
 {
+    public int Id { get; set; }
+    public SkillOrigin? Source { get; set; }
     public string Name { get; set; } = "";
     public string Text { get; set; } = "";
     public int Now { get; set; }
@@ -338,7 +351,6 @@ public sealed class FinalBuild
     public int Owned { get; set; }
     public int Total { get; set; }
     public List<SkillInstall> Installs { get; set; } = new();
-    public List<string> Missing { get; set; } = new(); // key skills the finished set still lacks
 }
 
 public sealed class SkillInstall

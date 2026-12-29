@@ -244,7 +244,9 @@ class BuildAdvisor:
 
         final = self._final_set((build_id, blade, gun, element), build, weights, allowed)
         if not gear:
-            return {**head, "skills": self._levels(weights, [], [], self._installed(final, weights)[0]), "slots": [], "final": self._final_view(final, weights, stock, gear, build_id)}
+            view = self._final_view(final, weights, stock, gear, build_id)
+            skills = self._levels(weights, [], [], self._installed(final, weights)[0])
+            return {**head, "skills": self._with_sources(skills, final, view), "slots": [], "final": view}
 
         max_rank = max(g["rank"] for g in gear) + 1
         owned = [self._candidate({**g, "key": f"o{g['slot']}"}, build, max_rank) for g in gear if allowed(g)]
@@ -265,10 +267,12 @@ class BuildAdvisor:
                 break
 
         places = planner.places(gear)
+        view = self._final_view(final, weights, stock, gear, build_id, self._closer(final, build, weights, stock, allowed))
+        skills = self._levels(weights, now, goal, self._installed(final, weights)[0])
 
         return {
             **head,
-            "skills": self._levels(weights, now, goal, self._installed(final, weights)[0]),
+            "skills": self._with_sources(skills, final, view),
             "slots": [
                 {
                     "slot": name,
@@ -277,7 +281,7 @@ class BuildAdvisor:
                 }
                 for i, (name, _) in enumerate(SLOTS)
             ],
-            "final": self._final_view(final, weights, stock, gear, build_id, self._closer(final, build, weights, stock, allowed)),
+            "final": view,
         }
 
     def _part(self, p: dict | None, weights: dict[int, float], stock: Counter, places: dict | None = None) -> dict | None:
@@ -317,6 +321,24 @@ class BuildAdvisor:
             name, text, _ = self.planner.skills[skill]
             out.append({"id": skill, "name": name, "text": text, "now": level(now, e), "goal": level(goal, e), "final": level(final, e)})
         return out
+
+    def _with_sources(self, skills: list[dict], final: list, view: dict) -> list[dict]:
+        """Adds how the end-game set gets each skill: a piece that comes with it, or one to install."""
+        for skill in skills:
+            effect = self.effect_of[skill["name"]]
+            pieces = [(p["effects"][effect], -len(s["steps"]), k) for k, (p, s) in enumerate(zip(final, view["slots"])) if p]
+            level, steps, k = max(pieces, default=(0, 0, 0))
+            install = next((i for i in view["installs"] if self.planner.effects([(i["id"], 10)])[effect] > 0), None)
+            skill["source"] = None
+            if level >= 5 or (level > 0 and not install):
+                path = view["slots"][k]["steps"]
+                skill["source"] = {
+                    "kind": "craft" if path else "own", "id": final[k]["id"], "name": final[k]["name"],
+                    "slot": SLOTS[k][0], "steps": -steps, "nextId": path[0]["id"] if path else 0,
+                }  # fmt: skip
+            elif install:
+                skill["source"] = {"kind": "install", "id": install["id"], "name": install["name"], "slot": install["slot"], "steps": 0, "nextId": 0}
+        return skills
 
     def _installed(self, final: list, weights: dict[int, float], extras: tuple = ()) -> tuple[list, list[dict]]:
         """
@@ -400,7 +422,7 @@ class BuildAdvisor:
         self, final: list, weights: dict[int, float], stock: Counter, gear: list[dict], build_id: str, closer: dict | None = None
     ) -> dict:
         planner = self.planner
-        done, changes = self._installed(final, weights, (*STYLE_EXTRAS[build_id], *EXTRAS))
+        _, changes = self._installed(final, weights, (*STYLE_EXTRAS[build_id], *EXTRAS))
         slots = []
         for k, ((slot, _), p) in enumerate(zip(SLOTS, final)):
             part, steps = self._part(p, weights, stock), self.planner.path_to(p["id"], stock) if p else []
@@ -430,5 +452,4 @@ class BuildAdvisor:
                 }
                 for c in changes
             ],
-            "missing": [s["name"] for s in self._levels(weights, [], [], done) if s["final"] < 5],
         }

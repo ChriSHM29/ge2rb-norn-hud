@@ -101,12 +101,7 @@ public partial class MainWindow
             sp.Children.Add(PlannerText(skill.Level == 0 ? "Not on any of your God Arcs yet"
                     : $"Lv{skill.Level} on {skill.Best}" + (skill.Count > 1 ? $" and {skill.Count - 1} more" : ""),
                 skill.Level > 0 ? NornPalette.Emerald300 : NornPalette.Slate200, ghostText, NornType.Small, wrap: true));
-            AddGoal("skills", skill.Id, null, sp, !_state.ShowSkills ? null : () =>
-            {
-                _wantedSkills.Clear();
-                _wantedSkills.Add(skill.Id);
-                OpenPrepTab("skills");
-            }, _state.ShowSkills ? "See which God Arcs have it and where to get it" : skill.Text);
+            AddGoal("skills", skill.Id, null, sp, !_state.ShowSkills ? null : () => OpenSkill(skill.Id), _state.ShowSkills ? "See which God Arcs have it and where to get it" : skill.Text);
         }
 
         void AddGoal(string kind, int id, UIElement? tile, UIElement text, Action? open, string? tip)

@@ -160,7 +160,7 @@ public partial class MainWindow
         for (int i = 1; i <= 10; i++)
         {
             var color = i <= Math.Min(now, goal) ? Color.FromRgb(52, 211, 153)
-                : i <= goal ? Color.FromArgb(120, 110, 231, 183)
+                : i <= goal ? Color.FromRgb(56, 189, 248)
                 : i <= now ? Color.FromArgb(150, 244, 63, 94)
                 : Color.FromArgb(70, 148, 163, 184);
             bar.Children.Add(new Border

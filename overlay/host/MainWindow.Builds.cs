@@ -97,12 +97,7 @@ public partial class MainWindow
             BodyStack.Children.Add(PlannerText("Nothing within your reach is clearly better.", muted, ghostText, wrap: true));
         foreach (var slot in goals) BodyStack.Children.Add(BuildCraftGoal(slot, ghostText));
 
-        AddPlannerTitle("KEY SKILLS", goals.Count > 0 ? "now → after crafting" : "level", ghostText);
-        foreach (var skill in r.Skills.Where(s => s.Now > 0 || s.Goal > 0))
-            BodyStack.Children.Add(BuildSkillLevel(skill, skill.Now, skill.Goal, ghostText));
-        var none = r.Skills.Where(s => s.Now <= 0 && s.Goal <= 0).Select(s => s.Name).ToList();
-        if (none.Count > 0)
-            BodyStack.Children.Add(PlannerText("Not covered: " + string.Join(", ", none), muted, ghostText, NornType.Small, wrap: true));
+        RenderKeySkills(r.Skills, s => s.Now, s => s.Goal, false, ghostText);
 
         static string Any(string? value, string any) => string.IsNullOrEmpty(value) ? any : value;
         static string Next(string[] options, string? current)
@@ -153,11 +148,7 @@ public partial class MainWindow
             foreach (var skill in needed) BodyStack.Children.Add(BuildInstall(skill, ghostText));
         }
 
-        AddPlannerTitle("KEY SKILLS", r.Slots.Count > 0 ? "now → end game" : "end game", ghostText);
-        foreach (var skill in r.Skills.Where(s => s.Final > 0))
-            BodyStack.Children.Add(BuildSkillLevel(skill, r.Slots.Count > 0 ? skill.Now : skill.Final, skill.Final, ghostText));
-        if (final.Missing.Count > 0)
-            BodyStack.Children.Add(PlannerText($"Not reached: {string.Join(", ", final.Missing)}", muted, ghostText, NornType.Small, wrap: true));
+        RenderKeySkills(r.Skills, s => r.Slots.Count > 0 ? s.Now : s.Final, s => s.Final, true, ghostText);
 
         var extras = final.Installs.Where(s => s.Extra).ToList();
         if (extras.Count == 0) return;
@@ -180,12 +171,7 @@ public partial class MainWindow
         AddSkillContents(sp, new GearSkill { Contains = skill.Contains, Lowers = skill.Lowers }, 0, ghostText);
         sp.Children.Add(PlannerText((skill.Replaces == "" ? "Free slot" : $"Over {skill.Replaces}") + (skill.OnGear ? "" : " · only on Abandoned God Arcs"),
             NornPalette.Slate200, ghostText, NornType.Small, wrap: true));
-        return PlannerRow(sp, ghostText, !_state.ShowSkills ? null : () =>
-        {
-            _wantedSkills.Clear();
-            _wantedSkills.Add(skill.Id);
-            OpenPrepTab("skills");
-        }, _state.ShowSkills ? "See which of your God Arcs have it" : skill.Text);
+        return PlannerRow(sp, ghostText, !_state.ShowSkills ? null : () => OpenSkill(skill.Id), _state.ShowSkills ? "See which of your God Arcs have it" : skill.Text);
     }
 
     private Border BuildFinalPart(FinalSlot slot, BuildPart part, bool ghostText)
@@ -223,7 +209,8 @@ public partial class MainWindow
     {
         var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 7), ToolTip = skill.Text };
         var line = new DockPanel();
-        var value = PlannerText(to != from ? $"{from} → {to}" : $"{from}", NornPalette.White, ghostText, NornType.Small, true, true);
+        var value = PlannerText(to != from ? $"{to - from:+0;−0} · {from} → {to}" : $"{from}",
+            to > from ? NornPalette.Sky200 : to < from ? NornPalette.Rose300 : NornPalette.White, ghostText, NornType.Small, true, true);
         DockPanel.SetDock(value, Dock.Right);
         line.Children.Add(value);
         line.Children.Add(PlannerText(skill.Name, NornPalette.Slate100, ghostText));
