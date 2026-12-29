@@ -25,6 +25,7 @@ GUN_PROFILES = {
 
 COMBAT_ELEMENTS = ["Blaze", "Freeze", "Spark", "Divine"]
 TYPE_LABEL = {"Sunder": "Slash", "Crush": "Crush", "Pierce": "Pierce"}
+FRAGILE = {"golden-gboro-gboro"}  # its parts break about 100 times easier than those of others its size
 SIZE_PRIORITY = {"Large": 4, "God Arc Soldier": 3, "Medium": 2, "Small": 1}
 
 
@@ -39,6 +40,7 @@ def get_flagship_target(targets: list[dict]) -> Optional[dict]:
         targets,
         key=lambda a: (
             SIZE_PRIORITY.get(a.get("size", ""), 0),
+            a["id"] not in FRAGILE,
             1 if ("Deusphage" in a.get("tags", []) or "Psion" in a.get("tags", [])) else 0,
             a.get("minRank") or 0,
         ),
@@ -613,6 +615,7 @@ def compute_overlay_briefing(
         targets,
         key=lambda a: (
             SIZE_PRIORITY.get(a.get("size", ""), 0),
+            a["id"] not in FRAGILE,
             1 if ("Deusphage" in a.get("tags", []) or "Psion" in a.get("tags", [])) else 0,
         ),
         reverse=True,

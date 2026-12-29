@@ -19,6 +19,8 @@ export interface BloodArtRecommendation {
 const COMBAT_ELEMENTS: ElementType[] = ['Blaze', 'Freeze', 'Spark', 'Divine'];
 const PHYS_TYPES: PhysicalType[] = ['Sunder', 'Crush', 'Pierce'];
 
+// Its parts break about 100 times easier than those of others its size
+const FRAGILE = ['golden-gboro-gboro'];
 const SIZE_PRIORITY: Record<Aragami['size'], number> = {
   Large: 4,
   'God Arc Soldier': 3,
@@ -40,6 +42,8 @@ export function getFlagshipTarget(
   return [...targets].sort((a, b) => {
     const sizeDiff = (SIZE_PRIORITY[b.size] || 0) - (SIZE_PRIORITY[a.size] || 0);
     if (sizeDiff !== 0) return sizeDiff;
+    const fragileDiff = Number(FRAGILE.includes(a.id)) - Number(FRAGILE.includes(b.id));
+    if (fragileDiff !== 0) return fragileDiff;
     const aBoss = a.tags.includes('Deusphage') || a.tags.includes('Psion') ? 1 : 0;
     const bBoss = b.tags.includes('Deusphage') || b.tags.includes('Psion') ? 1 : 0;
     if (bBoss !== aBoss) return bBoss - aBoss;

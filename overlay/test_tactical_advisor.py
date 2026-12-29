@@ -105,6 +105,20 @@ class HitGuideTests(unittest.TestCase):
             if a["id"] != "magna-gawain":
                 self.assertEqual(found, parts, a["name"])
 
+    def test_real_hunt_with_a_ravana(self):
+        """Part names and order of breaks as the game gave them in The Golden Axe."""
+        broken, seen = [], []
+        for part in (None, "Head", "Front Leg", "Torso"):
+            broken += [part] if part else []
+            g = ta.compute_weapon_hit_guide(
+                ARAGAMI["ravana"], "Boost Hammer", "Sniper", bonds=bonds("Head", "Front Leg", "Torso", broken=broken)
+            )
+            seen.append([(h["part"], h["dmgPct"]) for h in g["bladeHits"]])
+        self.assertEqual(seen[0], [("Head", 80)])
+        self.assertEqual(seen[1], [("Head", 85)])
+        self.assertEqual(seen[2], [("Head", 85), ("Front Legs", 60)])
+        self.assertEqual(seen[3], [("Head", 85), ("Front Legs", 60), ("Torso", 50)])
+
     def test_unknown_bond_keeps_the_intact_numbers(self):
         table = ARAGAMI["hannibal"]["hitzoneStates"][0]
         self.assertEqual(ta.broken_parts(table, bonds("Head", "Whatever", "Gauntlet", "Scales", broken=["Whatever"])), set())
@@ -144,6 +158,10 @@ class BloodArtTests(unittest.TestCase):
 
     def test_the_largest_enemy_decides(self):
         self.assertEqual(ta.get_flagship_target([ARAGAMI["sekhmet"], ARAGAMI["quadriga"]])["id"], "quadriga")
+
+    def test_a_fragile_enemy_does_not_decide_over_one_its_size(self):
+        self.assertEqual(ta.get_flagship_target([ARAGAMI["golden-gboro-gboro"], ARAGAMI["ravana"]])["id"], "ravana")
+        self.assertEqual(ta.get_flagship_target([ARAGAMI["ogretail"], ARAGAMI["golden-gboro-gboro"]])["id"], "golden-gboro-gboro")
 
     def test_only_healing_blood_arts_say_they_heal(self):
         for rules in ADVICE["blades"].values():
