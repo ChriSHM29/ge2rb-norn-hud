@@ -34,6 +34,7 @@ public partial class MainWindow
         _ = _client.PostConfigAsync(new { prepTab });
         if (prepTab == "skills") _ = SearchSkillsAsync();
         if (prepTab == "builds") _ = LoadBuildAsync();
+        if (prepTab == "hunts") _ = LoadHuntsAsync();
     }
 
     private void SetCraftTarget(int? plannerTarget)
@@ -48,14 +49,16 @@ public partial class MainWindow
 
     private void RenderPrepTabs(TelemetryState st, bool ghostText)
     {
-        PrepTabsBar.Visibility = st.ShowPlanner || st.ShowSkills || st.ShowBuilds ? Visibility.Visible : Visibility.Collapsed;
+        PrepTabsBar.Visibility = st.ShowPlanner || st.ShowSkills || st.ShowBuilds || st.ShowHunts ? Visibility.Visible : Visibility.Collapsed;
         PrepTabs.Children.Clear();
+        PrepTabs.ColumnDefinitions.Clear();
         bool planning = st.PrepTab == "planner", onSkills = st.PrepTab == "skills";
-        AddTab("MISSION", "mission", !planning && !onSkills && st.PrepTab != "builds", "Weak points and loadout for the current mission");
+        AddTab("MISSION", "mission", !planning && !onSkills && st.PrepTab is not ("builds" or "hunts"), "Weak points and loadout for the current mission");
         if (st.ShowPlanner) AddTab(st.Planner?.Ready == true ? "PLANNER ✓" : "PLANNER", "planner", planning,
             "Pick gear to craft: what you have, what is missing and where to farm it");
         if (st.ShowSkills) AddTab("SKILLS", "skills", onSkills, "Find which of your God Arcs have the skills you want");
         if (st.ShowBuilds) AddTab("BUILDS", "builds", st.PrepTab == "builds", "Best set for a play style: what to wear now and what to craft next");
+        if (st.ShowHunts) AddTab("HUNTS", "hunts", st.PrepTab == "hunts", "Damage of your past hunts, compared with your best");
         SkillSearchPanel.Visibility = onSkills ? Visibility.Visible : Visibility.Collapsed;
         if (onSkills) RenderSkillKinds(ghostText);
 
@@ -80,6 +83,9 @@ public partial class MainWindow
             ((NornText)tab.Child).HorizontalAlignment = HorizontalAlignment.Center;
             tab.Margin = new Thickness(2, 0, 2, 0);
             tab.Padding = new Thickness(2, 2.5, 2, 2.5);
+            // As wide as their text needs, so five fit in the narrowest panel
+            Grid.SetColumn(tab, PrepTabs.Children.Count);
+            PrepTabs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(label.Length + 2, GridUnitType.Star) });
             PrepTabs.Children.Add(tab);
         }
     }

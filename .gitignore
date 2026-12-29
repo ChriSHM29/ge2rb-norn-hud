@@ -19,6 +19,7 @@ build/
 __pycache__/
 *.py[cod]
 overlay/overlay_config.json
+overlay/hunt_history.*
 
 # OS / editor noise
 .DS_Store

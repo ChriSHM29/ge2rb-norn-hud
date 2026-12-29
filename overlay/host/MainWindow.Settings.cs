@@ -89,6 +89,8 @@ public partial class MainWindow
             "Tab to find which of your God Arcs have a skill");
         AddSwitch("Builds", st.ShowBuilds, v => new { showBuilds = v }, ghostText,
             "Tab with the best set for each play style");
+        AddSwitch("Hunts", st.ShowHunts, v => new { showHunts = v }, ghostText,
+            "Saves the damage of each hunt on this computer and compares it with your best. Needs the DPS meter");
 
         AddSettingsButton(st.Pinned ? "Unpin mission" : "Pin mission", st.Pinned, ghostText,
             () => _ = _client.PostConfigAsync(new { pinned = !st.Pinned }),

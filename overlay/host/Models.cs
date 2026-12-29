@@ -34,6 +34,7 @@ public sealed class TelemetryState
     public bool CraftAlerts { get; set; } = true;
     public bool ShowSkills { get; set; } = true;
     public bool ShowBuilds { get; set; } = true;
+    public bool ShowHunts { get; set; } = true;
     public bool OnlyOverGame { get; set; }
     public Dictionary<string, string> Hotkeys { get; set; } = new();
     public string StatusText { get; set; } = "Connecting to NORN Bridge...";
@@ -44,6 +45,54 @@ public sealed class TelemetryState
     public string PrepTab { get; set; } = "mission";
     public CraftPlan? Planner { get; set; }
     public CraftAlert? PlannerAlert { get; set; }
+    public HuntResult? LastHunt { get; set; }
+}
+
+public sealed class HuntResult
+{
+    public int Seq { get; set; }
+    public int Id { get; set; }
+    public int? VsBest { get; set; }
+    public bool Best { get; set; }
+}
+
+public sealed class HuntsResponse
+{
+    public int Total { get; set; }
+    public List<HuntRecord> Hunts { get; set; } = new();
+    public HuntRecord? Open { get; set; }
+    public List<HuntWeapon> Weapons { get; set; } = new();
+}
+
+/// <summary>Members, Curve and the rival's curve only come with the open one.</summary>
+public sealed class HuntRecord
+{
+    public int Id { get; set; }
+    public long At { get; set; }
+    public string Mission { get; set; } = "";
+    public int Rank { get; set; }
+    public string Blade { get; set; } = "";
+    public string BladeName { get; set; } = "";
+    public List<string> BladeElements { get; set; } = new();
+    public string GunName { get; set; } = "";
+    public double ElapsedSec { get; set; }
+    public double Dps { get; set; }
+    public bool Counts { get; set; }
+    public double RivalDps { get; set; }
+    public int? VsBest { get; set; }
+    public bool Best { get; set; }
+    public List<DpsMember> Members { get; set; } = new();
+    public List<long> Curve { get; set; } = new();
+    public List<long> RivalCurve { get; set; } = new();
+    public double RivalSec { get; set; }
+}
+
+public sealed class HuntWeapon
+{
+    public string Blade { get; set; } = "";
+    public int Hunts { get; set; }
+    public double Average { get; set; }
+    public double Best { get; set; }
 }
 
 public sealed class CraftAlert

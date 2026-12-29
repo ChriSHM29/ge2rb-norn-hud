@@ -21,7 +21,7 @@ public partial class MainWindow
         bool folded = !compact && !_prepDpsOpen;
         var root = new StackPanel();
 
-        root.Children.Add(BuildDpsHeader(combat, compact, bareGhost, folded, rowInnerW, ghostText));
+        root.Children.Add(BuildDpsHeader(combat, st.ShowHunts ? st.LastHunt : null, compact, bareGhost, folded, rowInnerW, ghostText));
         if (folded) return root;
 
         var members = combat.Members ?? new List<DpsMember>();
@@ -46,7 +46,7 @@ public partial class MainWindow
         return root;
     }
 
-    private DockPanel BuildDpsHeader(CombatDps combat, bool compact, bool bareGhost, bool folded, double rowInnerW, bool ghostText)
+    private DockPanel BuildDpsHeader(CombatDps combat, HuntResult? result, bool compact, bool bareGhost, bool folded, double rowInnerW, bool ghostText)
     {
         bool isLive = combat.Status == "active";
         bool isLastHunt = combat.IsLastHunt && combat.TotalDamage > 0;
@@ -98,8 +98,8 @@ public partial class MainWindow
         if (isLastHunt)
         {
             var lh = NornPalette.MakePill(
-                "LAST HUNT",
-                NornPalette.Slate100,
+                result?.Best == true ? "NEW BEST" : "LAST HUNT",
+                result?.Best == true ? NornPalette.Emerald300 : NornPalette.Slate100,
                 NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
                 ghostText,
                 fontSize: NornType.Small,
@@ -135,6 +135,20 @@ public partial class MainWindow
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.White,
                 GhostOutline = ghostText,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+        if (isLastHunt && result?.VsBest is int versus)
+        {
+            left.Children.Add(new NornText
+            {
+                Text = $"{(versus < 0 ? "−" : "+")}{Math.Abs(versus)}%",
+                FontFamily = NornPalette.FontMono,
+                FontSize = NornType.Small,
+                Foreground = result.Best ? NornPalette.Emerald300 : NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+                Margin = new Thickness(6, 0, 0, 0),
+                ToolTip = "Your DPS against your best in this mission. See the HUNTS tab",
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }

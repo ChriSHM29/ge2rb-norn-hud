@@ -53,6 +53,7 @@ from build_advisor import BuildAdvisor  # noqa: E402
 from config_store import ConfigStore  # noqa: E402
 from craft_planner import CraftPlanner  # noqa: E402
 from gear_art import GearArt  # noqa: E402
+from hunt_log import HuntLog, build_hunt  # noqa: E402
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
 from local_guard import LOCAL_ORIGIN, LocalOnly  # noqa: E402
@@ -93,15 +94,16 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "craftAlerts": True,
     "showSkills": True,
     "showBuilds": True,
+    "showHunts": True,         # also decides whether hunts are saved
     "onlyOverGame": False,     # hide the overlay while another program is in front
     "hotkeys": {"edit": "F7", "combat": "F8", "lock": "F9", "hide": "F10"},
-    "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds"
+    "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds" | "hunts"
     "plannerTarget": None,     # item id of the gear being farmed
     "plannerNotified": None,   # target already announced as ready
 }
 
-MODULE_KEYS = ("showHpBar", "combatAlerts", "showPlanner", "craftAlerts", "showSkills", "showBuilds")
-TAB_MODULE = {"planner": "showPlanner", "skills": "showSkills", "builds": "showBuilds"}
+MODULE_KEYS = ("showHpBar", "combatAlerts", "showPlanner", "craftAlerts", "showSkills", "showBuilds", "showHunts")
+TAB_MODULE = {"planner": "showPlanner", "skills": "showSkills", "builds": "showBuilds", "hunts": "showHunts"}
 
 
 def _same_kind(value: Any, default: Any) -> bool:
@@ -132,6 +134,9 @@ class OverlayBridgeState:
 
         self.store = ConfigStore(CONFIG_PATH)
         self.config = self._load_config()
+        self.hunts = HuntLog(CONFIG_PATH.with_name("hunt_history.json"))
+        self._hunt: dict[str, Any] | None = None  # the one being played
+        self._saved_start: float | None = None
         self._poll_lock = threading.Lock()
         self.dps.set_enabled(bool(self.config.get("dpsEnabled", True)))
         self.pinned: bool = False
@@ -299,6 +304,7 @@ class OverlayBridgeState:
             "planner": self.planner_plan,
             "plannerAlert": self.planner_alert,
             "combat": self.dps.snapshot(),
+            "lastHunt": self.hunts.last_result,
             "briefing": briefing,
             "statusText": self.status_text,
             "updatedAt": self.updated_at,
@@ -316,6 +322,39 @@ class OverlayBridgeState:
                 dead.append(ws)
         for ws in dead:
             self.clients.discard(ws)
+
+    def _follow_hunt(self, field: dict[str, Any], mission: dict | None):
+        """Remembers what the hunt was, because the mission and the gear are gone once it ends."""
+        if self._hunt is None:
+            # Opened in the middle of a mission, the overlay only sees part of the damage
+            self._hunt = {"full": self._prev_in_field is False and self.dps.attached, "enemies": {}}
+        shown = self.missions_by_id.get(self.active_mission_id) or {"name": self.raw_game_title}
+        self._hunt["mission"] = mission or self._hunt.get("mission") or shown
+        self._hunt["gear"] = self.equipped
+        for enemy in field.get("enemies") or []:
+            self._hunt["enemies"][enemy.get("uid")] = (int(enemy.get("hp", 0)), int(enemy.get("maxHp", 0)))
+
+    def _finish_hunt(self, ended: bool):
+        """Freezes the parse for the lobby and saves it. `ended` is False when the game closed instead."""
+        hunt, self._hunt = self._hunt, None
+        if hunt is None:
+            return
+        self.dps.freeze_as_last_hunt(hunt["mission"]["name"])
+        # Leaving without a hit keeps the previous parse on screen; that one is already saved
+        fresh = self.dps.is_last_hunt and self.dps.combat_start_ts != self._saved_start
+        if not fresh:
+            return
+        self._saved_start = self.dps.combat_start_ts
+        record = build_hunt(self.dps.snapshot(), self.dps.local_curve(), hunt, ended) if self.config["showHunts"] else None
+        if record:
+            self.hunts.add(record)
+        else:
+            self.hunts.forget_result()
+
+    def _spoil_hunt(self):
+        """Part of its damage will be missing, so it must not become a record."""
+        if self._hunt is not None:
+            self._hunt["full"] = False
 
     def poll_once(self, force_rescan: bool = False) -> bool:
         with self._poll_lock:  # Rescan arrives while the poll loop is running in its own thread
@@ -445,6 +484,8 @@ class OverlayBridgeState:
                     pref_ids.update(active_m.get("targetIds", []))
             next_field = self.reader.read_combat_field_state(preferred_aragami_ids=pref_ids)
             now_in_field = bool(next_field.get("inField"))
+            if now_in_field:
+                self._follow_hunt(next_field, res.matched_mission if res.has_active_mission else None)
 
             # Compute exact living enemy HP delta this tick (filters dead-corpse devours & overkill!)
             if now_in_field:
@@ -477,8 +518,7 @@ class OverlayBridgeState:
                         self.dps.reset_combat("new hunt")
                 else:
                     # Returned to Lobby: freeze final combat parse for post-hunt review!
-                    m_name = active_m["name"] if active_m else self.raw_game_title
-                    self.dps.freeze_as_last_hunt(m_name)
+                    self._finish_hunt(ended=True)
 
                 if self.config.get("autoCombatMode", True):
                     target_compact = now_in_field
@@ -489,8 +529,7 @@ class OverlayBridgeState:
             self._prev_in_field = now_in_field
         else:
             if self._prev_in_field is True:
-                active_m = self.missions_by_id.get(self.active_mission_id)
-                self.dps.freeze_as_last_hunt(active_m["name"] if active_m else self.raw_game_title)
+                self._finish_hunt(ended=False)
             self._prev_in_field = None
             self._prev_enemy_hp.clear()
             if self.field.get("inField") or self.field.get("enemies") or self.field.get("survivalTotal"):
@@ -623,6 +662,7 @@ async def api_config(request: Request):
         val = bool(body["dpsEnabled"])
         state.config["dpsEnabled"] = val
         state.dps.set_enabled(val)
+        state._spoil_hunt()
         changed = True
     if "plannerTarget" in body:
         state.set_planner_target(body["plannerTarget"])
@@ -645,6 +685,7 @@ async def api_config(request: Request):
 
 async def api_dps_reset(_request: Request):
     state.dps.reset_combat("manual")
+    state._spoil_hunt()
     state.updated_at = time.time()
     await state.broadcast()
     return JSONResponse(state.snapshot())
@@ -684,6 +725,25 @@ async def api_gear_skills(request: Request):
         state.gear, wanted, params.get("q") or "", params.get("kind") or "", params.get("cls") or ""
     )
     return JSONResponse({**result, "synced": state.stock_synced})
+
+
+async def api_hunts(request: Request):
+    params = request.query_params
+
+    def number(name: str, default: int) -> int:
+        value = params.get(name) or ""
+        return int(value) if value.isdigit() else default
+
+    mission = state.active_mission_id if params.get("here") == "1" else ""
+    opened = None if params.get("open") == "last" else number("open", 0)
+    return JSONResponse(state.hunts.view(mission, opened, min(number("limit", 12), 500)))
+
+
+async def api_hunt_delete(request: Request):
+    body = await request.json()
+    state.hunts.remove(body.get("id"))
+    await state.broadcast()
+    return JSONResponse({"ok": True})
 
 
 async def api_search_missions(request: Request):
@@ -805,6 +865,8 @@ routes = [
     Route("/api/window-geometry", api_window_geometry, methods=["GET"]),
     Route("/api/builds", api_builds, methods=["GET"]),
     Route("/api/gear-skills", api_gear_skills, methods=["GET"]),
+    Route("/api/hunts", api_hunts, methods=["GET"]),
+    Route("/api/hunts/delete", api_hunt_delete, methods=["POST"]),
     Route("/api/planner/search", api_planner_search, methods=["GET"]),
     Route("/api/search-missions", api_search_missions, methods=["GET"]),
     Route("/api/config", api_config, methods=["POST"]),

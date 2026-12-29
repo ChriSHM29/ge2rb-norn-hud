@@ -86,7 +86,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 3. MISSION | PLANNER | SKILLS | BUILDS tabs and their search boxes (Prep only) -->
+                <!-- 3. MISSION | PLANNER | SKILLS | BUILDS | HUNTS tabs and their search boxes (Prep only) -->
                 <Border x:Name="PrepTabsBar"
                         DockPanel.Dock="Top"
                         Visibility="Collapsed"
@@ -94,7 +94,7 @@
                         BorderThickness="0,0,0,1"
                         Padding="10,5">
                     <StackPanel>
-                        <UniformGrid x:Name="PrepTabs" Rows="1"/>
+                        <Grid x:Name="PrepTabs"/>
                         <StackPanel x:Name="PlannerSearchPanel" Margin="0,6,0,0">
                             <TextBox x:Name="PlannerSearchBox"
                                      Style="{StaticResource NornSearchStyle}"

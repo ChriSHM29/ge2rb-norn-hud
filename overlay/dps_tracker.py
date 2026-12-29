@@ -32,6 +32,8 @@ WEAPON_GUN = 2
 # The game reports a hit slightly before the enemy loses HP, so each side waits this long for the other
 HP_MATCH_WINDOW_SEC = 0.65
 
+CURVE_STEP_SEC = 5
+
 # Local player in the overlay's accent blue; teammates avoid red, gold and green, which carry other meanings
 LOCAL_COLOR = "#38BDF8"
 TEAM_COLORS = ["#A78BFA", "#E879F9", "#94A3B8"]
@@ -49,6 +51,7 @@ class MemberStats:
     first_hit_ts: Optional[float] = None
     last_hit_ts: Optional[float] = None
     recent_hits: deque = field(default_factory=deque)  # (wall_ts, damage)
+    curve: list[int] = field(default_factory=list)  # damage in each CURVE_STEP_SEC of the hunt
 
 
 @dataclass
@@ -132,6 +135,14 @@ class Ge2rbDpsTracker:
                 self.last_hunt_mission = mission_label
             self._hp_credit_rem = 0
             self._dirty = True
+
+    @property
+    def attached(self) -> bool:
+        return self._mmap is not None
+
+    def local_curve(self) -> list[int]:
+        me = self.members.get(self.local_slot)
+        return me.curve if me else []
 
     def _close_mmap(self):
         if self._mmap is not None:
@@ -418,6 +429,9 @@ class Ge2rbDpsTracker:
             ms.first_hit_ts = now
         ms.last_hit_ts = now
         ms.recent_hits.append((now, dmg))
+        step = int((now - self.combat_start_ts) // CURVE_STEP_SEC)
+        ms.curve.extend([0] * (step + 1 - len(ms.curve)))
+        ms.curve[step] += dmg
 
         if hit.feed is None:
             hit.feed = {

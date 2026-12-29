@@ -197,6 +197,7 @@ public partial class MainWindow : Window
         st.DpsOnly &= st.DpsEnabled;
         _state = st;
         ShowCraftAlert(st);
+        FollowLastHunt(st);
         UpdateFocusBoss(st);
         ApplyEditMode(st.HpBarMoveMode);
         UpdateForeground();
@@ -280,7 +281,7 @@ public partial class MainWindow : Window
         {
             HeaderBorder.Visibility = Visibility.Visible;
             GhostHoverBar.Visibility = Visibility.Collapsed;
-            bool onMission = st.PrepTab is not ("planner" or "skills" or "builds");
+            bool onMission = st.PrepTab is not ("planner" or "skills" or "builds" or "hunts");
             GearSection.Visibility = onMission && !settings ? Visibility.Visible : Visibility.Collapsed;
             FooterBorder.Visibility = isGhostStyle ? Visibility.Collapsed : Visibility.Visible;
             SettingsDrawer.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
@@ -306,6 +307,10 @@ public partial class MainWindow : Window
             else if (st.PrepTab == "builds")
             {
                 RenderBuildsBody(isGhostText);
+            }
+            else if (st.PrepTab == "hunts")
+            {
+                RenderHuntsBody(st, isGhostText);
             }
             else
             {

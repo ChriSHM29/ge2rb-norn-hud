@@ -320,6 +320,32 @@ public sealed class TelemetryClient : IDisposable
         }
     }
 
+    public async Task<HuntsResponse?> GetHuntsAsync(bool here, int? open, int limit)
+    {
+        try
+        {
+            var json = await _http.GetStringAsync($"{_httpBase}/api/hunts?here={(here ? 1 : 0)}&open={(open == null ? "last" : open)}&limit={limit}");
+            return JsonSerializer.Deserialize<HuntsResponse>(json, JsonOpts);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task DeleteHuntAsync(int id)
+    {
+        try
+        {
+            using var body = new StringContent(JsonSerializer.Serialize(new { id }), System.Text.Encoding.UTF8, "application/json");
+            using var _ = await _http.PostAsync($"{_httpBase}/api/hunts/delete", body);
+        }
+        catch
+        {
+            // It stays in the list, so the player can try again
+        }
+    }
+
     public async Task<JsonDocument?> GetWindowGeometryAsync()
     {
         try

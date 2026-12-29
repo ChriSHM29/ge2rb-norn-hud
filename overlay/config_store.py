@@ -1,4 +1,4 @@
-"""Overlay settings on disk: written only when they change, and never left half written."""
+"""Overlay settings and hunt history on disk: written only when they change, and never left half written."""
 from __future__ import annotations
 
 import json
@@ -12,8 +12,9 @@ log = logging.getLogger("norn")
 
 
 class ConfigStore:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, indent: int | None = 2):
         self.path = path
+        self.indent = indent
         self._written = ""
         self._lock = threading.Lock()
 
@@ -36,15 +37,15 @@ class ConfigStore:
     def _set_aside(self, exc: Exception) -> dict[str, Any]:
         """Keeps the unreadable file for a manual rescue, since the next save would overwrite it."""
         spare = self.path.with_suffix(".damaged.json")
-        log.error("Settings could not be read (%s). Starting with the defaults; the old file is %s", exc, spare.name)
+        log.error("%s could not be read (%s). Starting afresh; the old file is %s", self.path.name, exc, spare.name)
         try:
             os.replace(self.path, spare)
         except OSError:
-            log.exception("The damaged settings could not be set aside")
+            log.exception("The damaged file could not be set aside")
         return {}
 
     def save(self, values: dict[str, Any]) -> bool:
-        text = json.dumps(values, indent=2)
+        text = json.dumps(values, indent=self.indent)
         with self._lock:
             if text == self._written:
                 return False
@@ -56,7 +57,7 @@ class ConfigStore:
                     os.fsync(f.fileno())
                 os.replace(draft, self.path)
             except OSError:
-                log.exception("Settings could not be saved")
+                log.exception("%s could not be saved", self.path.name)
                 return False
             self._written = text
             return True

@@ -32,12 +32,13 @@ This repository holds **two overlay architectures** built on the same Python tel
 - **Build Planner:** Pick any weapon, shield, unit or clothing in the Prep panel's `PLANNER` tab. It checks the materials in your storage (read-only), lists the missions that give the missing ones with their reward chances, and shows **`READY TO CRAFT`** over the game once you have them all.
 - **Skill Finder:** The `SKILLS` tab searches the skills on the God Arcs you own, including the ones inside skill bundles, and filters by exact class. Each result shows its rank, its place in the game's list and whether it is equipped.
 - **Recommended Builds:** The `BUILDS` tab picks the best set you can wear now for melee, gun, status, tank, support or loot, and suggests what to craft next with a material checklist and where to get what is missing.
+- **Hunt History:** The `HUNTS` tab keeps the damage of your finished hunts on your computer, compares each one with your best in the same mission, draws your damage over time and shows which blade gives you more DPS. Hunts measured only in part are listed but never count as a record.
 - **Split Dual-Window Layout (Zero GE2RB HUD Collision):**
   - **Boss HP Strip** docks at **Bottom-Center** (clear of top-left Player HP/OP/Stamina bars) with live **HP%**, **25%/50%/75% ticks**, **Enrage alerts (`ENRAGED`)**, **Bond break durability %**, and **Status timers** (`VENOM`, `HOLD`, `BIND`, `DEF↓`, `JAMMED`).
   - **NORN HUD** docks **Mid-Bottom Right** and collapses downward in Combat Micro-HUD (clear of top-right Clock, Burst Gauge, and Minimap), plus a 1-click **Reset position** in `⚙` → `WINDOW`.
 - **Relink-Logs-Style Per-Character DPS Meter:** Tracks Player 1, Co-op teammates, and NPCs (Total Damage, Share %, DPS, Blade/Gun %, Crit %, Max Hit) with living-HP-drop credit filtering (eliminates dead-corpse & overkill phantom damage) and frozen **`LAST HUNT`** lobby review.
 - **0%–95% Ghost Glass Opacity:** Crisp 4-way 1px black text outlines kick in automatically below `30%` opacity so floating text remains sharp over bright Aragami VFX.
-- **Modules:** `⚙` → `MODULES` turns each part on or off: Boss HP bar, combat flashes, DPS meter, Planner, craft notice, Skills and Builds
+- **Modules:** `⚙` → `MODULES` turns each part on or off: Boss HP bar, combat flashes, DPS meter, Planner, craft notice, Skills, Builds and Hunts
 - **Global Hotkeys:**
   - `F7` — **Edit layout**: move and resize the panel and Boss HP Strip together, with magnetic edges. Each style keeps its own panel position
   - `F8` — Toggle **Combat Micro-HUD** / **Prep Briefing** (auto-switches on field entry/exit when **Change panel with the hunt** is on)
