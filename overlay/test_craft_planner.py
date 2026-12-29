@@ -109,6 +109,7 @@ class SkillTests(unittest.TestCase):
     def test_text_search_reaches_inside_bundles(self):
         found = planner.skill_search(self.gear, [], "trigger")["skills"]
         self.assertEqual([(s["name"], s["bundle"], s["count"]) for s in found], [("Trigger Happy", False, 2), ("Bombardier", True, 1)])
+        self.assertEqual(found[0]["on"], {"Blade": 1, "Gun": 1})
 
 
     def test_class_filter_lists_gear_with_its_place_in_the_game(self):

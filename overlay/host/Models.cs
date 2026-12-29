@@ -129,6 +129,7 @@ public sealed class GearSkill
     public List<string> Contains { get; set; } = new();
     public List<string> Lowers { get; set; } = new();
     public int Count { get; set; }
+    public Dictionary<string, int> On { get; set; } = new(); // gear type -> how many have it
     public int Level { get; set; }
     public bool Match { get; set; }
 }
@@ -145,6 +146,8 @@ public sealed class SkillGear
     public int Has { get; set; }
     public List<string> Missing { get; set; } = new();
     public List<GearSkill> Skills { get; set; } = new();
+    public string Image { get; set; } = "";
+    public List<double> Focus { get; set; } = new();
 }
 
 public sealed class BuildInfo

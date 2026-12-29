@@ -115,6 +115,27 @@ public partial class MainWindow
         return chip;
     }
 
+    // Top of a gear card: big class icon, what it is, its name and where to find it in the game
+    private static DockPanel GearHead(string kind, string label, string name, int rank, int place, int total, List<string> elements,
+        UIElement? corner, bool ghostText)
+    {
+        var head = new DockPanel();
+        head.Children.Add(GearTile(kind, elements, 44, ghostText));
+        var text = new StackPanel();
+        var top = new DockPanel();
+        if (corner != null)
+        {
+            DockPanel.SetDock(corner, Dock.Right);
+            top.Children.Add(corner);
+        }
+        top.Children.Add(PlannerText(label, NornPalette.Muted(ghostText), ghostText, NornType.Small, true));
+        text.Children.Add(top);
+        text.Children.Add(PlannerText(name, NornPalette.White, ghostText, NornType.Title, true, wrap: true));
+        text.Children.Add(FactChips(rank, place, total, kind, elements, ghostText));
+        head.Children.Add(text);
+        return head;
+    }
+
     // Rank, place in the game's list, elements
     private static WrapPanel FactChips(int rank, int place, int total, string kind, List<string> elements, bool ghostText)
     {

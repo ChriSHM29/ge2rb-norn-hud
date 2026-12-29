@@ -40,6 +40,8 @@ public static class NornIcons
 
     public static Path Make(string name, Brush fill, double size)
     {
+        // A whole type is shown with one of its classes
+        name = name switch { "Blade" => "Short Blade", "Gun" => "Assault", _ => name };
         if (!Shapes.ContainsKey(name)) name = "material";
         if (!Cache.TryGetValue(name, out var shape))
         {

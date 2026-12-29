@@ -274,7 +274,8 @@ class CraftPlanner:
             info = self._skill_info(s)
             if s in wanted or (q and not any(q in n.lower() for n in [info["name"], *info["contains"]])):
                 continue
-            info["count"] = sum(bool(self._covers(s, g)) for g in gear)
+            info["on"] = Counter(GEAR_KINDS[g["category"]] for g in gear if self._covers(s, g))
+            info["count"] = info["on"].total()
             info["rank"] = (q != "" and q not in info["name"].lower(), info["bundle"], -info["count"], info["name"])
             found.append(info)
         found.sort(key=lambda i: i.pop("rank"))
@@ -288,6 +289,7 @@ class CraftPlanner:
             matched = set().union(*hits.values())
             rows.append(
                 {
+                    **(self.looks(g["id"]) if g["id"] in self.recipes else {}),
                     "name": g["name"],
                     "kind": self.gear_class(g),
                     "rank": g["rank"],

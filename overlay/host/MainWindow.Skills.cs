@@ -30,12 +30,12 @@ public partial class MainWindow
         {
             (_skillKind, _skillClass) = (kind, "");
             _ = SearchSkillsAsync();
-        });
+        }, icons: true);
         RenderKindPills(SkillClasses, ClassesOf(_skillKind), _skillClass, ghostText, cls =>
         {
             _skillClass = cls;
             _ = SearchSkillsAsync();
-        });
+        }, icons: true);
     }
 
     private async void SkillSearchBox_TextChanged(object sender, TextChangedEventArgs e) => await SearchSkillsAsync();
@@ -114,13 +114,12 @@ public partial class MainWindow
         }
 
         bool typing = SkillSearchBox.Text.Trim() != "";
-        AddPlannerTitle(r.Wanted.Count > 0 ? "ADD ANOTHER SKILL" : "SKILLS YOU HAVE", "God Arcs", ghostText);
+        AddPlannerTitle(r.Wanted.Count > 0 ? "ADD ANOTHER SKILL" : "SKILLS YOU HAVE", "how many have it", ghostText);
         foreach (var skill in r.Skills)
         {
             var sp = new StackPanel();
             var line = new DockPanel();
-            var count = PlannerText($"×{skill.Count}", NornPalette.Slate100, ghostText, bold: true, mono: true);
-            count.Margin = new Thickness(6, 0, 0, 0);
+            var count = SkillCounts(skill, ghostText);
             DockPanel.SetDock(count, Dock.Right);
             line.Children.Add(count);
             line.Children.Add(PlannerText(skill.Name, NornPalette.Slate100, ghostText, bold: true));
@@ -134,33 +133,59 @@ public partial class MainWindow
                 muted, ghostText, wrap: true));
     }
 
+    // How many of your blades, guns, shields and units have the skill
+    private StackPanel SkillCounts(GearSkill skill, bool ghostText)
+    {
+        var counts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        // One column per type, unless the panel is so narrow that the names need the room
+        bool columns = _skillKind == "" && Width / UiScale >= 360;
+        foreach (var kind in SkillKindNames)
+        {
+            int n = skill.On.GetValueOrDefault(kind);
+            var slot = new StackPanel { Orientation = Orientation.Horizontal };
+            if (columns) slot.Width = 38;
+            counts.Children.Add(slot);
+            if (n == 0) continue;
+            var icon = NornIcons.Make(kind, NornPalette.Slate300, 13);
+            icon.Margin = new Thickness(8, 0, 3, 0);
+            slot.Children.Add(icon);
+            slot.Children.Add(PlannerText($"{n}", NornPalette.White, ghostText, NornType.Small, true, true));
+        }
+        counts.ToolTip = "On " + string.Join(", ", SkillKindNames.Where(k => skill.On.ContainsKey(k))
+            .Select(k => $"{skill.On[k]} {k.ToLowerInvariant()}{(skill.On[k] == 1 ? "" : "s")}"));
+        return counts;
+    }
+
     private Border BuildSkillGear(SkillGear gear, int wanted, bool ghostText)
     {
-        var muted = NornPalette.Muted(ghostText);
-        var sp = new StackPanel();
-        var head = new DockPanel();
+        var corner = new StackPanel { Orientation = Orientation.Horizontal };
+        if (gear.Equipped)
+            corner.Children.Add(PlannerText("EQUIPPED", NornPalette.Emerald300, ghostText, NornType.Small, true, true));
         if (wanted > 1)
         {
-            var score = PlannerText($"{gear.Has}/{wanted}", gear.Has == wanted ? NornPalette.Emerald300 : NornPalette.White, ghostText, bold: true, mono: true);
-            score.Margin = new Thickness(6, 0, 0, 0);
-            DockPanel.SetDock(score, Dock.Right);
-            head.Children.Add(score);
+            var score = NornPalette.MakePill($"{gear.Has}/{wanted}", gear.Has == wanted ? NornPalette.Emerald300 : NornPalette.White,
+                NornPalette.Freeze(Color.FromArgb(200, 8, 12, 20)), ghostText);
+            score.Margin = new Thickness(8, 0, 0, 0);
+            corner.Children.Add(score);
         }
-        head.Children.Add(PlannerText(gear.Name, NornPalette.White, ghostText, bold: true));
-        sp.Children.Add(head);
-        AddLocation(sp, gear.Kind, gear.Rank, gear.Place, gear.PlaceTotal, gear.Equipped, gear.Elements, 0, ghostText);
-        foreach (var skill in gear.Skills)
-        {
-            sp.Children.Add(BuildSkillLine(skill, ghostText));
-            if (skill.Match || wanted == 0) AddSkillContents(sp, skill, 19, ghostText);
-        }
+        var card = new StackPanel();
+        card.Children.Add(GearHead(gear.Kind, gear.Kind, gear.Name, gear.Rank, gear.Place, gear.PlaceTotal, gear.Elements, corner, ghostText));
+
+        // The skills you asked for go first, in green
+        var chips = new WrapPanel { Margin = new Thickness(0, 3, 0, 0) };
+        foreach (var skill in gear.Skills.OrderByDescending(s => s.Match))
+            chips.Children.Add(skill.Match
+                ? Chip($"{skill.Name} {skill.Level}", NornPalette.Emerald300, Color.FromRgb(52, 211, 153), ghostText, skill.Text)
+                : Chip($"{skill.Name} {skill.Level}", NornPalette.Slate200, Color.FromRgb(148, 163, 184), ghostText, skill.Text));
+        card.Children.Add(chips);
+        foreach (var skill in gear.Skills.Where(s => s.Match || wanted == 0)) AddSkillContents(card, skill, 0, ghostText, skill.Name + " ");
         if (gear.Missing.Count > 0)
         {
-            var missing = PlannerText($"Missing {string.Join(", ", gear.Missing)}", muted, ghostText, NornType.Small, wrap: true);
-            missing.Margin = new Thickness(0, 2, 0, 0);
-            sp.Children.Add(missing);
+            var missing = PlannerText($"Missing {string.Join(", ", gear.Missing)}", NornPalette.Muted(ghostText), ghostText, NornType.Small, wrap: true);
+            missing.Margin = new Thickness(0, 3, 0, 0);
+            card.Children.Add(missing);
         }
-        return PlannerRow(sp, ghostText, null);
+        return PortraitCard(card, gear.Image, gear.Focus, ghostText, null);
     }
 
     private DockPanel BuildSkillLine(GearSkill skill, bool ghostText)
@@ -179,27 +204,7 @@ public partial class MainWindow
         return line;
     }
 
-    // Where to find a part in the game's lists: its class, and its position there (the game sorts them by rank)
-    private void AddLocation(StackPanel host, string kind, int rank, int place, int total, bool equipped, List<string> elements,
-        double indent, bool ghostText)
-    {
-        var line = new WrapPanel { Margin = new Thickness(indent, 1, 0, 1) };
-        void Add(string text, Brush color, bool bold)
-        {
-            var t = PlannerText(text, color, ghostText, NornType.Small, bold);
-            t.Margin = new Thickness(0, 0, 7, 0);
-            line.Children.Add(t);
-        }
-        Add(kind, NornPalette.Muted(ghostText), false);
-        Add($"Rank {rank}", NornPalette.Slate100, true);
-        if (place > 0) Add($"#{place} of {total}", NornPalette.Slate100, true);
-        foreach (var el in elements) Add(el, NornPalette.ElementStyle(el).fg, true);
-        if (equipped) Add("EQUIPPED", NornPalette.Emerald300, true);
-        if (place > 0) line.ToolTip = $"Position {place} of {total} among your {kind}s, from the lowest rank to the highest";
-        host.Children.Add(line);
-    }
-
-    private void AddSkillContents(StackPanel host, GearSkill skill, double indent, bool ghostText)
+    private void AddSkillContents(StackPanel host, GearSkill skill, double indent, bool ghostText, string name = "")
     {
         void Add(string text, Brush color)
         {
@@ -207,7 +212,7 @@ public partial class MainWindow
             line.Margin = new Thickness(indent, 1, 0, 0);
             host.Children.Add(line);
         }
-        if (skill.Contains.Count > 0) Add("= " + string.Join(" + ", skill.Contains), NornPalette.Muted(ghostText));
-        if (skill.Lowers.Count > 0) Add("Lowers " + string.Join(", ", skill.Lowers), NornPalette.Rose300);
+        if (skill.Contains.Count > 0) Add(name + "= " + string.Join(" + ", skill.Contains), NornPalette.Muted(ghostText));
+        if (skill.Lowers.Count > 0) Add((name == "" ? "Lowers " : name + "lowers ") + string.Join(", ", skill.Lowers), NornPalette.Rose300);
     }
 }

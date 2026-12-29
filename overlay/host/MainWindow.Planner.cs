@@ -84,7 +84,7 @@ public partial class MainWindow
         }
     }
 
-    private void RenderKindPills(WrapPanel host, string[] kinds, string current, bool ghostText, Action<string> pick)
+    private void RenderKindPills(WrapPanel host, string[] kinds, string current, bool ghostText, Action<string> pick, bool icons = false)
     {
         host.Children.Clear();
         foreach (var kind in kinds)
@@ -100,6 +100,14 @@ public partial class MainWindow
                     pick(on ? "" : kind);
                     RenderAll();
                 });
+            if (icons)
+            {
+                var text = pill.Child;
+                pill.Child = null;
+                var icon = NornIcons.Make(kind, on ? NornPalette.Sky200 : NornPalette.Slate200, 13);
+                icon.Margin = new Thickness(0, 0, 4, 0);
+                pill.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, text } };
+            }
             pill.Margin = new Thickness(0, 0, 4, 3);
             host.Children.Add(pill);
         }
@@ -151,7 +159,7 @@ public partial class MainWindow
             RenderCraftPlan(st.Planner, ghostText);
     }
 
-    private NornText PlannerText(string text, Brush fg, bool ghostText, double size = NornType.Body, bool bold = false,
+    private static NornText PlannerText(string text, Brush fg, bool ghostText, double size = NornType.Body, bool bold = false,
         bool mono = false, bool wrap = false) => new()
         {
             Text = text,

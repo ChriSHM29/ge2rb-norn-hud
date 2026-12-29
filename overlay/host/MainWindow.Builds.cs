@@ -130,25 +130,11 @@ public partial class MainWindow
     // Icon, name and what the part adds to the build; the rest of its skills open on click
     private StackPanel BuildPartCard(string slot, BuildPart part, UIElement? corner, bool ghostText)
     {
-        var muted = NornPalette.Muted(ghostText);
         var card = new StackPanel();
-        var head = new DockPanel();
-        head.Children.Add(GearTile(part.Kind, part.Elements, 44, ghostText));
-        var text = new StackPanel();
-        var top = new DockPanel();
         if (corner == null && part.Equipped)
             corner = PlannerText("EQUIPPED", NornPalette.Emerald300, ghostText, NornType.Small, true, true);
-        if (corner != null)
-        {
-            DockPanel.SetDock(corner, Dock.Right);
-            top.Children.Add(corner);
-        }
-        top.Children.Add(PlannerText(slot.StartsWith("UNIT") ? slot : $"{slot} · {part.Kind}", muted, ghostText, NornType.Small, true));
-        text.Children.Add(top);
-        text.Children.Add(PlannerText(part.Name, NornPalette.White, ghostText, NornType.Title, true, wrap: true));
-        text.Children.Add(FactChips(part.Rank, part.Place, part.PlaceTotal, part.Kind, part.Elements, ghostText));
-        head.Children.Add(text);
-        card.Children.Add(head);
+        card.Children.Add(GearHead(part.Kind, slot.StartsWith("UNIT") ? slot : $"{slot} · {part.Kind}", part.Name,
+            part.Rank, part.Place, part.PlaceTotal, part.Elements, corner, ghostText));
 
         var chips = new WrapPanel { Margin = new Thickness(0, 3, 0, 0) };
         foreach (var help in part.Helps)
