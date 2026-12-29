@@ -133,7 +133,9 @@ class OverlayBridgeState:
         self.stock: Counter = Counter()
         self.stock_synced: bool = False
         self.gear: list[dict] = []
+        self.arcs: list[dict] = []  # Abandoned God Arcs
         self._stock_read_at: float = 0.0
+        self.storage_version: int = 0  # grows with every change, so the open tab knows it is out of date
         self.planner_plan: dict | None = None
         self.planner_alert: dict[str, Any] = {"seq": 0, "title": "", "name": "", "kind": ""}
         self.reader = Ge2rbTelemetryReader(self.missions, self.aragami, OVERLAY_DIR / "ocr_worker.ps1")
@@ -226,25 +228,30 @@ class OverlayBridgeState:
         self.store.save({**self.config, "lastMissionId": self.active_mission_id})
 
     def _poll_planner(self, readable: bool) -> bool:
-        """Re-reads the storage every 1.5 s while the planner is in use and announces a target once it is ready."""
-        target = self.config.get("plannerTarget")
-        if not self.config["showPlanner"]:
-            return False
-        if target is None and not self.goals and self.config.get("prepTab") != "planner":
+        """Re-reads the storage every 1.5 s while something shows or follows it, and announces what is ready."""
+        tab, planner_on = self.config.get("prepTab"), self.config["showPlanner"]
+        following = planner_on and (self.config.get("plannerTarget") is not None or bool(self.goals))
+        if not following and not (tab in ("planner", "skills", "builds") and self.config[TAB_MODULE[tab]]):
             return False
         now = time.monotonic()
         if now - self._stock_read_at < 1.5:
             return False
         self._stock_read_at = now
+        version = self.storage_version
         self._read_storage(readable)
-        return self._refresh_plan()
+        plan_changed = planner_on and self._refresh_plan()
+        return plan_changed or self.storage_version != version
 
     def _read_storage(self, readable: bool = True):
         """Keeps the last known storage when the game is closed or on the title screen."""
         storage = self.reader.read_storage() if readable else None
         self.stock_synced = storage is not None
         if storage is not None:
-            self.stock, self.gear = Counter(storage[0]), storage[1]
+            arcs = self.reader.read_arcs()
+            arcs = self.arcs if arcs is None else arcs
+            if (self.stock, self.gear, self.arcs) != (*storage, arcs):
+                self.storage_version += 1
+            self.stock, self.gear, self.arcs = Counter(storage[0]), storage[1], arcs
 
     def _refresh_plan(self) -> bool:
         target = self.config.get("plannerTarget")
@@ -266,14 +273,14 @@ class OverlayBridgeState:
             self.config["plannerNotified"] = None
             self.save_config()
         view = self.goals_view
-        seen = (self.stock, self.gear, self.stock_synced, target, self.goals.dump())
+        seen = (self.stock, self.gear, self.arcs, self.stock_synced, target, self.goals.dump())
         if seen != self._goals_seen:  # the storage is read often and seldom changes
             if self.goals and self.stock_synced:
-                alerts += self.goals.check(self.stock, self.gear, target)
+                alerts += self.goals.check(self.stock, self.gear, target, self.arcs)
                 if self.goals.dump() != seen[-1]:
                     self.config["goals"] = self.goals.dump()
                     self.save_config()
-            view = self.goals.view(self.stock, self.gear, self.stock_synced)
+            view = self.goals.view(self.stock, self.gear, self.stock_synced, self.arcs)
             self._goals_seen = (*seen[:-1], self.goals.dump())
         if len(alerts) == 1:
             self.planner_alert = {"seq": self.planner_alert["seq"] + 1, **alerts[0]}
@@ -363,6 +370,7 @@ class OverlayBridgeState:
             "planner": self.planner_plan,
             "plannerAlert": self.planner_alert,
             "goals": self.goals_view,
+            "storageVersion": self.storage_version,
             "combat": self.dps.snapshot(),
             "lastHunt": self.hunts.last_result,
             "briefing": briefing,
@@ -780,6 +788,7 @@ async def api_builds(request: Request):
         blade,
         gun,
         params.get("element") or "",
+        state.arcs,
     )
     return JSONResponse({**result, "synced": state.stock_synced})
 
@@ -791,12 +800,13 @@ async def api_gear_skills(request: Request):
     result = state.planner.skill_search(
         state.gear, wanted, params.get("q") or "", params.get("kind") or "", params.get("cls") or ""
     )
-    craft = []
+    craft, arcs = [], []
     if wanted := [w for w in wanted if w in state.planner.skills]:
+        arcs = state.planner.arcs_with(wanted, state.arcs, state.gear, params.get("kind") or "", params.get("cls") or "")
         craft = await asyncio.to_thread(
             state.planner.where_to_get, wanted, state.stock, params.get("kind") or "", params.get("cls") or ""
         )
-    return JSONResponse({**result, "craft": craft, "synced": state.stock_synced})
+    return JSONResponse({**result, "craft": craft, "arcs": arcs, "synced": state.stock_synced})
 
 
 async def api_hunts(request: Request):

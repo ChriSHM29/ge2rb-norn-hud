@@ -116,6 +116,7 @@ class PollTests(unittest.TestCase):
                 if self.in_field else [],
             },
             read_storage=lambda: None,
+            read_arcs=lambda: None,
         )  # fmt: skip
         st.dps._mmap = mock.Mock()  # attached
         st.dps.drain_raw_hits = lambda pid, game_ready=True: (self.hits, False)

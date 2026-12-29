@@ -1,6 +1,6 @@
 """
 Goals: gear and skills the player marked. Gear is announced when its next upgrade can be crafted,
-a skill when a God Arc or unit that has it enters the storage.
+a skill when an Abandoned God Arc, a God Arc or a unit that has it enters the storage.
 """
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ class Goals:
         self.gear: dict[int, int | None] = {}
         # id -> [[storage slot, item id, level], ...] with the skill last time, None until the storage is read
         self.skills: dict[int, list | None] = {}
+        # id -> {gear class: best level on an Abandoned God Arc} last time
+        self.found: dict[int, dict] = {}
         for g in self._rows(saved.get("gear")):
             if isinstance(g.get("id"), int) and g["id"] in planner.gear and g["id"] in planner.recipes:
                 self.gear[g["id"]] = g.get("told")
@@ -28,6 +30,8 @@ class Goals:
                 on = s.get("on")
                 whole = isinstance(on, list) and all(isinstance(x, list) and len(x) == 3 for x in on)
                 self.skills[s["id"]] = on if whole else None
+                if isinstance(s.get("found"), dict):
+                    self.found[s["id"]] = {str(k): v for k, v in s["found"].items() if isinstance(v, int)}
 
     @staticmethod
     def _rows(value: Any) -> list[dict]:
@@ -39,7 +43,7 @@ class Goals:
     def dump(self) -> dict:
         return {
             "gear": [{"id": i, "told": t} for i, t in self.gear.items()],
-            "skills": [{"id": i, "on": on} for i, on in self.skills.items()],
+            "skills": [{"id": i, "on": on, "found": self.found.get(i)} for i, on in self.skills.items()],
         }
 
     def mark(self, kind: Any, ids: Any, on: Any):
@@ -49,6 +53,8 @@ class Goals:
         for i in ids:
             if not on:
                 goals.pop(i, None)
+                if kind == "skills":
+                    self.found.pop(i, None)
             elif isinstance(i, int) and i in known and i not in goals and len(goals) < LIMIT:
                 goals[i] = None
 
@@ -77,7 +83,17 @@ class Goals:
                 out.append(piece)
         return out
 
-    def check(self, stock: Counter, gear: list[dict], target: int | None = None) -> list[dict]:
+    def _on_arcs(self, skill: int, arcs: list[dict]) -> dict[str, int]:
+        """Gear class -> best level of the skill on your Abandoned God Arcs."""
+        best: dict[str, int] = {}
+        for a in arcs:
+            level = self.planner.skill_level(skill, [(a["skill"], a["level"])])
+            if level > 0:
+                kind = self.planner.gear_class(a)
+                best[kind] = max(level, best.get(kind, 0))
+        return best
+
+    def check(self, stock: Counter, gear: list[dict], target: int | None = None, arcs: list[dict] = ()) -> list[dict]:
         """What was reached since the last look. Call it only with a storage just read."""
         alerts = []
         for item, told in list(self.gear.items()):
@@ -94,9 +110,18 @@ class Goals:
                 name = f"{self.planner.skills[skill][0]} Lv{best[2]}"
                 alerts.append({"title": "SKILL OBTAINED", "name": name, "kind": self._name(best, gear)})
             self.skills[skill] = now
+            if not arcs:  # not read yet, or a save that is loading
+                continue
+            had, have = self.found.get(skill), self._on_arcs(skill, arcs)
+            better = {k: lv for k, lv in have.items() if had is not None and lv > had.get(k, 0)}
+            if better:  # one worse than what you had for that class is not news
+                kind = max(better, key=lambda k: better[k])
+                name = f"{self.planner.skills[skill][0]} Lv{better[kind]}"
+                alerts.append({"title": "SKILL FOUND", "name": name, "kind": f"Abandoned God Arc · {kind}"})
+            self.found[skill] = have
         return alerts
 
-    def view(self, stock: Counter, gear: list[dict], synced: bool) -> dict:
+    def view(self, stock: Counter, gear: list[dict], synced: bool, arcs: list[dict] = ()) -> dict:
         pieces = []
         for item in list(self.gear):
             steps = self.planner.path_to(item, stock)
@@ -121,12 +146,14 @@ class Goals:
         for skill in list(self.skills):
             on = self._having(skill, gear)
             best = max(on, key=lambda x: x[2], default=None)
+            found = self.planner.arcs_with([skill], arcs, gear)
             skills.append(
                 {
                     **self.planner._skill_info(skill),
                     "level": best[2] if best else 0,
                     "count": len(on),
                     "best": self._name(best, gear) if best else "",
+                    "arc": found[0] if found else None,
                 }
             )
         return {"gear": pieces, "skills": skills, "synced": synced}

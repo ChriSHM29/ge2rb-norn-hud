@@ -214,6 +214,29 @@ class StorageTests(unittest.TestCase):
         self.assertIsNone(self.read({0: (1234, 200, 9, b"\x01\x02")}))
 
 
+class ArcStorageTests(unittest.TestCase):
+    def read(self, *slots):
+        raw = bytearray(gr.STORAGE_STRIDE * gr.ARCS_SLOTS)
+        for k, (item, cat, sub, skill, level) in enumerate(slots):
+            struct.pack_into("<HBBH", raw, k * gr.STORAGE_STRIDE, item, cat, sub, 1)
+            struct.pack_into("<HB", raw, k * gr.STORAGE_STRIDE + gr.GEAR_SKILLS_OFFSET, skill, level)
+        r = gr.Ge2rbTelemetryReader([], [], Path("x"))
+        r._handle, r._pool_base = 1, 0x1000000
+        r._is_handle_alive = lambda: True
+        r._read_bytes = lambda addr, size: bytes(raw[:size]) if addr == 0x1000000 + gr.ARCS_OFFSET else None
+        out = r.read_arcs()
+        r._handle = None
+        return out and [(a["category"], a["sub"], a["skill"], a["level"]) for a in out]
+
+    def test_reads_the_list_and_skips_used_ones(self):
+        slots = [(1, 22, 5, 50, 9), (0xFFFF, 0, 5, 50, 10), (1, 24, 0, 14, 7)]
+        self.assertEqual(self.read(*slots), [(14, 5, 50, 9), (16, 0, 14, 7)])
+
+    def test_stops_at_anything_else(self):
+        self.assertEqual(self.read((1, 23, 0, 50, 9), (0, 0, 0, 0, 0), (1, 22, 0, 50, 9)), [(15, 0, 50, 9)])
+        self.assertEqual(self.read((77, 200, 1, 50, 9)), [])
+
+
 class ArtTests(unittest.TestCase):
     root = Path(__file__).resolve().parent.parent
     aragami = json.loads((root / "src/data/aragami.json").read_text(encoding="utf-8"))

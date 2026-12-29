@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_advisor import BUILDS, EXTRAS, STYLE_EXTRAS, BuildAdvisor
-from craft_planner import CraftPlanner
+from craft_planner import BLADE_CLASSES, CraftPlanner
 from goals import Goals
 
 planner = CraftPlanner(Path(__file__).resolve().parent.parent / "src" / "data" / "planner.json")
@@ -25,6 +25,11 @@ def mats(item_id):
 def arc(slot, name, *skills, item=1):
     return {"id": item, "name": name, "category": 14, "sub": 0, "order": 0, "slot": slot, "rank": 5,
             "stats": [100, 0, 0, 0, 0, 0, 0], "equipped": False, "skills": [(SKILL[s], lv) for s, lv in skills]}  # fmt: skip
+
+
+def left(skill, level, category=14, sub=0):
+    """An Abandoned God Arc."""
+    return {"category": category, "sub": sub, "skill": SKILL[skill], "level": level}
 
 
 class SkillGoalTests(unittest.TestCase):
@@ -65,10 +70,68 @@ class SkillGoalTests(unittest.TestCase):
         self.goals = Goals(planner, json.loads(json.dumps(self.goals.dump())))
         self.assertEqual(len(self.look(arc(1, "Knife"), arc(2, "Healer", ("Medic", 7)))), 1)
 
+    def test_an_abandoned_god_arc_is_news_when_it_is_the_best_of_its_class(self):
+        def look(*arcs):
+            return [(a["title"], a["name"], a["kind"]) for a in self.goals.check(Counter(), [], arcs=list(arcs))]
+
+        first = left("Medic", 5)
+        self.assertEqual(look(first), [])  # you already had it
+        self.assertEqual(look(first, left("Medic", 3)), [])
+        self.assertEqual(look(first, left("Medic", 9)), [("SKILL FOUND", "Medic Lv9", "Abandoned God Arc · Short Blade")])
+        self.goals = Goals(planner, json.loads(json.dumps(self.goals.dump())))
+        self.assertEqual(look(), [])  # a save that is loading does not forget them
+        self.assertEqual(look(first, left("Medic", 9)), [])
+        self.assertEqual(look(first, left("Medic", 9), left("Medic", 1, 16, 2))[0][2], "Abandoned God Arc · Tower Shield")
+
     def test_view(self):
         gear = [arc(1, "Healer", ("Medic", 7)), arc(2, "Nurse", ("Medic", 9))]
         row = self.goals.view(Counter(), gear, True)["skills"][0]
         self.assertEqual((row["level"], row["count"], row["best"]), (9, 2, "Nurse"))
+
+
+class AbandonedArcTests(unittest.TestCase):
+    advisor = BuildAdvisor(planner)
+
+    def arcs(self, gear, *arcs, build="melee"):
+        out = self.advisor.recommend(build, gear, Counter(), arcs=list(arcs))
+        return {s["name"]: s["arc"] for s in out["skills"]}, out["final"]["installs"]
+
+    def test_fits_only_gear_of_its_class(self):
+        knife = arc(1, "Knife", ("Melee ATK", 10))
+        got, _ = self.arcs([knife], left("Combo Master", 6), left("Athlete", 9, sub=1), left("Combo Master", 8, sub=1))
+        self.assertEqual((got["Combo Master"]["piece"], got["Combo Master"]["level"], got["Combo Master"]["over"]), ("Knife", 6, ""))
+        self.assertEqual((got["Athlete"]["piece"], got["Athlete"]["kind"]), ("", "Long Blade"))
+        self.assertIsNone(got["Stamina"])
+        self.assertIsNone(got["Melee ATK"])  # already at Lv10
+
+    def test_free_slots_are_shared_and_the_least_useful_skill_goes(self):
+        knife = arc(1, "Knife", ("Melee ATK", 10), ("Medic", 10), ("Burst: Melee ATK", 10))
+        got, _ = self.arcs([knife], left("Combo Master", 10), left("All Out Attack", 10))
+        self.assertEqual(sorted((got["Combo Master"]["over"], got["All Out Attack"]["over"])), ["", "Medic"])
+
+    def test_does_not_replace_something_better(self):
+        knife = arc(1, "Knife", ("Melee ATK", 10), ("Combo Master", 10), ("Burst: Melee ATK", 10), ("All Out Attack", 10))
+        self.assertIsNone(self.arcs([knife], left("Stamina", 10))[0]["Stamina"])
+
+    def test_a_compound_skill_counts_for_all_it_contains(self):
+        got, _ = self.arcs([arc(1, "Knife")], left("Strategic Blow", 8))
+        self.assertEqual(got["All Out Attack"], got["Athlete"])
+        self.assertEqual(got["Athlete"]["name"], "Strategic Blow")
+
+    def test_end_game_installs_know_the_ones_you_have(self):
+        knife = arc(1, "Knife")
+        install = next(i for i in self.arcs([knife])[1] if i["slot"] == "BLADE")
+        self.assertIsNone(install["arc"])
+        cls = self.advisor.recommend("melee", [knife], Counter())["final"]["slots"][0]["part"]["kind"]
+        mine = left(install["name"], 9, sub=BLADE_CLASSES.index(cls))
+        same = next(i for i in self.arcs([knife], mine)[1] if i["id"] == install["id"])
+        self.assertEqual((same["arc"]["level"], same["arc"]["piece"]), (9, ""))
+
+    def test_search_puts_the_gear_you_wear_first(self):
+        gear = [{**arc(1, "Knife"), "equipped": True}]
+        rows = planner.arcs_with([MEDIC], [left("Medic", 9, sub=2), left("Medic", 4), left("Medic", 4), left("HP", 9)], gear)
+        self.assertEqual([(r["kind"], r["level"], r["count"], r["worn"]) for r in rows], [("Short Blade", 4, 2, "Knife"), ("Buster Blade", 9, 1, "")])
+        self.assertEqual(len(planner.arcs_with([MEDIC], [left("Medic", 9, sub=2), left("Medic", 4)], gear, cls="Buster Blade")), 1)
 
 
 class GearGoalTests(unittest.TestCase):
@@ -298,6 +361,28 @@ class ServerTests(unittest.TestCase):
             state._read_storage()
             state._refresh_plan()
             self.assertEqual(state.planner_alert["seq"], 1)
+
+    def test_installing_a_skill_refreshes_the_open_tab(self):
+        import overlay_server as srv
+
+        plasma = ID["Apega Plasma", "Gun"]
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(srv, "CONFIG_PATH", Path(d) / "overlay_config.json"):
+                state = srv.OverlayBridgeState()
+            for planner_on in (True, False):
+                state.config.update(prepTab="builds", showPlanner=planner_on)
+                looks = [[], [(MEDIC, 5)], [(MEDIC, 5)]]
+                told = []
+                for skills in looks:
+                    gun = {**arc(1, "Apega Plasma", item=plasma), "skills": skills}
+                    with mock.patch.object(state.reader, "read_storage", return_value=({plasma: 1}, [gun])):
+                        state._stock_read_at = 0
+                        told.append((state._poll_planner(True), state.snapshot()["storageVersion"]))
+                self.assertEqual([changed for changed, _ in told], [True, True, False], planner_on)
+                self.assertEqual(told[1][1] - told[0][1], 1)
+            state.config.update(prepTab="mission")
+            state._stock_read_at = 0
+            self.assertFalse(state._poll_planner(True))  # nothing shows or follows it
 
     def test_a_step_opened_from_a_goal_keeps_the_whole_line(self):
         import overlay_server as srv

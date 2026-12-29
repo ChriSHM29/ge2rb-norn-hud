@@ -359,6 +359,24 @@ class CraftPlanner:
     def gear_class(self, g: dict) -> str:
         return self._class_name(GEAR_KINDS[g["category"]], g["sub"])
 
+    def arcs_with(self, wanted: list[int], arcs: list[dict], gear: list[dict], kind: str = "", cls: str = "") -> list[dict]:
+        """Abandoned God Arcs with any of the wanted skills: the ones for the gear you wear first, then by level."""
+        worn = {self.gear_class(g): g["name"] for g in gear if g["equipped"] and g["category"] != 17}
+        rows: dict[tuple, dict] = {}
+        for a in arcs:
+            name = self.gear_class(a)
+            if a["skill"] not in self.skills or (kind and GEAR_KINDS[a["category"]] != kind) or (cls and name != cls):
+                continue
+            has = sum(1 for w in wanted if self.skill_level(w, [(a["skill"], a["level"])]) > 0)
+            if not has:
+                continue
+            row = rows.setdefault(
+                (name, a["skill"], a["level"]),
+                {**self._skill_info(a["skill"]), "level": a["level"], "kind": name, "worn": worn.get(name, ""), "count": 0, "has": has},
+            )
+            row["count"] += 1
+        return sorted(rows.values(), key=lambda r: (-r["has"], not r["worn"], -r["level"], r["kind"], r["name"]))
+
     @staticmethod
     def elements(category: int, stats: list[int]) -> list[str]:
         return weapon_elements(category, stats)

@@ -54,7 +54,7 @@ public partial class MainWindow
         else _ = SearchSkillsAsync();
     }
 
-    private async Task SearchSkillsAsync()
+    private async Task SearchSkillsAsync(bool keepPlace = false)
     {
         _skillSearchCts?.Cancel();
         _skillSearchCts = new CancellationTokenSource();
@@ -65,7 +65,7 @@ public partial class MainWindow
             var result = await _client.SearchGearSkillsAsync(_wantedSkills, SkillSearchBox.Text.Trim(), _skillKind, _skillClass);
             if (ct.IsCancellationRequested) return;
             _skillResult = result;
-            BodyScroll.ScrollToTop();
+            if (!keepPlace) BodyScroll.ScrollToTop();
             RenderAll();
         }
         catch (OperationCanceledException)
@@ -106,11 +106,18 @@ public partial class MainWindow
             if (_state.ShowPlanner)
             {
                 var ids = r.Wanted.Select(s => s.Id).ToList();
-                var goal = GoalPill("skills", ids, "Tells you over the game when your gear gets it. An Abandoned God Arc counts once you install it", ghostText);
+                var goal = GoalPill("skills", ids, "Tells you over the game when you find it on an Abandoned God Arc, and when your gear gets it", ghostText);
                 goal.Margin = new Thickness(0, 0, 4, 3);
                 chips.Children.Add(goal);
             }
             BodyStack.Children.Add(chips);
+        }
+        if (r.Arcs.Count > 0)
+        {
+            AddPlannerTitle("ABANDONED GOD ARCS", $"{r.Arcs.Sum(a => a.Count)} with it", ghostText);
+            foreach (var arc in r.Arcs.Take(MaxArcs)) BodyStack.Children.Add(BuildSkillArc(arc, ghostText));
+            if (r.Arcs.Count > MaxArcs)
+                BodyStack.Children.Add(PlannerText($"And {r.Arcs.Skip(MaxArcs).Sum(a => a.Count)} more, of lower level or for gear you do not wear", muted, ghostText, wrap: true));
         }
         if (r.Wanted.Count > 0 || _skillKind != "")
         {
@@ -118,7 +125,7 @@ public partial class MainWindow
             foreach (var gear in r.Gear) BodyStack.Children.Add(BuildSkillGear(gear, r.Wanted.Count, ghostText));
             if (r.Gear.Count == 0)
                 BodyStack.Children.Add(PlannerText(r.Wanted.Count > 0 ? "None of your God Arcs has it." : "You have none of this type.", muted, ghostText, wrap: true));
-            if (r.Wanted.Count == 1 && r.Craft.Count == 0 && r.Gear.Count == 0)
+            if (r.Wanted.Count == 1 && r.Craft.Count == 0 && r.Gear.Count == 0 && r.Arcs.Count == 0)
                 BodyStack.Children.Add(PlannerText("No gear you can craft has it either. Look for it on Abandoned God Arcs.", NornPalette.Slate200, ghostText, wrap: true));
         }
 
@@ -158,6 +165,32 @@ public partial class MainWindow
         else if (r.Skills.Count == 0)
             BodyStack.Children.Add(PlannerText(typing ? "No skill is called like that." : "No more skills.",
                 muted, ghostText, wrap: true));
+    }
+
+    private const int MaxArcs = 8;
+
+    // An Abandoned God Arc with the wanted skill. It only fits gear of its own class
+    private Border BuildSkillArc(SkillArc arc, bool ghostText)
+    {
+        var sp = new StackPanel();
+        var line = new DockPanel();
+        var level = PlannerText($"{(arc.Count > 1 ? $"×{arc.Count} · " : "")}Lv{arc.Level}", NornPalette.White, ghostText, NornType.Small, true, true);
+        level.Margin = new Thickness(6, 0, 0, 0);
+        DockPanel.SetDock(level, Dock.Right);
+        line.Children.Add(level);
+        line.Children.Add(PlannerText(arc.Name, NornPalette.Slate100, ghostText, bold: true));
+        sp.Children.Add(line);
+        AddSkillContents(sp, new GearSkill { Contains = arc.Contains, Lowers = arc.Lowers }, 0, ghostText);
+        sp.Children.Add(PlannerText(arc.Worn == "" ? $"For {arc.Kind}" : $"For {arc.Kind}: fits your {arc.Worn}",
+            arc.Worn == "" ? NornPalette.Slate200 : NornPalette.Emerald300, ghostText, NornType.Small, wrap: true));
+        var row = PlannerRow(sp, ghostText, null, $"In the game: Craft, Install Skill, a {arc.Kind}, and pick {arc.Name}");
+        if (arc.Worn != "")
+        {
+            row.BorderBrush = NornPalette.Emerald300;
+            row.BorderThickness = new Thickness(3, 0, 0, 0);
+            row.Padding = new Thickness(5, 4, 8, 4);
+        }
+        return row;
     }
 
     // Craftable gear that comes with the wanted skills

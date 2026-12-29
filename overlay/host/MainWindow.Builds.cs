@@ -140,7 +140,7 @@ public partial class MainWindow
             if (_state.ShowPlanner)
             {
                 var wanted = GoalPill("skills", needed.Select(s => s.Id).ToList(),
-                    "Tells you over the game when your gear gets one of them. An Abandoned God Arc counts once you install it", ghostText, "TRACK THESE SKILLS");
+                    "Tells you over the game when you find one of them on an Abandoned God Arc, and when your gear gets it", ghostText, "TRACK THESE SKILLS");
                 wanted.HorizontalAlignment = HorizontalAlignment.Left;
                 wanted.Margin = new Thickness(0, 0, 0, 6);
                 BodyStack.Children.Add(wanted);
@@ -171,6 +171,9 @@ public partial class MainWindow
         AddSkillContents(sp, new GearSkill { Contains = skill.Contains, Lowers = skill.Lowers }, 0, ghostText);
         sp.Children.Add(PlannerText((skill.Replaces == "" ? "Free slot" : $"Over {skill.Replaces}") + (skill.OnGear ? "" : " · only on Abandoned God Arcs"),
             NornPalette.Slate200, ghostText, NornType.Small, wrap: true));
+        if (skill.Arc is { } arc && !skill.Done)
+            sp.Children.Add(PlannerText(ArcText(arc, skill.Name) + (arc.Piece == "" ? ". Keep it for this piece" : ". Install it now"),
+                NornPalette.Emerald300, ghostText, NornType.Small, true, wrap: true));
         return PlannerRow(sp, ghostText, !_state.ShowSkills ? null : () => OpenSkill(skill.Id), _state.ShowSkills ? "See which of your God Arcs have it" : skill.Text);
     }
 
@@ -205,7 +208,7 @@ public partial class MainWindow
             canPlan ? "Open the next craft in the planner, with where to farm it" : null);
     }
 
-    private static StackPanel BuildSkillLevel(BuildSkill skill, int from, int to, bool ghostText)
+    private static StackPanel BuildSkillLevel(BuildSkill skill, int from, int to, bool ghostText, SkillArc? arc = null)
     {
         var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 7), ToolTip = skill.Text };
         var line = new DockPanel();
@@ -216,6 +219,9 @@ public partial class MainWindow
         line.Children.Add(PlannerText(skill.Name, NornPalette.Slate100, ghostText));
         sp.Children.Add(line);
         sp.Children.Add(LevelBar(from, to));
+        if (arc == null) return sp;
+        sp.Children.Add(PlannerText(ArcText(arc, skill.Name), NornPalette.Emerald300, ghostText, NornType.Small, true, wrap: true));
+        sp.Children.Add(PlannerText(ArcPlace(arc), NornPalette.Slate100, ghostText, NornType.Small, wrap: true));
         return sp;
     }
 

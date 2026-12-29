@@ -5,6 +5,7 @@ namespace NornOverlayHost;
 public sealed class TelemetryState
 {
     public string DetectionSource { get; set; } = "standby";
+    public int StorageVersion { get; set; }
     public int Confidence { get; set; }
     public bool GameRunning { get; set; }
     public int? GamePid { get; set; }
@@ -132,6 +133,7 @@ public sealed class SkillGoal
     public int Level { get; set; }
     public int Count { get; set; }
     public string Best { get; set; } = "";
+    public SkillArc? Arc { get; set; }
 }
 
 public sealed class CraftAlert
@@ -278,8 +280,23 @@ public sealed class SkillOrigin
     public int NextId { get; set; }
 }
 
+// An Abandoned God Arc you own with a skill
+public sealed class SkillArc
+{
+    public string Name { get; set; } = ""; // the skill it holds: the one wanted or a compound that includes it
+    public List<string> Contains { get; set; } = new();
+    public List<string> Lowers { get; set; } = new();
+    public int Level { get; set; }
+    public string Kind { get; set; } = ""; // class of the gear that can take it
+    public string Piece { get; set; } = ""; // where to install it, "" when it does not fit the set
+    public string Over { get; set; } = ""; // skill it replaces, "" for a free slot
+    public string Worn { get; set; } = "";
+    public int Count { get; set; }
+}
+
 public sealed class BuildSkill
 {
+    public SkillArc? Arc { get; set; }
     public int Id { get; set; }
     public SkillOrigin? Source { get; set; }
     public string Name { get; set; } = "";
@@ -363,6 +380,7 @@ public sealed class SkillInstall
     public string Slot { get; set; } = "";
     public string Replaces { get; set; } = "";
     public bool OnGear { get; set; }
+    public SkillArc? Arc { get; set; }
     public bool Extra { get; set; } // fills a slot that the key skills leave free
     public bool Done { get; set; }
 }
@@ -397,6 +415,7 @@ public sealed class GearSkillResponse
 {
     public List<GearSkill> Others { get; set; } = new(); // match the text but are on none of your God Arcs
     public List<SkillSource> Craft { get; set; } = new();
+    public List<SkillArc> Arcs { get; set; } = new();
     public List<GearSkill> Wanted { get; set; } = new();
     public List<GearSkill> Skills { get; set; } = new();
     public List<SkillGear> Gear { get; set; } = new();

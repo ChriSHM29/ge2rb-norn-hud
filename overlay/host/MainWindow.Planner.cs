@@ -15,6 +15,7 @@ public partial class MainWindow
     private string _craftKind = "";
     private bool _pickingCraft;
     private int _craftAlertSeq;
+    private int _storageVersion;
     private CraftToastWindow? _craftToast;
 
     private void ShowCraftAlert(TelemetryState st)
@@ -26,6 +27,15 @@ public partial class MainWindow
             _craftToast.Announce(st.PlannerAlert!, st.GameRect, st.Scale);
         }
         _craftAlertSeq = seq;
+    }
+
+    // Installing a skill or crafting changes what the open tab has to say
+    private void FollowStorage(TelemetryState st)
+    {
+        if (st.StorageVersion == _storageVersion) return;
+        _storageVersion = st.StorageVersion;
+        if (st.PrepTab == "builds" && _build != null) _ = LoadBuildAsync();
+        if (st.PrepTab == "skills" && _skillResult != null) _ = SearchSkillsAsync(keepPlace: true);
     }
 
     private void OpenPrepTab(string prepTab)

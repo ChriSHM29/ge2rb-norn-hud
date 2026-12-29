@@ -198,6 +198,7 @@ public partial class MainWindow : Window
         st.DpsOnly &= st.DpsEnabled;
         _state = st;
         ShowCraftAlert(st);
+        FollowStorage(st);
         FollowLastHunt(st);
         _ = LookForUpdateAsync();
         UpdateFocusBoss(st);

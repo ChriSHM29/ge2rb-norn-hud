@@ -94,13 +94,16 @@ public partial class MainWindow
         }
         if (goals.Skills.Count == 0) return;
         AddPlannerTitle("SKILLS", $"{goals.Skills.Count(s => s.Level > 0)}/{goals.Skills.Count} on your gear", ghostText);
-        foreach (var skill in goals.Skills.OrderBy(s => s.Level > 0))
+        foreach (var skill in goals.Skills.OrderBy(s => s.Level > 0).ThenBy(s => s.Arc == null))
         {
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(PlannerText(skill.Name, NornPalette.Slate100, ghostText, bold: true));
-            sp.Children.Add(PlannerText(skill.Level == 0 ? "Not on any of your God Arcs yet"
+            sp.Children.Add(PlannerText(skill.Level == 0 ? "Not on your gear yet"
                     : $"Lv{skill.Level} on {skill.Best}" + (skill.Count > 1 ? $" and {skill.Count - 1} more" : ""),
                 skill.Level > 0 ? NornPalette.Emerald300 : NornPalette.Slate200, ghostText, NornType.Small, wrap: true));
+            if (skill.Arc is { } arc && arc.Level > skill.Level)
+                sp.Children.Add(PlannerText($"{ArcText(arc, skill.Name)}. {(arc.Worn == "" ? "Not what you wear" : $"Fits your {arc.Worn}")}",
+                    arc.Worn == "" ? NornPalette.Slate200 : NornPalette.Emerald300, ghostText, NornType.Small, arc.Worn != "", wrap: true));
             AddGoal("skills", skill.Id, null, sp, !_state.ShowSkills ? null : () => OpenSkill(skill.Id), _state.ShowSkills ? "See which God Arcs have it and where to get it" : skill.Text);
         }
 

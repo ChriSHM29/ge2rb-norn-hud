@@ -61,6 +61,11 @@ STORAGE_CATEGORIES = range(8, 22)
 # Gear slots also hold up to 4 skills: uint16 skill id, uint8 level, uint8 flags
 GEAR_CATEGORIES = (14, 15, 16, 17)
 GEAR_SKILLS_OFFSET = 0x6E
+# Abandoned God Arcs: a second list of the same 0x94 byte slots, 6000 slots after the storage. Category 22-24 is
+# blade, gun or shield, +0x03 the class, and each holds one skill at +0x6E. Their +0x20 name is that of the skill.
+ARCS_OFFSET = STORAGE_OFFSET + 6000 * STORAGE_STRIDE
+ARCS_SLOTS = 1000
+ARC_CATEGORIES = {22: 14, 23: 15, 24: 16}  # -> category of the gear that can take the skill
 # +0x08 uint16 order in the game's lists (class, then rank), +0x0A uint16 storage slot, +0x1F uint8 rank,
 # +0x60 7x uint16: slash, crush, pierce and blaze, freeze, spark, divine for blades
 TITLE_FIELD_STRIDE = 0xA0
@@ -866,6 +871,26 @@ class Ge2rbTelemetryReader:
                     }
                 )
         return (stock, gear) if stock else None
+
+    def read_arcs(self) -> Optional[list[dict]]:
+        """100% read-only look at the player's Abandoned God Arcs, None if unreadable: gear type, class, skill and level."""
+        with self._lock:
+            if not self._handle or not self._pool_base or not self._is_handle_alive():
+                return None
+            raw = self._read_bytes(self._pool_base + ARCS_OFFSET, STORAGE_STRIDE * ARCS_SLOTS)
+        if not raw:
+            return None
+        arcs = []
+        for at in range(0, len(raw), STORAGE_STRIDE):
+            item_id, category, sub = struct.unpack_from("<HBB", raw, at)
+            if item_id == 0xFFFF:  # used or dismantled: the slot keeps the old skill
+                continue
+            if category not in ARC_CATEGORIES:  # past the last slot ever used
+                break
+            skill, level = struct.unpack_from("<HB", raw, at + GEAR_SKILLS_OFFSET)
+            if skill and 1 <= level <= 10:
+                arcs.append({"category": ARC_CATEGORIES[category], "sub": sub, "skill": skill, "level": level})
+        return arcs
 
     def read_equipped_gear(self) -> dict:
         """

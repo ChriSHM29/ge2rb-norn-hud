@@ -18,19 +18,28 @@ public partial class MainWindow
     {
         var changes = skills.Where(s => from(s) != to(s)).OrderBy(s => to(s) < from(s)).ToList();
         var same = skills.Where(s => from(s) == to(s)).ToList();
-        var missing = same.Where(s => to(s) <= 0).ToList();
+        // The Abandoned God Arcs are matched to the set you can wear now
+        SkillArc? Ready(BuildSkill s) => !endGame && s.Arc?.Piece is { Length: > 0 } ? s.Arc : null;
+        var missing = same.Where(s => to(s) <= 0).OrderBy(s => Ready(s) == null).ToList();
+        int ready = missing.Count(s => Ready(s) != null);
         var partly = same.Where(s => to(s) is > 0 and < 10).ToList();
         var full = same.Where(s => to(s) >= 10).ToList();
         string Of(int n) => $"{n} of {skills.Count} key skills";
 
         if (changes.Count > 0) AddPlannerTitle("WHAT CHANGES", endGame ? "now → end game" : "after crafting", ghostText);
-        foreach (var skill in changes) BodyStack.Children.Add(BuildSkillLevel(skill, from(skill), to(skill), ghostText));
+        foreach (var skill in changes) BodyStack.Children.Add(BuildSkillLevel(skill, from(skill), to(skill), ghostText, Ready(skill)));
 
-        if (missing.Count > 0) AddPlannerTitle("STILL MISSING", Of(missing.Count), ghostText);
-        foreach (var skill in missing) BodyStack.Children.Add(BuildMissingSkill(skill, endGame, ghostText));
+        if (missing.Count > 0) AddPlannerTitle("STILL MISSING", ready > 0 ? $"{ready} of {missing.Count} ready to install" : Of(missing.Count), ghostText);
+        if (ready > 0)
+        {
+            var help = PlannerText("In green, the ones on your Abandoned God Arcs. In the game: Craft, Install Skill", NornPalette.Slate200, ghostText, wrap: true);
+            help.Margin = new Thickness(0, 0, 0, 6);
+            BodyStack.Children.Add(help);
+        }
+        foreach (var skill in missing) BodyStack.Children.Add(BuildMissingSkill(skill, skills, endGame, ghostText));
 
         if (partly.Count > 0) AddPlannerTitle("BELOW LV10", Of(partly.Count), ghostText);
-        foreach (var skill in partly) BodyStack.Children.Add(BuildSkillLevel(skill, to(skill), to(skill), ghostText));
+        foreach (var skill in partly) BodyStack.Children.Add(BuildSkillLevel(skill, to(skill), to(skill), ghostText, Ready(skill)));
 
         if (full.Count == 0) return;
         AddPlannerTitle("AT LV10", Of(full.Count), ghostText);
@@ -40,35 +49,74 @@ public partial class MainWindow
         BodyStack.Children.Add(chips);
     }
 
-    // A skill the set lacks and how the end-game set gets it. A click opens that piece or the search
-    private Border BuildMissingSkill(BuildSkill skill, bool endGame, bool ghostText)
+    private static string ArcText(SkillArc arc, string skill) =>
+        $"You have it{(arc.Name == skill ? "" : $" inside {arc.Name}")}: Lv{arc.Level}, for {arc.Kind}";
+
+    private static string ArcPlace(SkillArc arc) => arc.Over == "" ? $"Install it on {arc.Piece}, in a free slot" : $"Install it on {arc.Piece}, over {arc.Over}";
+
+    // A skill the set lacks: the Abandoned God Arc you can install right now, or how the end-game set gets it
+    private Border BuildMissingSkill(BuildSkill skill, List<BuildSkill> all, bool endGame, bool ghostText)
     {
         var source = endGame ? null : skill.Source;
-        bool plan = source?.Kind == "craft" && _state.ShowPlanner, search = !plan && _state.ShowSkills;
+        var arc = endGame ? null : skill.Arc;
+        bool ready = arc is { Piece.Length: > 0 };
+        bool plan = !ready && source?.Kind == "craft" && _state.ShowPlanner, search = !plan && _state.ShowSkills;
         string how = source?.Kind switch
         {
             "own" => $"On your {source.Name}, in the end-game set",
             "craft" => $"Comes with {source.Name}",
-            "install" when source.Name == skill.Name => $"For the {source.Slot.ToLowerInvariant()}, from an Abandoned God Arc",
-            "install" => $"Inside {source.Name}, for the {source.Slot.ToLowerInvariant()}, from an Abandoned God Arc",
+            "install" when source.Name == skill.Name => $"Look for an Abandoned God Arc with it, for the {source.Slot.ToLowerInvariant()}",
+            "install" => $"Look for {source.Name} on an Abandoned God Arc, for the {source.Slot.ToLowerInvariant()}: it includes this skill",
             _ => endGame ? "This set does not reach it" : "The end-game set does not use it either",
         };
-        string note = source?.Kind == "craft" ? source.Steps == 1 ? "1 CRAFT" : $"{source.Steps} CRAFTS" : source?.Kind == "install" ? "INSTALL" : search ? "FIND" : "";
-        var row = new DockPanel();
+        string note = ready ? "INSTALL NOW"
+            : source?.Kind == "craft" ? source.Steps == 1 ? "1 CRAFT" : $"{source.Steps} CRAFTS"
+            : source?.Kind == "install" || search ? "FIND" : "";
+
+        var card = new StackPanel();
+        var head = new DockPanel();
         if (note != "")
         {
-            var right = PlannerText(plan || search ? $"{note} ›" : note, NornPalette.Sky200, ghostText, NornType.Small, true, true);
+            var right = PlannerText(plan || search ? $"{note} ›" : note, ready ? NornPalette.Emerald300 : NornPalette.Sky200, ghostText, NornType.Small, true, true);
             right.Margin = new Thickness(6, 0, 0, 0);
             DockPanel.SetDock(right, Dock.Right);
-            row.Children.Add(right);
+            head.Children.Add(right);
         }
-        var text = new StackPanel();
-        text.Children.Add(PlannerText(skill.Name, NornPalette.Slate100, ghostText));
-        text.Children.Add(PlannerText(how, NornPalette.Muted(ghostText), ghostText, NornType.Small, wrap: true));
-        row.Children.Add(text);
-        string tip = plan ? "Open its next craft in the planner" : search ? "See which God Arcs have it and where to get it" : "";
-        int id = source?.Kind == "install" ? source.Id : skill.Id;
-        return PlannerRow(row, ghostText, plan ? () => PlanCraft(source!.NextId, source.Id) : search ? () => OpenSkill(id) : null,
+        head.Children.Add(PlannerText(skill.Name, NornPalette.White, ghostText, bold: true, wrap: true));
+        card.Children.Add(head);
+        void Line(string text, Brush brush, bool bold = false)
+        {
+            var line = PlannerText(text, brush, ghostText, bold: bold, wrap: true);
+            line.Margin = new Thickness(0, 2, 0, 0);
+            card.Children.Add(line);
+        }
+        if (ready)
+        {
+            Line(ArcText(arc!, skill.Name), NornPalette.Emerald300, true);
+            Line(ArcPlace(arc!), NornPalette.Slate100);
+        }
+        else
+        {
+            Line(how, NornPalette.Slate200);
+            if (arc != null) Line($"{(arc.Name == skill.Name ? "Yours" : $"Your {arc.Name}")} (Lv{arc.Level}) is for {arc.Kind}, not for this set", NornPalette.Slate200);
+        }
+        // "Burst: Combo Master" and "Combo Master" are easy to mix up
+        string plain = skill.Name.StartsWith("Burst: ") ? skill.Name[7..] : "";
+        if (all.Any(s => s.Name == plain)) Line($"Not the same as {plain}: this one only works in Burst", NornPalette.Slate200);
+
+        string tip = plan ? "Open its next craft in the planner" : ready && search ? "See all your Abandoned God Arcs with it"
+            : search ? "See which God Arcs have it and where to get it" : "";
+        int id = !ready && source?.Kind == "install" ? source.Id : skill.Id;
+        var row = PlannerRow(card, ghostText, plan ? () => PlanCraft(source!.NextId, source.Id) : search ? () => OpenSkill(id) : null,
             tip == "" ? skill.Text : $"{skill.Text}\n{tip}");
+        row.Margin = new Thickness(0, 0, 0, 5);
+        row.Padding = new Thickness(9, 6, 9, 7);
+        if (ready)
+        {
+            row.BorderBrush = NornPalette.Emerald300;
+            row.BorderThickness = new Thickness(3, 0, 0, 0);
+            row.Padding = new Thickness(6, 6, 9, 7);
+        }
+        return row;
     }
 }
