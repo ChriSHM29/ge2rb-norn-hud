@@ -33,7 +33,7 @@ public partial class MainWindow
         var leftCol = new StackPanel();
         var rightCol = new StackPanel();
 
-        leftCol.Children.Add(BuildMissionHeader(st, b, m, ghostText, isNarrow, isWide));
+        leftCol.Children.Add(BuildMissionHeader(b, m, ghostText, isNarrow));
 
         if (b.TotalTargets == 0)
         {
@@ -89,7 +89,7 @@ public partial class MainWindow
         }
     }
 
-    private DockPanel BuildMissionHeader(TelemetryState st, BriefingData b, BriefingMission m, bool ghostText, bool isNarrow, bool isWide)
+    private DockPanel BuildMissionHeader(BriefingData b, BriefingMission m, bool ghostText, bool isNarrow)
     {
         var mHeader = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 9) };
         if (b.Flagship != null && !isNarrow)
@@ -100,10 +100,11 @@ public partial class MainWindow
         }
 
         var mInfo = new StackPanel { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        var metaSp = new StackPanel { Orientation = Orientation.Horizontal };
+        var metaSp = new WrapPanel();
         metaSp.Children.Add(new NornText
         {
             Text = $"{m.RankLabel} {m.Category}",
+            Margin = new Thickness(0, 0, 10, 0),
             FontFamily = NornPalette.FontMono,
             FontSize = NornType.Small,
             FontWeight = FontWeights.Bold,
@@ -114,24 +115,11 @@ public partial class MainWindow
         {
             metaSp.Children.Add(new NornText
             {
-                Text = m.SurvivalPhase > 0 ? $" · PHASE {m.SurvivalPhase}/{m.SurvivalTotal}" : $" · {m.SurvivalTotal}P SURVIVAL",
+                Text = m.SurvivalPhase > 0 ? $"PHASE {m.SurvivalPhase}/{m.SurvivalTotal}" : $"{m.SurvivalTotal}P SURVIVAL",
                 FontFamily = NornPalette.FontMono,
                 FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Slate200,
-                GhostOutline = ghostText,
-            });
-        }
-        // The header already says FIELD; repeat it only where the banner leaves room
-        if (st.Field?.InField == true && !isWide && Width / UiScale >= 360)
-        {
-            metaSp.Children.Add(new NornText
-            {
-                Text = " · IN FIELD",
-                FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
-                FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.Emerald300,
                 GhostOutline = ghostText,
             });
         }

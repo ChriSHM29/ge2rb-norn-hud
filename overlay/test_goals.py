@@ -109,6 +109,15 @@ class AbandonedArcTests(unittest.TestCase):
         got, _ = self.arcs([knife], left("Combo Master", 10), left("All Out Attack", 10))
         self.assertEqual(sorted((got["Combo Master"]["over"], got["All Out Attack"]["over"])), ["", "Medic"])
 
+    def test_installs_come_most_useful_first_with_what_they_add(self):
+        knife = arc(1, "Knife", ("Melee ATK", 10), ("Athlete", 4))
+        mine = [left("Stamina", 5), left("Strategic Blow", 8)]
+        steps = self.advisor.recommend("melee", [knife], Counter(), arcs=mine)["installs"]
+        self.assertEqual([s["arc"]["name"] for s in steps], ["Strategic Blow", "Stamina"])
+        self.assertEqual({a["name"]: a["level"] for a in steps[0]["adds"]}, {"All Out Attack": 8, "Athlete": 6})  # 4 + 8 stops at Lv10
+        self.assertEqual((steps[1]["slot"], steps[1]["adds"]), ("BLADE", [{"name": "Stamina", "level": 5}]))
+        self.assertEqual(self.advisor.recommend("melee", [knife], Counter())["installs"], [])
+
     def test_does_not_replace_something_better(self):
         knife = arc(1, "Knife", ("Melee ATK", 10), ("Combo Master", 10), ("Burst: Melee ATK", 10), ("All Out Attack", 10))
         self.assertIsNone(self.arcs([knife], left("Stamina", 10))[0]["Stamina"])

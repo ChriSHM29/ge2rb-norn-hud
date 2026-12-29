@@ -28,10 +28,15 @@ public partial class MainWindow
     }
 
     // Marks everything listed as a goal, or removes it when all of it is one already
-    private Border GoalPill(string kind, List<int> ids, string tip, bool ghostText, string label = "SET AS GOAL")
+    private bool IsGoal(string kind, List<int> ids)
     {
         var marked = kind == "gear" ? _state.Goals.Gear.Select(g => g.Id) : _state.Goals.Skills.Select(s => s.Id);
-        bool on = ids.Count > 0 && ids.All(marked.Contains);
+        return ids.Count > 0 && ids.All(marked.Contains);
+    }
+
+    private Border GoalPill(string kind, List<int> ids, string tip, bool ghostText, string label = "SET AS GOAL")
+    {
+        bool on = IsGoal(kind, ids);
         return NornPalette.MakeClickablePill(on ? "GOAL ✓" : $"+ {label}", on ? NornPalette.Emerald300 : NornPalette.Sky200,
             on ? NornPalette.Freeze(Color.FromArgb(70, 52, 211, 153)) : NornPalette.SubtlePillBg(ghostText), ghostText,
             () => MarkGoal(kind, ids, !on), on ? "Remove it from your goals" : tip);

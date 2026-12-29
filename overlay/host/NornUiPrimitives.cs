@@ -95,6 +95,7 @@ public static class NornType
 {
     public const double Small = 11;
     public const double Body = 12;
+    public const double Lead = 13;
     public const double Title = 14;
     public const double Hero = 18;
 }

@@ -248,7 +248,7 @@ class BuildAdvisor:
         if not gear:
             view = self._final_view(final, weights, stock, gear, build_id)
             skills = self._levels(weights, [], [], self._installed(final, weights)[0])
-            return {**head, "skills": self._with_sources(skills, final, view), "slots": [], "final": view}
+            return {**head, "skills": self._with_sources(skills, final, view), "installs": [], "slots": [], "final": view}
 
         max_rank = max(g["rank"] for g in gear) + 1
         owned = [self._candidate({**g, "key": f"o{g['slot']}"}, build, max_rank) for g in gear if allowed(g)]
@@ -271,11 +271,12 @@ class BuildAdvisor:
         places = planner.places(gear)
         view = self._final_view(final, weights, stock, gear, build_id, self._closer(final, build, weights, stock, allowed))
         skills = self._with_sources(self._levels(weights, now, goal, self._installed(final, weights)[0]), final, view)
-        self._add_arcs(skills, view, now, final, weights, arcs)
+        installs = self._add_arcs(skills, view, now, final, weights, arcs)
 
         return {
             **head,
             "skills": skills,
+            "installs": installs,
             "slots": [
                 {
                     "slot": name,
@@ -343,10 +344,11 @@ class BuildAdvisor:
                 skill["source"] = {"kind": "install", "id": install["id"], "name": install["name"], "slot": install["slot"], "steps": 0, "nextId": 0}
         return skills
 
-    def _add_arcs(self, skills: list[dict], view: dict, now: list, final: list, weights: dict[int, float], arcs: list) -> None:
+    def _add_arcs(self, skills: list[dict], view: dict, now: list, final: list, weights: dict[int, float], arcs: list) -> list[dict]:
         """
         Adds the Abandoned God Arc you own that gives each skill below Lv10. One goes only into gear of its own class,
         so those come first, each where it helps the set most; for a missing skill, otherwise the best of another class.
+        Returns the ones to install now, the most useful first, with what each one adds to the key skills.
         """
         planner = self.planner
         best: dict[tuple, dict] = {}  # class and skill -> the one with the highest level
@@ -369,6 +371,8 @@ class BuildAdvisor:
                  for i, p in enumerate(now[:3]) if p}  # fmt: skip
         free = {i: FULL_SLOTS - len(now[i]["skills"]) for i in slots}
         chosen: dict[tuple, dict] = {}
+        steps: list[tuple] = []  # gain, what it changes, skill to look up, slot, arc
+        start = total.copy()
         # Free slots go to what is missing first, and last to what a craft already brings
         for skill in sorted(skills, key=lambda s: (s["goal"] != s["now"], s["now"] > 0)):
             skill["arc"], effect = None, self.effect_of[skill["name"]]
@@ -389,10 +393,12 @@ class BuildAdvisor:
             if already:
                 skill["arc"] = chosen[already]
             elif options:
-                _, key, i, k, total = max(options, key=lambda o: o[0])
+                rank, key, i, k, after = max(options, key=lambda o: o[0])
+                change, total = {e: after[e] - total[e] for e in weights}, after
                 over = slots[i].pop(k)[0] if k >= 0 else ""
                 free[i] -= k < 0
                 skill["arc"] = chosen[key] = about(key, piece=now[i]["name"], over=over)
+                steps.append((rank[0], change, skill["id"], SLOTS[i][0], skill["arc"]))
             elif giving and skill["now"] <= 0:
                 worn = {planner.gear_class(p) for p in now[:3] if p}
                 other = [key for key in giving if key[0] not in worn]
@@ -403,6 +409,21 @@ class BuildAdvisor:
             i = next(k for k, (slot, _) in enumerate(SLOTS) if slot == install["slot"])
             key = (planner.gear_class(final[i]), install["id"])
             install["arc"] = about(key, piece="" if view["slots"][i]["steps"] else final[i]["name"]) if key in best else None
+
+        def shown(level: float) -> int:
+            return round(max(-10, min(10, level)))
+
+        installs = []
+        for _, change, skill_id, slot, arc in sorted(steps, key=lambda s: -s[0]):
+            adds = []
+            for e in weights:
+                plus = shown(start[e] + change[e]) - shown(start[e])
+                if plus:
+                    adds.append((weights[e] * plus, {"name": planner.skills[planner.effect_skill[e]][0], "level": plus}))
+                start[e] += change[e]
+            adds.sort(key=lambda a: -a[0])
+            installs.append({"skillId": skill_id, "slot": slot, "arc": arc, "adds": [a for _, a in adds]})
+        return installs
 
     def _installed(self, final: list, weights: dict[int, float], extras: tuple = ()) -> tuple[list, list[dict]]:
         """

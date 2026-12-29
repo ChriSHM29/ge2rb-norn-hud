@@ -296,7 +296,7 @@ public partial class MainWindow
         return gStack;
     }
 
-    // The share of damage fills the whole row behind the text
+    // The share of damage fills the row behind the text, with a solid line under it
     private static Border BuildDpsRow(DpsMember m, int rank, double barWidth, bool detailed, bool tight, bool ghostText, bool isNarrow)
     {
         var rowContainer = new Border
@@ -320,11 +320,11 @@ public partial class MainWindow
                 Width = barWidth,
                 Background = barGrad,
                 BorderBrush = NornPalette.FromHex(m.Color, 205),
-                BorderThickness = new Thickness(0, 0, 2, 0),
+                BorderThickness = new Thickness(0, 0, 0, 2),
             });
         }
 
-        var rowStack = new StackPanel { Margin = new Thickness(7, 3.5, 7, 3.5) };
+        var rowStack = new StackPanel { Margin = new Thickness(7, 3, 7, 4) };
         var topLine = new DockPanel { LastChildFill = true };
 
         var rightNums = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };

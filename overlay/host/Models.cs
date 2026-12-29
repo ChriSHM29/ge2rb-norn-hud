@@ -381,6 +381,8 @@ public sealed class SkillInstall
     public string Replaces { get; set; } = "";
     public bool OnGear { get; set; }
     public SkillArc? Arc { get; set; }
+    public int SkillId { get; set; } // key skill it is for
+    public List<BuildHelp> Adds { get; set; } = new(); // levels it adds to the key skills, or takes away
     public bool Extra { get; set; } // fills a slot that the key skills leave free
     public bool Done { get; set; }
 }
@@ -394,6 +396,7 @@ public sealed class BuildResponse
     public string Gun { get; set; } = "";
     public List<BuildSkill> Skills { get; set; } = new();
     public List<BuildSlot> Slots { get; set; } = new();
+    public List<SkillInstall> Installs { get; set; } = new(); // to do now, the most useful first
     public bool Synced { get; set; }
 }
 
