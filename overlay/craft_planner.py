@@ -452,7 +452,7 @@ class CraftPlanner:
         return {
             "wanted": [self._skill_info(w) for w in wanted],
             "skills": found,
-            "others": others[:20],
+            "others": others,
             "gear": rows,
             "gearTotal": len(gear),
         }

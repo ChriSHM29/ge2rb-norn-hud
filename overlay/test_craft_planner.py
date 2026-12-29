@@ -112,6 +112,11 @@ class SkillTests(unittest.TestCase):
         self.assertEqual(found[0]["on"], {"Blade": 1, "Gun": 1})
 
 
+    def test_typing_finds_every_skill_you_do_not_have(self):
+        others = planner.skill_search([], [], query="burst")["others"]
+        self.assertEqual(len(others), len({v[0] for v in planner.skills.values() if "burst" in v[0].lower()} | {o["name"] for o in others}))
+        self.assertGreater(len(others), 20)
+
     def test_class_filter_lists_gear_with_its_place_in_the_game(self):
         gear = [
             arc("Long", 14, sub=1, order=50),
