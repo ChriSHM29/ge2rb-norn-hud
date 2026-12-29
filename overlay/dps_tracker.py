@@ -75,6 +75,7 @@ class Ge2rbDpsTracker:
         self._attached_pid: Optional[int] = None
         self._mmap: Optional[mmap.mmap] = None
         self._last_seq: int = 0
+        self._prev_idle_sec: Optional[int] = None
         self._attach_status: str = "idle"  # "active" | "idle" | "disabled" | "error"
         self._attach_detail: str = "Waiting for GE2RB.exe"
         self._last_attach_attempt: float = 0.0
@@ -360,6 +361,14 @@ class Ge2rbDpsTracker:
                 while ms.recent_hits and ms.recent_hits[0][0] < cutoff:
                     ms.recent_hits.popleft()
                     changed = True
+
+        # The clock, the averages and "in combat" move on their own, so tell the overlay once per second
+        idle = int(now - self.combat_last_ts) if self.combat_last_ts and not self.is_last_hunt else None
+        if idle is not None and idle > 16:
+            idle = None
+        if idle != self._prev_idle_sec:
+            self._prev_idle_sec = idle
+            changed = True
 
         return changed
 

@@ -32,6 +32,13 @@ public partial class MainWindow
         else if (_settingsSection == "window") RenderWindowSettings(st, ghostText);
         else RenderModuleSettings(st, ghostText);
 
+        SettingsBack.Child = NornPalette.MakeClickablePill("‹ Back", NornPalette.Sky200, NornPalette.SubtlePillBg(ghostText), ghostText,
+            () =>
+            {
+                _settingsOpen = false;
+                RenderAll();
+            },
+            "Close the settings", padding: new Thickness(8, 3, 8, 3));
         SettingsVersion.Child = new NornText
         {
             Text = $"NORN HUD {AppVersion}",
@@ -40,6 +47,7 @@ public partial class MainWindow
             Foreground = NornPalette.Faint(ghostText),
             GhostOutline = ghostText,
             HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
         };
 
         void AddSection(string label, string id, string tip)
@@ -111,9 +119,11 @@ public partial class MainWindow
         if (Math.Abs(OpacitySlider.Value - st.Opacity) > 0.005)
             OpacitySlider.Value = Math.Clamp(st.Opacity, 0.0, 0.95);
         OpacityPctText.Text = $"{Math.Round(st.Opacity * 100)}%";
-        if (Math.Abs(ScaleSlider.Value - UiScale) > 0.005)
-            ScaleSlider.Value = UiScale;
-        ScalePctText.Text = $"{Math.Round(UiScale * 100)}%";
+        if (!ScaleSlider.IsMouseCaptureWithin)
+        {
+            if (Math.Abs(ScaleSlider.Value - UiScale) > 0.005) ScaleSlider.Value = UiScale;
+            ScalePctText.Text = $"{Math.Round(UiScale * 100)}%";
+        }
         _suppressUiEvents = false;
     }
 
@@ -208,9 +218,18 @@ public partial class MainWindow
     private void ScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_suppressUiEvents) return;
-        double val = Math.Round(e.NewValue, 2);
+        ScalePctText.Text = $"{Math.Round(e.NewValue * 100)}%";
+        // Resizing during a drag would move the slider away from the cursor, so that waits for the release
+        if (!ScaleSlider.IsMouseCaptureWithin) ApplyScale();
+    }
+
+    private void ScaleSlider_LostMouseCapture(object sender, MouseEventArgs e) => ApplyScale();
+
+    private void ApplyScale()
+    {
+        double val = Math.Round(ScaleSlider.Value, 2);
+        if (Math.Abs(val - UiScale) < 0.005) return;
         _state.UiScale = val;
-        ScalePctText.Text = $"{Math.Round(val * 100)}%";
         ApplyLayoutSize(_isCompact, _isDpsOnly, _activeStyle, save: false);
         ApplyMaxHeight();
         RenderAll();

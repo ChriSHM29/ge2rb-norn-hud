@@ -19,6 +19,8 @@ public sealed class TelemetryState
     public string StateMode { get; set; } = "Normal";
     public string UiStyle { get; set; } = "ghost";
     public double UiScale { get; set; } = 1.0;
+    /// <summary>UiScale within its limits; the slider in ⚙ LOOK uses the same ones.</summary>
+    public double Scale => Math.Clamp(UiScale > 0 ? UiScale : 1.0, 0.80, 2.00);
     public double PrepWidth { get; set; } = 436;
     public double CombatWidth { get; set; } = 340;
     public double HpBarWidth { get; set; } = 404;

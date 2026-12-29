@@ -283,6 +283,7 @@ public partial class MainWindow
     {
         EditFrame.Visibility = _editMode ? Visibility.Visible : Visibility.Collapsed;
         EditBar.Children.Clear();
+        EditBar.LayoutTransform = HudScaleTransform;
         if (!_editMode)
         {
             ShellBorder.Margin = new Thickness(0);
@@ -350,7 +351,7 @@ public partial class MainWindow
     {
         _isResizing = true;
         // Everything already fits: growing further would only leave a dead drag zone
-        if (deltaY > 0 && BodyScroll.ScrollableHeight < 1)
+        if (deltaY > 0 && (SettingsDrawer.IsVisible ? SettingsScroll : BodyScroll).ScrollableHeight < 1)
         {
             if (_isCompact) _combatMaxHeight = Math.Max(_combatMaxHeight, 420);
             else _prepMaxHeight = Math.Max(_prepMaxHeight, 650);

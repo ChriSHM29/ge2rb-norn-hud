@@ -268,7 +268,7 @@ public partial class MainWindow
             Margin = new Thickness(7, 0, 4, 0),
             VerticalAlignment = VerticalAlignment.Center,
         });
-        if (Width / UiScale >= 330)
+        if (Width / UiScale >= 345)
         {
             HeaderLeftContent.Children.Add(new NornText
             {
@@ -282,7 +282,7 @@ public partial class MainWindow
             });
         }
 
-        if (Width / UiScale >= 330)
+        if (Width / UiScale >= 425) // Narrower, the buttons on the right would cut it; ⚙ LOOK has it too
         {
             var quickStyle = NornPalette.MakeClickablePill(
                 _activeStyle.ToUpperInvariant(),
@@ -364,7 +364,13 @@ public partial class MainWindow
 
     private void RenderFooter(TelemetryState st, bool ghostText)
     {
-        FooterLeftHost.Margin = new Thickness(0, 0, 10, 0);
+        // Beside the keys when both fit; otherwise on its own line, and only if there is something to do
+        bool beside = Width / UiScale >= 480;
+        bool routine = st.DetectionSource == "memory" && !st.Pinned;
+        DockPanel.SetDock(FooterRightHost, beside ? Dock.Right : Dock.Bottom);
+        FooterLeftHost.Visibility = beside || !routine ? Visibility.Visible : Visibility.Collapsed;
+        FooterLeftHost.Margin = beside ? new Thickness(0, 0, 10, 0) : new Thickness(0, 0, 0, 2);
+        FooterLeftHost.ToolTip = st.StatusText;
         FooterLeftHost.Child = new NornText
         {
             Text = st.StatusText,
@@ -372,13 +378,12 @@ public partial class MainWindow
             FontSize = NornType.Small,
             Foreground = NornPalette.Faint(ghostText),
             GhostOutline = ghostText,
-            MaxWidth = 210,
         };
         FooterRightHost.Child = new NornText
         {
             Text = _keysTaken != ""
                 ? $"{_keysTaken} used by another program"
-                : $"{KeyFor("edit")} Edit layout · {KeyFor("combat")} · {KeyFor("lock")} · {KeyFor("hide")}",
+                : $"{KeyFor("edit")} Edit · {KeyFor("combat")} Combat · {KeyFor("lock")} Lock · {KeyFor("hide")} Hide",
             FontFamily = NornPalette.FontMono,
             FontSize = NornType.Small,
             Foreground = NornPalette.Faint(ghostText),

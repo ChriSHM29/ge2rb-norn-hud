@@ -184,7 +184,7 @@ public partial class MainWindow : Window
         _ => "ghost",
     };
 
-    private double UiScale => Math.Clamp(_state.UiScale > 0 ? _state.UiScale : 1.0, 0.80, 1.30);
+    private double UiScale => _state.Scale;
 
     private void OnStateUpdated(TelemetryState st)
     {
@@ -217,9 +217,11 @@ public partial class MainWindow : Window
         bool isGhostStyle = style == "ghost";
         bool isPerimeterStyle = style == "perimeter";
 
-        double scale = Math.Clamp(st.UiScale > 0 ? st.UiScale : 1.0, 0.80, 1.30);
+        double scale = st.Scale;
         HudScaleTransform.ScaleX = scale;
         HudScaleTransform.ScaleY = scale;
+        // Display is sharper at 100%, but it blurs once the text is scaled
+        TextOptions.SetTextFormattingMode(ShellBorder, scale == 1 ? TextFormattingMode.Display : TextFormattingMode.Ideal);
 
         double effectiveWidth = Width / scale;
         bool isNarrow = effectiveWidth < 295;
@@ -242,7 +244,8 @@ public partial class MainWindow : Window
             : (isGhostGlass ? NornPalette.BorderGhost : NornPalette.BorderGlass);
         ShellBorder.BorderThickness = new Thickness((!isGhostCombat && (_clickThrough || !isGhostGlass)) ? 1 : 0);
 
-        BodyScroll.Visibility = Visibility.Visible;
+        bool settings = _settingsOpen && !st.Compact;
+        BodyScroll.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
         UpdateResizeThumbsHitTest();
         RenderEditBar(st);
 
@@ -278,16 +281,21 @@ public partial class MainWindow : Window
             HeaderBorder.Visibility = Visibility.Visible;
             GhostHoverBar.Visibility = Visibility.Collapsed;
             bool onMission = st.PrepTab is not ("planner" or "skills" or "builds");
-            GearSection.Visibility = onMission ? Visibility.Visible : Visibility.Collapsed;
+            GearSection.Visibility = onMission && !settings ? Visibility.Visible : Visibility.Collapsed;
             FooterBorder.Visibility = isGhostStyle ? Visibility.Collapsed : Visibility.Visible;
-            SettingsDrawer.Visibility = _settingsOpen ? Visibility.Visible : Visibility.Collapsed;
+            SettingsDrawer.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
             SearchDrawer.Visibility = _searchOpen ? Visibility.Visible : Visibility.Collapsed;
 
             RenderPrepHeader(st, isGhostText);
-            if (_settingsOpen) RenderSettingsDrawer(st, isGhostText);
             if (_searchOpen) RenderSearchResults(isGhostText);
             RenderPrepTabs(st, isGhostText);
-            if (st.PrepTab == "planner")
+            if (settings)
+            {
+                // They take the place of the tabs instead of pushing them down
+                PrepTabsBar.Visibility = Visibility.Collapsed;
+                RenderSettingsDrawer(st, isGhostText);
+            }
+            else if (st.PrepTab == "planner")
             {
                 RenderPlannerBody(st, isGhostText);
             }

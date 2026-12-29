@@ -442,7 +442,7 @@ public partial class HpBarWindow : Window
         string style = (st.UiStyle ?? "ghost").ToLowerInvariant();
         bool isGhostStyle = style == "ghost";
         bool isPerimeterStyle = style == "perimeter";
-        double scale = Math.Clamp(st.UiScale > 0 ? st.UiScale : 1.0, 0.80, 1.30);
+        double scale = st.Scale;
         HpScaleTransform.ScaleX = scale;
         HpScaleTransform.ScaleY = scale;
 
@@ -456,7 +456,7 @@ public partial class HpBarWindow : Window
         double rawContentW = isSolo ? cardW + 34 : (count == 2 ? cardW * 2 + 44 : cardW * 3 + 54);
         // The edit frame needs its own room, or two bosses would stack and misrepresent the real layout
         double frameW = moveMode ? 28 : 0;
-        Width = Math.Clamp(rawContentW * scale + frameW, 320, Math.Min(1260, SystemParameters.VirtualScreenWidth - 24));
+        Width = Math.Clamp(rawContentW * scale + frameW, 320, SystemParameters.WorkArea.Width - 24);
 
         double alpha = Math.Clamp(st.Opacity, 0.0, 0.95);
         bool isGhostGlass = isGhostStyle || alpha < 0.16;

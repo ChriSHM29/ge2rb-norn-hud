@@ -68,106 +68,7 @@
                     </DockPanel>
                 </Border>
 
-                <!-- 2. Collapsible Settings Drawer (Prep only; persistent sliders so drag never resets) -->
-                <Border x:Name="SettingsDrawer"
-                        DockPanel.Dock="Top"
-                        Visibility="Collapsed"
-                        Background="#98080B10"
-                        BorderBrush="#1AFFFFFF"
-                        BorderThickness="0,0,0,1"
-                        Padding="10,8">
-                    <StackPanel>
-                        <UniformGrid x:Name="SettingsTabs" Rows="1"/>
-                        <StackPanel x:Name="SettingsRows"/>
-                        <StackPanel x:Name="LookPanel" Visibility="Collapsed">
-                            <!-- Style Preset Switcher (Ghost / Tactical / Perimeter) -->
-                            <DockPanel LastChildFill="True" Margin="0,0,0,7">
-                                <TextBlock DockPanel.Dock="Left"
-                                           Text="Style"
-                                           FontFamily="Cascadia Code, Consolas"
-                                           FontSize="11"
-                                           FontWeight="Bold"
-                                           Foreground="#CBD5E1"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,10,0"/>
-                                <StackPanel x:Name="StyleSwitcherPanel"
-                                            Orientation="Horizontal"
-                                            VerticalAlignment="Center"/>
-                            </DockPanel>
-                            <DockPanel LastChildFill="True" Margin="0,0,0,5">
-                                <TextBlock DockPanel.Dock="Left"
-                                           Text="Glass Opacity"
-                                           Width="94"
-                                           FontFamily="Cascadia Code, Consolas"
-                                           FontSize="11"
-                                           Foreground="#CBD5E1"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,6,0"/>
-                                <TextBlock x:Name="OpacityPctText"
-                                           DockPanel.Dock="Right"
-                                           Text="92%"
-                                           Width="36"
-                                           TextAlignment="Right"
-                                           FontFamily="Cascadia Code, Consolas"
-                                           FontSize="11"
-                                           FontWeight="Bold"
-                                           Foreground="#F1F5F9"
-                                           VerticalAlignment="Center"
-                                           Margin="8,0,0,0"/>
-                                <Slider x:Name="OpacitySlider"
-                                        Minimum="0"
-                                        Maximum="0.95"
-                                        TickFrequency="0.02"
-                                        IsSnapToTickEnabled="True"
-                                        VerticalAlignment="Center"
-                                        ValueChanged="OpacitySlider_ValueChanged"/>
-                            </DockPanel>
-
-                            <DockPanel LastChildFill="True">
-                                <TextBlock DockPanel.Dock="Left"
-                                           Text="UI Scale"
-                                           Width="94"
-                                           FontFamily="Cascadia Code, Consolas"
-                                           FontSize="11"
-                                           Foreground="#CBD5E1"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,6,0"/>
-                                <TextBlock x:Name="ScalePctText"
-                                           DockPanel.Dock="Right"
-                                           Text="100%"
-                                           Width="36"
-                                           TextAlignment="Right"
-                                           FontFamily="Cascadia Code, Consolas"
-                                           FontSize="11"
-                                           FontWeight="Bold"
-                                           Foreground="#F1F5F9"
-                                           VerticalAlignment="Center"
-                                           Margin="8,0,0,0"/>
-                                <Slider x:Name="ScaleSlider"
-                                        Minimum="0.80"
-                                        Maximum="1.30"
-                                        TickFrequency="0.05"
-                                        IsSnapToTickEnabled="True"
-                                        VerticalAlignment="Center"
-                                        ValueChanged="ScaleSlider_ValueChanged"/>
-                            </DockPanel>
-                        </StackPanel>
-                        <WrapPanel x:Name="SettingsButtonsWrap"/>
-                        <DockPanel x:Name="KeysRow" LastChildFill="True" Margin="0,3,0,0">
-                            <TextBlock DockPanel.Dock="Left"
-                                       Text="Keys"
-                                       FontFamily="Cascadia Code, Consolas"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Foreground="#CBD5E1"
-                                       Margin="0,3,16,0"/>
-                            <WrapPanel x:Name="KeysWrap"/>
-                        </DockPanel>
-                        <Border x:Name="SettingsVersion"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- 3. Collapsible Mission / Aragami Search Drawer (Prep only) -->
+                <!-- 2. Collapsible Mission / Aragami Search Drawer (Prep only) -->
                 <Border x:Name="SearchDrawer"
                         DockPanel.Dock="Top"
                         Visibility="Collapsed"
@@ -177,20 +78,15 @@
                         Padding="10,8">
                     <StackPanel>
                         <TextBox x:Name="SearchBox"
-                                 Background="#B8000000"
-                                 Foreground="#F8FAFC"
-                                 CaretBrush="#38BDF8"
-                                 BorderBrush="#35FFFFFF"
-                                 BorderThickness="1"
-                                 Padding="8,4"
-                                 FontSize="12"
+                                 Style="{StaticResource NornSearchStyle}"
+                                 Tag="Search a mission or Aragami…"
                                  TextChanged="SearchBox_TextChanged"
                                  KeyDown="SearchBox_KeyDown"/>
                         <StackPanel x:Name="SearchResultsPanel" Margin="0,6,0,0"/>
                     </StackPanel>
                 </Border>
 
-                <!-- 3b. MISSION | PLANNER | SKILLS | BUILDS tabs and their search boxes (Prep only) -->
+                <!-- 3. MISSION | PLANNER | SKILLS | BUILDS tabs and their search boxes (Prep only) -->
                 <Border x:Name="PrepTabsBar"
                         DockPanel.Dock="Top"
                         Visibility="Collapsed"
@@ -201,26 +97,16 @@
                         <UniformGrid x:Name="PrepTabs" Rows="1"/>
                         <StackPanel x:Name="PlannerSearchPanel" Margin="0,6,0,0">
                             <TextBox x:Name="PlannerSearchBox"
-                                     Background="#B8000000"
-                                     Foreground="#F8FAFC"
-                                     CaretBrush="#38BDF8"
-                                     BorderBrush="#35FFFFFF"
-                                     BorderThickness="1"
-                                     Padding="8,4"
-                                     FontSize="12"
+                                     Style="{StaticResource NornSearchStyle}"
+                                     Tag="Search gear to craft…"
                                      TextChanged="PlannerSearchBox_TextChanged"
                                      KeyDown="PlannerSearchBox_KeyDown"/>
                             <WrapPanel x:Name="PlannerKinds" Margin="0,5,0,0"/>
                         </StackPanel>
                         <StackPanel x:Name="SkillSearchPanel" Margin="0,6,0,0">
                             <TextBox x:Name="SkillSearchBox"
-                                     Background="#B8000000"
-                                     Foreground="#F8FAFC"
-                                     CaretBrush="#38BDF8"
-                                     BorderBrush="#35FFFFFF"
-                                     BorderThickness="1"
-                                     Padding="8,4"
-                                     FontSize="12"
+                                     Style="{StaticResource NornSearchStyle}"
+                                     Tag="Search a skill…"
                                      TextChanged="SkillSearchBox_TextChanged"
                                      KeyDown="SkillSearchBox_KeyDown"/>
                             <WrapPanel x:Name="SkillKinds" Margin="0,5,0,0"/>
@@ -317,7 +203,115 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 7. Main Scrollable Body (Auto-height up to MaxHeight; Responsive 1-col / 2-col) -->
+                <!-- 7. Settings, in place of the tabs and their content (Prep only; persistent sliders so drag never resets) -->
+                <Border x:Name="SettingsDrawer"
+                        DockPanel.Dock="Top"
+                        Visibility="Collapsed"
+                        Background="#98080B10"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="0,0,0,1"
+                        Padding="10,8">
+                    <ScrollViewer x:Name="SettingsScroll"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <UniformGrid x:Name="SettingsTabs" Rows="1"/>
+                            <StackPanel x:Name="SettingsRows"/>
+                            <StackPanel x:Name="LookPanel" Visibility="Collapsed">
+                                <!-- Style Preset Switcher (Ghost / Tactical / Perimeter) -->
+                                <DockPanel LastChildFill="True" Margin="0,0,0,7">
+                                    <TextBlock DockPanel.Dock="Left"
+                                               Text="Style"
+                                               FontFamily="Cascadia Code, Consolas"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="#CBD5E1"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,10,0"/>
+                                    <StackPanel x:Name="StyleSwitcherPanel"
+                                                Orientation="Horizontal"
+                                                VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <DockPanel LastChildFill="True" Margin="0,0,0,5">
+                                    <TextBlock DockPanel.Dock="Left"
+                                               Text="Glass Opacity"
+                                               Width="94"
+                                               FontFamily="Cascadia Code, Consolas"
+                                               FontSize="11"
+                                               Foreground="#CBD5E1"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="OpacityPctText"
+                                               DockPanel.Dock="Right"
+                                               Text="92%"
+                                               Width="36"
+                                               TextAlignment="Right"
+                                               FontFamily="Cascadia Code, Consolas"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="#F1F5F9"
+                                               VerticalAlignment="Center"
+                                               Margin="8,0,0,0"/>
+                                    <Slider x:Name="OpacitySlider"
+                                            Minimum="0"
+                                            Maximum="0.95"
+                                            TickFrequency="0.02"
+                                            IsSnapToTickEnabled="True"
+                                            VerticalAlignment="Center"
+                                            ValueChanged="OpacitySlider_ValueChanged"/>
+                                </DockPanel>
+
+                                <DockPanel LastChildFill="True">
+                                    <TextBlock DockPanel.Dock="Left"
+                                               Text="UI Scale"
+                                               Width="94"
+                                               FontFamily="Cascadia Code, Consolas"
+                                               FontSize="11"
+                                               Foreground="#CBD5E1"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="ScalePctText"
+                                               DockPanel.Dock="Right"
+                                               Text="100%"
+                                               Width="36"
+                                               TextAlignment="Right"
+                                               FontFamily="Cascadia Code, Consolas"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="#F1F5F9"
+                                               VerticalAlignment="Center"
+                                               Margin="8,0,0,0"/>
+                                    <Slider x:Name="ScaleSlider"
+                                            Minimum="0.80"
+                                            Maximum="2.00"
+                                            TickFrequency="0.05"
+                                            IsSnapToTickEnabled="True"
+                                            VerticalAlignment="Center"
+                                            IsMoveToPointEnabled="True"
+                                            LostMouseCapture="ScaleSlider_LostMouseCapture"
+                                            ValueChanged="ScaleSlider_ValueChanged"/>
+                                </DockPanel>
+                            </StackPanel>
+                            <WrapPanel x:Name="SettingsButtonsWrap"/>
+                            <DockPanel x:Name="KeysRow" LastChildFill="True" Margin="0,3,0,0">
+                                <TextBlock DockPanel.Dock="Left"
+                                           Text="Keys"
+                                           FontFamily="Cascadia Code, Consolas"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="#CBD5E1"
+                                           Margin="0,3,16,0"/>
+                                <WrapPanel x:Name="KeysWrap"/>
+                            </DockPanel>
+                            <DockPanel LastChildFill="True" Margin="0,8,0,0">
+                                <Border x:Name="SettingsBack" DockPanel.Dock="Left"/>
+                                <Border x:Name="SettingsVersion"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- 8. Main Scrollable Body (Auto-height up to MaxHeight; Responsive 1-col / 2-col) -->
                 <ScrollViewer x:Name="BodyScroll"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"

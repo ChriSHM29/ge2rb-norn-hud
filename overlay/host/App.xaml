@@ -29,6 +29,56 @@
             </Setter>
         </Style>
 
+        <!-- Search box with a magnifier; Tag is the hint shown while it is empty -->
+        <Style x:Key="NornSearchStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="#B8000000"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="CaretBrush" Value="#38BDF8"/>
+            <Setter Property="BorderBrush" Value="#50FFFFFF"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Box"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="8,4">
+                            <DockPanel>
+                                <Path Data="M4.5,0.75 A3.75,3.75 0 1 1 4.49,0.75 Z M7.2,7.2 L10.5,10.5"
+                                      Stroke="#CBD5E1"
+                                      StrokeThickness="1.5"
+                                      VerticalAlignment="Center"
+                                      Margin="0,1,6,0"/>
+                                <Grid>
+                                    <TextBlock x:Name="Hint"
+                                               Text="{TemplateBinding Tag}"
+                                               Foreground="#B6C2D2"
+                                               Margin="2,0,0,0"
+                                               IsHitTestVisible="False"
+                                               Visibility="Collapsed"/>
+                                    <ScrollViewer x:Name="PART_ContentHost"/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="Hint" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#8038BDF8"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#38BDF8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="NornComboItemStyle" TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="#F1F5F9"/>
             <Setter Property="Cursor" Value="Hand"/>

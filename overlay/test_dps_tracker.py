@@ -110,6 +110,17 @@ class DpsTrackerTests(unittest.TestCase):
         self.tick(hp_drop=500)
         self.assertEqual(self.total(), 0)
 
+    def test_clock_keeps_moving_between_hits_and_stops_after_the_fight(self):
+        self.tick(self.hit(500), hp_drop=500)
+        idle = [self.tick() for _ in range(50)]  # 10 s
+        self.assertIn(sum(idle), range(9, 12))
+        while self.dps.snapshot()["inCombat"]:
+            told = self.tick()
+        for _ in range(10):
+            told = self.tick() or told
+        self.assertTrue(told)  # The overlay hears that the fight is over
+        self.assertFalse(any(self.tick() for _ in range(50)))
+
     def test_without_hp_data_every_hit_counts(self):
         self.tick(self.hit(500), self.hit(200), hp_drop=None)
         self.assertEqual(self.total(), 700)

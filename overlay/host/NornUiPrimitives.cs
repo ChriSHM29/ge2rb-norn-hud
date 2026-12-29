@@ -114,6 +114,7 @@ public static class NornPalette
     public static readonly SolidColorBrush Slate200 = Freeze(Color.FromRgb(226, 232, 240));
     public static readonly SolidColorBrush Slate300 = Freeze(Color.FromRgb(203, 213, 225));
     public static readonly SolidColorBrush Slate400 = Freeze(Color.FromRgb(148, 163, 184));
+    public static readonly SolidColorBrush Slate450 = Freeze(Color.FromRgb(128, 144, 166)); // Dimmest gray that still reads as text
     public static readonly SolidColorBrush Slate500 = Freeze(Color.FromRgb(100, 116, 139));
 
     public static readonly SolidColorBrush Crimson = Freeze(Color.FromRgb(230, 57, 70));
@@ -181,7 +182,7 @@ public static class NornPalette
         pct > 0 && pct == bestPct ? Freeze(Color.FromArgb(62, 242, 183, 5)) : SubtlePillBg(ghostText);
 
     public static SolidColorBrush Muted(bool ghostText) => ghostText ? Slate200 : Slate400;
-    public static SolidColorBrush Faint(bool ghostText) => ghostText ? Slate300 : Slate500;
+    public static SolidColorBrush Faint(bool ghostText) => ghostText ? Slate300 : Slate450;
     public static SolidColorBrush SubtlePillBg(bool ghostText) =>
         ghostText ? Freeze(Color.FromArgb(145, 0, 0, 0)) : Freeze(Color.FromArgb(20, 255, 255, 255));
 

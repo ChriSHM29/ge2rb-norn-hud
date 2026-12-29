@@ -75,7 +75,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "docks": {},  # panel position per style, written by the WPF host
     "hpBarWidth": 404,
     "uiStyle": "ghost",  # "ghost" | "tactical" | "perimeter"
-    "uiScale": 1.0,      # 0.80 .. 1.30
+    "uiScale": 1.0,      # 0.80 .. 2.00
     "opacity": 0.94,
     "blade": "Short Blade",
     "gun": "Sniper",
@@ -147,7 +147,7 @@ class OverlayBridgeState:
         self.game_pid: int | None = None
         self.game_rect: list[int] | None = None
         self.game_foreground: bool = False
-        self.status_text: str = "Connecting to GE2RB.exe (read-only)..."
+        self.status_text: str = "Connecting to the game..."
         self.updated_at: float = time.time()
         self.equipped: dict[str, Any] = {
             "synced": False,
@@ -330,6 +330,8 @@ class OverlayBridgeState:
             self.game_pid,
             self.raw_game_mission_id,
             self.status_text,
+            self.game_rect,
+            self.game_foreground,
         )
 
         res = self.reader.poll_memory(force_rescan=force_rescan)
@@ -354,10 +356,10 @@ class OverlayBridgeState:
                 self.active_mission_id = res.matched_mission["id"]
                 self.detection_source = "memory"
                 self.confidence = res.confidence
-                self.status_text = f"MEM LIVE · #{res.raw_mission_id} ({res.latency_ms:.1f}ms)"
+                self.status_text = "Mission synced"
                 self.save_config()
             elif self.pinned:
-                self.status_text = f"PINNED · Game has #{res.raw_mission_id} ({res.raw_title})"
+                self.status_text = f"Pinned · game is on {res.raw_title}"
         elif res.source == "memory_standby":
             self.raw_game_mission_id = None
             self.raw_game_title = ""
@@ -366,15 +368,15 @@ class OverlayBridgeState:
             if self.detection_source == "memory":
                 # Keep last briefing visible (never flashes blank between hunts!)
                 self.detection_source = "standby"
-            self.status_text = "GE2RB Linked (Read-Only) · Accept a mission to sync"
+            self.status_text = "Accept a mission to sync"
         elif res.source == "offline":
             self.raw_game_mission_id = None
             self.raw_game_title = ""
-            self.status_text = "Waiting for GE2RB.exe · Manual search ready"
+            self.status_text = "Waiting for the game"
         elif res.source == "memory" and res.raw_title and not res.matched_mission:
             self.raw_game_mission_id = res.raw_mission_id
             self.raw_game_title = res.raw_title
-            self.status_text = f"MEM saw '{res.raw_title}' (pick manually or rescan)"
+            self.status_text = f"Unknown mission · pick it with ⌕ ({res.raw_title})"
         else:
             self.status_text = res.detail
 
@@ -385,6 +387,8 @@ class OverlayBridgeState:
             self.game_pid,
             self.raw_game_mission_id,
             self.status_text,
+            self.game_rect,
+            self.game_foreground,
         )
         game_ready = bool(res.game_running and res.pool_found and winfo.get("hwnd"))
         planner_changed = self._poll_planner(bool(res.game_running and res.pool_found))
@@ -715,7 +719,7 @@ async def api_select_mission(request: Request):
         state.active_mission_id = mid
         state.detection_source = "manual"
         state.confidence = 100
-        state.status_text = "Manual selection (accepting a new mission in GE2RB will auto-sync)"
+        state.status_text = "Picked by hand · the next one syncs"
         state.updated_at = time.time()
         state.save_config()
         await state.broadcast()
@@ -737,7 +741,7 @@ async def api_rescan(request: Request):
             state.detection_source = "ocr"
             state.confidence = ocr_res["confidence"]
             state.latency_ms = ocr_res["latency_ms"]
-            state.status_text = f"OCR Fallback {ocr_res['confidence']}% ({ocr_res['latency_ms']:.0f}ms)"
+            state.status_text = f"Read from the screen · {ocr_res['confidence']}% sure"
             state.updated_at = time.time()
             state.save_config()
         elif ocr_res:

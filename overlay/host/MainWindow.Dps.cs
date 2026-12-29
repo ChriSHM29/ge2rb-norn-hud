@@ -14,7 +14,7 @@ public partial class MainWindow
     {
         var combat = st.Combat ?? new CombatDps();
         bool bareGhost = isGhostStyle && compact;
-        double panelW = Width / Math.Clamp(st.UiScale > 0 ? st.UiScale : 1.0, 0.80, 1.30);
+        double panelW = Width / st.Scale;
         double rowInnerW = Math.Max(160, panelW - 28);
         bool tight = rowInnerW < 300;
         // Prep is about the next fight, so there the meter stays folded to one line until it is clicked

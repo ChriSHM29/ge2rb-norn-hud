@@ -23,7 +23,7 @@ public partial class MainWindow
         if (seq > _craftAlertSeq && !_isHidden && st.ShowPlanner && st.CraftAlerts)
         {
             _craftToast ??= new CraftToastWindow();
-            _craftToast.Announce(st.PlannerAlert!, st.GameRect);
+            _craftToast.Announce(st.PlannerAlert!, st.GameRect, st.Scale);
         }
         _craftAlertSeq = seq;
     }

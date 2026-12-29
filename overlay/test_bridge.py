@@ -5,6 +5,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -71,6 +72,12 @@ class StoreTests(Isolated):
         for _ in range(20):
             st.poll_once()
         self.assertEqual(sum(writes), 1)
+        window = {"hwnd": 1, "rect": [0, 0, 1280, 720], "foreground": True}
+        with mock.patch.object(server, "get_ge2rb_window_info", lambda pid: window):
+            self.assertTrue(st.poll_once())
+            self.assertFalse(st.poll_once())
+            window = {**window, "rect": [50, 0, 1330, 720]}
+            self.assertTrue(st.poll_once(), "a moved game window must reach the overlay")
 
 
 class AccessTests(Isolated):

@@ -51,12 +51,13 @@ public sealed class CraftToastWindow : Window
         };
     }
 
-    public void Announce(CraftAlert alert, int[]? gameRect)
+    public void Announce(CraftAlert alert, int[]? gameRect, double scale)
     {
         var card = BuildCard("READY TO CRAFT", $"{alert.Name} · {alert.Kind}", ghostText: false);
         card.Background = NornPalette.Freeze(Color.FromArgb(238, 8, 24, 20));
         card.MinWidth = 300;
         card.MaxWidth = 460;
+        card.LayoutTransform = new ScaleTransform(scale, scale);
         Content = card;
         BeginAnimation(OpacityProperty, null);
         Opacity = 1;
