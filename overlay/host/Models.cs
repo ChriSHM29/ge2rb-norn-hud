@@ -231,6 +231,7 @@ public sealed class CraftHit
     public List<string> Elements { get; set; } = new();
     public int Owned { get; set; }
     public bool Ready { get; set; }
+    public int NextId { get; set; } // first craft on the way to it
 }
 
 public sealed class GearSkill

@@ -91,7 +91,7 @@ public partial class MainWindow
         AddSwitch("Planner", st.ShowPlanner, v => new { showPlanner = v }, ghostText,
             "Tab to choose what to craft and where to farm it");
         AddSwitch("Notify crafts and goals", st.CraftAlerts, v => new { craftAlerts = v }, ghostText,
-            "Message over the game once you can craft your target or a goal, or get a skill you marked", under: true, usable: st.ShowPlanner);
+            "Message over the game once you can craft a goal or the last piece you opened, or find a skill you marked", under: true, usable: st.ShowPlanner);
         AddSwitch("Skills", st.ShowSkills, v => new { showSkills = v }, ghostText,
             "Tab to find which of your God Arcs have a skill");
         AddSwitch("Builds", st.ShowBuilds, v => new { showBuilds = v }, ghostText,

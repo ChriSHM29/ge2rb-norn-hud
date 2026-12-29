@@ -69,7 +69,7 @@ public partial class MainWindow
             _skillResult = result;
             if (!keepPlace)
             {
-                _openParts.RemoveWhere(k => k.StartsWith("skills:"));
+                _openParts.RemoveWhere(k => k.StartsWith("skills:") || k.StartsWith("list:"));
                 BodyScroll.ScrollToTop();
             }
             RenderAll();
@@ -145,7 +145,7 @@ public partial class MainWindow
     // The first rows, and a button for the rest
     private void AddList<T>(string name, List<T> rows, int max, Func<T, Border> build, bool ghostText)
     {
-        string key = $"skills:{name}";
+        string key = $"list:{name}";
         bool all = _openParts.Contains(key);
         foreach (var row in all ? rows : rows.Take(max)) BodyStack.Children.Add(build(row));
         if (rows.Count > max)
@@ -206,15 +206,6 @@ public partial class MainWindow
         row.ToolTip = string.Join("\n", new[] { skill.Text, skill.Contains.Count > 0 ? $"Includes {string.Join(", ", skill.Contains)}" : "",
             skill.Lowers.Count > 0 ? $"Lowers {string.Join(", ", skill.Lowers)}" : "", on == "" ? "" : $"On {on}" }.Where(s => s != ""));
         return Clickable(row, () => ToggleWantedSkill(id));
-    }
-
-    private Border BuildSkillGoal(SkillGoal skill, bool ghostText)
-    {
-        bool better = skill.Arc is { } a && a.Level > skill.Level, install = better && skill.Arc!.Worn != "";
-        string note = install ? $"Install Lv{skill.Arc!.Level}" : skill.Level > 0 ? $"Lv{skill.Level} ✓" : better ? $"Lv{skill.Arc!.Level}, for {skill.Arc.Kind}" : "Missing";
-        var row = BuildLine(skill.Name, $"{note} ›", NornPalette.White, install || skill.Level > 0 ? NornPalette.Emerald300 : NornPalette.Slate200, null, null, null, ghostText);
-        row.ToolTip = $"{skill.Text}\nSee where to get it";
-        return Clickable(row, () => OpenSkill(skill.Id));
     }
 
     // Name and note, a second line, and what it makes worse

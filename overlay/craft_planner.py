@@ -164,7 +164,7 @@ class CraftPlanner:
     def is_ready(self, item_id: int, stock: Counter) -> bool:
         return any(r["ready"] for r in self._routes(item_id, stock))
 
-    def search(self, query: str, stock: Counter, kind: str = "", limit: int = 30) -> list[dict]:
+    def search(self, query: str, stock: Counter, kind: str = "", limit: int = 5000) -> list[dict]:
         q = query.strip().lower()
         if len(q) < 2 and not kind:
             return []
@@ -181,6 +181,7 @@ class CraftPlanner:
                 "kind": self.kind_label(i),
                 "owned": stock[i],
                 "ready": self.is_ready(i, stock),
+                "nextId": (self.path_to(i, stock) or [i])[0],
                 **self.looks(i),
             }
             for i in hits[:limit]

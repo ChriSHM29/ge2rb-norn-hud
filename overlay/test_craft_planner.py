@@ -112,6 +112,13 @@ class SkillTests(unittest.TestCase):
         self.assertEqual(found[0]["on"], {"Blade": 1, "Gun": 1})
 
 
+    def test_a_craftable_hit_knows_its_first_craft(self):
+        hit = next(h for h in planner.search("Sunlight Jaw", Counter()) if h["id"] == ID["Sunlight Jaw", "Blade"])
+        self.assertEqual(hit["nextId"], planner.path_to(hit["id"], Counter())[0])
+        self.assertNotEqual(hit["nextId"], hit["id"])
+        owned = next(h for h in planner.search("Sky Jaw", Counter({SKY: 1})) if h["id"] == SKY)
+        self.assertEqual((owned["nextId"], owned["owned"]), (SKY, 1))
+
     def test_typing_finds_every_skill_you_do_not_have(self):
         others = planner.skill_search([], [], query="burst")["others"]
         self.assertEqual(len(others), len({v[0] for v in planner.skills.values() if "burst" in v[0].lower()} | {o["name"] for o in others}))

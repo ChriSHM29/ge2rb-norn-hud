@@ -10,18 +10,23 @@ public partial class MainWindow
     private static string BranchNote(CraftLine line) =>
         $"Your {string.Join(" and ", line.Branch)} went another way and cannot become {line.Pieces[^1].Name}";
 
-    // One row per piece in the planner. A click opens that craft without losing the line
+    // The line in one flowing text; opened, one row per piece. A click on a piece opens that craft without losing the line
     private void RenderCraftLine(CraftPlan plan, bool ghostText)
     {
         if (plan.Line is not { } line || line.Pieces.Count == 0) return;
         if (line.Pieces.Count == 1)
         {
             if (plan.Kind is "Unit" or "Top" or "Bottom") return;
-            AddPlannerTitle("CRAFT LINE", "", ghostText);
             BodyStack.Children.Add(PlannerText("Crafted new. It does not come from another piece.", NornPalette.Slate200, ghostText, wrap: true));
             return;
         }
-        AddPlannerTitle("CRAFT LINE", line.Left == 0 ? "" : line.Left == 1 ? "1 craft left" : $"{line.Left} crafts left", ghostText);
+        if (!AddFold("line", "Craft line", line.Left == 0 ? "complete" : line.Left == 1 ? "1 craft left" : $"{line.Left} crafts left", ghostText))
+        {
+            var flow = new StackPanel();
+            AddShortLine(flow, line, ghostText);
+            BodyStack.Children.Add(flow);
+            return;
+        }
         int final = line.Pieces[^1].Id;
         foreach (var piece in line.Pieces)
         {
@@ -76,7 +81,7 @@ public partial class MainWindow
                 "yours" => NornPalette.Emerald300,
                 "next" => NornPalette.White,
                 _ => NornPalette.Muted(ghostText),
-            }, ghostText, NornType.Small, piece.State == "next");
+            }, ghostText, NornType.Body, piece.State == "next");
             text.Margin = new Thickness(0, 0, 5, 0);
             flow.Children.Add(text);
         }
