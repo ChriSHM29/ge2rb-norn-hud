@@ -36,6 +36,9 @@ public sealed class TelemetryState
     public bool ShowBuilds { get; set; } = true;
     public bool ShowHunts { get; set; } = true;
     public bool OnlyOverGame { get; set; }
+    public bool Welcomed { get; set; } = true;
+    public bool CheckUpdates { get; set; }
+    public string UpdateSkipped { get; set; } = "";
     public Dictionary<string, string> Hotkeys { get; set; } = new();
     public string StatusText { get; set; } = "Connecting to NORN Bridge...";
     public EquippedInfo? Equipped { get; set; }

@@ -39,7 +39,14 @@ public partial class MainWindow
                 RenderAll();
             },
             "Close the settings", padding: new Thickness(8, 3, 8, 3));
-        SettingsVersion.Child = new NornText
+        if (HasNewVersion(st))
+        {
+            var update = NornPalette.MakeClickablePill($"v{_update!.Version} available", NornPalette.Sky200, NornPalette.SubtlePillBg(ghostText),
+                ghostText, OpenUpdatePage, $"You have {AppVersion}. Opens the new one's page on GitHub in your browser");
+            update.HorizontalAlignment = HorizontalAlignment.Right;
+            SettingsVersion.Child = update;
+        }
+        else SettingsVersion.Child = new NornText
         {
             Text = $"NORN HUD {AppVersion}",
             FontFamily = NornPalette.FontMono,
@@ -135,6 +142,8 @@ public partial class MainWindow
             "Goes to the Combat panel when a hunt starts and back to Prep when it ends");
         AddSwitch("Only over the game", st.OnlyOverGame, v => new { onlyOverGame = v }, ghostText,
             "Hide the overlay while another program is in front of the game");
+        AddSwitch("Tell me about new versions", st.CheckUpdates, v => new { checkUpdates = v }, ghostText,
+            "Asks GitHub once a day. It never downloads or installs anything");
 
         AddSettingsButton($"{(st.HpBarMoveMode ? "Done" : "Edit layout")} {KeyFor("edit")}", st.HpBarMoveMode, ghostText,
             ToggleEditMode, "Move and resize the panel and the Boss HP bar");
@@ -142,6 +151,12 @@ public partial class MainWindow
             $"Clicks go through to the game. {KeyFor("lock")} or the tray icon unlocks it");
         AddSettingsButton("Reset position", false, ghostText, () => _ = ResetPositionsToSafeDockAsync(),
             "Put the panel and the Boss HP bar back in their default places");
+        AddSettingsButton("Welcome screen", false, ghostText, () =>
+        {
+            _settingsOpen = false;
+            _welcomeOpen = true;
+            RenderAll();
+        }, "See the first screen again");
         RenderKeySettings(ghostText);
     }
 
@@ -156,8 +171,11 @@ public partial class MainWindow
         SettingsButtonsWrap.Children.Add(b);
     }
 
+    private void AddSwitch(string label, bool on, Func<bool, object> patch, bool ghostText, string tip, bool under = false, bool usable = true) =>
+        SettingsRows.Children.Add(MakeSwitch(label, on, patch, ghostText, tip, under, usable));
+
     /// <summary>One line with its switch. <paramref name="under"/> marks an option of the line above it.</summary>
-    private void AddSwitch(string label, bool on, Func<bool, object> patch, bool ghostText, string tip, bool under = false, bool usable = true)
+    private Border MakeSwitch(string label, bool on, Func<bool, object> patch, bool ghostText, string? tip, bool under = false, bool usable = true)
     {
         var line = new DockPanel { LastChildFill = true };
         var knob = new Ellipse
@@ -204,7 +222,7 @@ public partial class MainWindow
             e.Handled = true;
             _ = _client.PostConfigAsync(patch(!on));
         };
-        SettingsRows.Children.Add(row);
+        return row;
     }
 
     private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

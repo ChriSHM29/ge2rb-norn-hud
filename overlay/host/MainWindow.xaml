@@ -68,6 +68,15 @@
                     </DockPanel>
                 </Border>
 
+                <!-- 1c. Notice of a new version (Prep only) -->
+                <Border x:Name="UpdateBar"
+                        DockPanel.Dock="Top"
+                        Visibility="Collapsed"
+                        Background="#2638BDF8"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="0,0,0,1"
+                        Padding="10,5"/>
+
                 <!-- 2. Collapsible Mission / Aragami Search Drawer (Prep only) -->
                 <Border x:Name="SearchDrawer"
                         DockPanel.Dock="Top"

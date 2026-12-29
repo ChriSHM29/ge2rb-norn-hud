@@ -169,6 +169,7 @@ public partial class MainWindow : Window
         _hpBarWindow = new HpBarWindow(_client) { KeyFor = KeyFor };
         _hpBarWindow.Show();
         StartShell();
+        StartUpdateChecks();
     }
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -198,6 +199,7 @@ public partial class MainWindow : Window
         _state = st;
         ShowCraftAlert(st);
         FollowLastHunt(st);
+        _ = LookForUpdateAsync();
         UpdateFocusBoss(st);
         ApplyEditMode(st.HpBarMoveMode);
         UpdateForeground();
@@ -258,6 +260,7 @@ public partial class MainWindow : Window
             FooterBorder.Visibility = Visibility.Collapsed;
             PrepDpsBar.Visibility = Visibility.Collapsed;
             PrepTabsBar.Visibility = Visibility.Collapsed;
+            UpdateBar.Visibility = Visibility.Collapsed;
 
             if (isGhostStyle)
             {
@@ -282,12 +285,14 @@ public partial class MainWindow : Window
             HeaderBorder.Visibility = Visibility.Visible;
             GhostHoverBar.Visibility = Visibility.Collapsed;
             bool onMission = st.PrepTab is not ("planner" or "skills" or "builds" or "hunts");
-            GearSection.Visibility = onMission && !settings ? Visibility.Visible : Visibility.Collapsed;
+            bool welcome = !settings && (!st.Welcomed || _welcomeOpen);
+            GearSection.Visibility = onMission && !settings && !welcome ? Visibility.Visible : Visibility.Collapsed;
             FooterBorder.Visibility = isGhostStyle ? Visibility.Collapsed : Visibility.Visible;
             SettingsDrawer.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
             SearchDrawer.Visibility = _searchOpen ? Visibility.Visible : Visibility.Collapsed;
 
             RenderPrepHeader(st, isGhostText);
+            RenderUpdateBar(st, isGhostText, show: !welcome);
             if (_searchOpen) RenderSearchResults(isGhostText);
             RenderPrepTabs(st, isGhostText);
             if (settings)
@@ -295,6 +300,11 @@ public partial class MainWindow : Window
                 // They take the place of the tabs instead of pushing them down
                 PrepTabsBar.Visibility = Visibility.Collapsed;
                 RenderSettingsDrawer(st, isGhostText);
+            }
+            else if (welcome)
+            {
+                PrepTabsBar.Visibility = Visibility.Collapsed;
+                RenderWelcome(st, isGhostText);
             }
             else if (st.PrepTab == "planner")
             {
@@ -318,6 +328,7 @@ public partial class MainWindow : Window
                 RenderPrepBody(st, isGhostText, isNarrow, isWide);
             }
             RenderPrepDps(st, isGhostText, isNarrow);
+            if (welcome) PrepDpsBar.Visibility = Visibility.Collapsed;
             if (!isGhostStyle) RenderFooter(st, isGhostText);
         }
     }

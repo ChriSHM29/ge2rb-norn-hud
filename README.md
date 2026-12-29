@@ -39,6 +39,8 @@ This repository holds **two overlay architectures** built on the same Python tel
 - **Relink-Logs-Style Per-Character DPS Meter:** Tracks Player 1, Co-op teammates, and NPCs (Total Damage, Share %, DPS, Blade/Gun %, Crit %, Max Hit) with living-HP-drop credit filtering (eliminates dead-corpse & overkill phantom damage) and frozen **`LAST HUNT`** lobby review.
 - **0%–95% Ghost Glass Opacity:** Crisp 4-way 1px black text outlines kick in automatically below `30%` opacity so floating text remains sharp over bright Aragami VFX.
 - **Modules:** `⚙` → `MODULES` turns each part on or off: Boss HP bar, combat flashes, DPS meter, Planner, craft notice, Skills, Builds and Hunts
+- **Welcome Screen:** The first start shows the shortcut keys and asks about the DPS meter, which stays off until you answer. Open it again from `⚙` → `WINDOW`
+- **New Version Notice:** Asks GitHub once a day whether there is a newer Lightweight release and shows a line with a link to it. It never downloads or installs anything, and `⚙` → `WINDOW` turns it off. The overlay makes no other internet request
 - **Global Hotkeys:**
   - `F7` — **Edit layout**: move and resize the panel and Boss HP Strip together, with magnetic edges. Each style keeps its own panel position
   - `F8` — Toggle **Combat Micro-HUD** / **Prep Briefing** (auto-switches on field entry/exit when **Change panel with the hunt** is on)

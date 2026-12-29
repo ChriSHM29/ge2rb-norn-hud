@@ -57,6 +57,26 @@ class StoreTests(Isolated):
         self.path.write_text(json.dumps({"showDps": False, "dpsEnabled": True}))
         self.assertFalse(server.state._load_config()["dpsEnabled"])
 
+    def test_first_screen_only_for_a_new_install(self):
+        self.assertFalse(server.state._load_config()["welcomed"])
+        self.path.write_text(json.dumps({"uiStyle": "tactical"}))  # Settings from before it existed
+        self.assertTrue(server.state._load_config()["welcomed"])
+        self.path.write_text(json.dumps({"welcomed": False}))  # Closed without answering
+        self.assertFalse(server.state._load_config()["welcomed"])
+
+    def test_meter_waits_for_the_first_screen(self):
+        self.addCleanup(setattr, server.state, "config", server.state.config)
+        server.state.config = server.state._load_config()
+        with mock.patch.object(server.state.dps, "set_enabled") as switch:
+            client = TestClient(server.app, base_url="http://127.0.0.1:17420")
+            server.state.apply_dps_switch()
+            client.post("/api/config", json={"dpsEnabled": True})
+            told = client.post("/api/config", json={"welcomed": True}).json()
+            client.post("/api/config", json={"dpsEnabled": False})
+        self.assertEqual([c.args[0] for c in switch.call_args_list], [False, False, True, False])
+        self.assertTrue(json.loads(self.path.read_text())["welcomed"])
+        self.assertEqual((told["welcomed"], told["checkUpdates"], told["updateSkipped"]), (True, True, ""))
+
     def test_same_mission_is_not_saved_on_every_poll(self):
         st = server.state
         mission = st.missions[50]

@@ -100,6 +100,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds" | "hunts"
     "plannerTarget": None,     # item id of the gear being farmed
     "plannerNotified": None,   # target already announced as ready
+    "welcomed": False,         # the first screen was answered; the DPS meter waits for it
+    "checkUpdates": True,      # the WPF host asks GitHub for new versions
+    "updateSkipped": "",       # version whose notice was closed
 }
 
 MODULE_KEYS = ("showHpBar", "combatAlerts", "showPlanner", "craftAlerts", "showSkills", "showBuilds", "showHunts")
@@ -138,7 +141,7 @@ class OverlayBridgeState:
         self._hunt: dict[str, Any] | None = None  # the one being played
         self._saved_start: float | None = None
         self._poll_lock = threading.Lock()
-        self.dps.set_enabled(bool(self.config.get("dpsEnabled", True)))
+        self.apply_dps_switch()
         self.pinned: bool = False
         self.click_through: bool = False
         self.hp_bar_move_mode: bool = False
@@ -193,7 +196,9 @@ class OverlayBridgeState:
 
     def _load_config(self) -> dict[str, Any]:
         cfg = dict(DEFAULT_CONFIG)
-        for k, v in self.store.load().items():
+        saved = self.store.load()
+        cfg["welcomed"] = bool(saved)  # Settings from before the first screen existed
+        for k, v in saved.items():
             if k == "lastMissionId" or (k in cfg and _same_kind(v, cfg[k])):
                 cfg[k] = v
         if not cfg["showDps"]:  # v2.4 could hide the meter and leave it recording; now off means off
@@ -205,6 +210,9 @@ class OverlayBridgeState:
     def _leave_hidden_tab(cfg: dict[str, Any]):
         if not cfg.get(TAB_MODULE.get(cfg["prepTab"], ""), True):
             cfg["prepTab"] = "mission"
+
+    def apply_dps_switch(self):
+        self.dps.set_enabled(self.config["dpsEnabled"] and self.config["welcomed"])
 
     def save_config(self):
         self.store.save({**self.config, "lastMissionId": self.active_mission_id})
@@ -298,7 +306,7 @@ class OverlayBridgeState:
             "showDps": self.config.get("showDps", True),
             "dpsOnly": self.config.get("dpsOnly", False),
             **{k: self.config[k] for k in MODULE_KEYS},
-            "onlyOverGame": self.config["onlyOverGame"],
+            **{k: self.config[k] for k in ("onlyOverGame", "welcomed", "checkUpdates", "updateSkipped")},
             "hotkeys": self.config["hotkeys"],
             "prepTab": self.config.get("prepTab", "mission"),
             "planner": self.planner_plan,
@@ -641,6 +649,9 @@ async def api_config(request: Request):
         "onlyOverGame",
         "hotkeys",
         "prepTab",
+        "welcomed",
+        "checkUpdates",
+        "updateSkipped",
         *MODULE_KEYS,
     ):
         if k in body:
@@ -655,11 +666,11 @@ async def api_config(request: Request):
             state.config["gun"] = state.equipped["gunClass"]
         changed = True
     if "dpsEnabled" in body:
-        val = bool(body["dpsEnabled"])
-        state.config["dpsEnabled"] = val
-        state.dps.set_enabled(val)
-        state._spoil_hunt()
+        state.config["dpsEnabled"] = bool(body["dpsEnabled"])
         changed = True
+    if "dpsEnabled" in body or "welcomed" in body:
+        state.apply_dps_switch()
+        state._spoil_hunt()
     if "plannerTarget" in body:
         state.set_planner_target(body["plannerTarget"])
         changed = True
