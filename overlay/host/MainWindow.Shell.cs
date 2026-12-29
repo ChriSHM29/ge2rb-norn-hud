@@ -218,16 +218,9 @@ public partial class MainWindow
             bool capturing = _capturingKey == action;
             string key = KeyFor(action);
             bool taken = _keysTaken.Split(", ").Contains(key);
-            var pill = NornPalette.MakeClickablePill(
-                capturing ? $"{label}: press a key…" : $"{label} {key}",
-                taken ? NornPalette.Rose300 : NornPalette.Sky200,
-                capturing ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
-                ghostText,
-                () => CaptureKey(capturing ? null : action),
-                (taken ? "Another program is using this key. " : "") + $"{tip}. Click to choose another key",
-                fontSize: NornType.Small,
-                padding: new Thickness(7, 3, 7, 3));
-            pill.Margin = new Thickness(0, 0, 5, 5);
+            var pill = BuildButton(capturing ? $"{label}: press a key…" : $"{label} {key}", capturing,
+                (taken ? "Another program is using this key. " : "") + $"{tip}. Click to choose another key", ghostText, () => CaptureKey(capturing ? null : action));
+            if (taken) ((NornText)pill.Child).Foreground = NornPalette.Rose300;
             KeysWrap.Children.Add(pill);
         }
     }

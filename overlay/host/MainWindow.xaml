@@ -189,10 +189,7 @@
                         BorderBrush="#1AFFFFFF"
                         BorderThickness="0,1,0,0"
                         Padding="10,5">
-                    <DockPanel LastChildFill="True">
-                        <Border x:Name="FooterRightHost" DockPanel.Dock="Right"/>
-                        <Border x:Name="FooterLeftHost"/>
-                    </DockPanel>
+                    <Border x:Name="FooterText"/>
                 </Border>
 
                 <!-- 6. Prep DPS meter: pinned under the briefing so it never scrolls out of view -->
@@ -231,8 +228,8 @@
                                 <DockPanel LastChildFill="True" Margin="0,0,0,7">
                                     <TextBlock DockPanel.Dock="Left"
                                                Text="Style"
-                                               FontFamily="Cascadia Code, Consolas"
-                                               FontSize="11"
+                                               FontFamily="Segoe UI"
+                                               FontSize="12"
                                                FontWeight="Bold"
                                                Foreground="#CBD5E1"
                                                VerticalAlignment="Center"
@@ -243,20 +240,20 @@
                                 </DockPanel>
                                 <DockPanel LastChildFill="True" Margin="0,0,0,5">
                                     <TextBlock DockPanel.Dock="Left"
-                                               Text="Glass Opacity"
-                                               Width="94"
-                                               FontFamily="Cascadia Code, Consolas"
-                                               FontSize="11"
+                                               Text="Opacity"
+                                               Width="58"
+                                               FontFamily="Segoe UI"
+                                               FontSize="12"
                                                Foreground="#CBD5E1"
                                                VerticalAlignment="Center"
                                                Margin="0,0,6,0"/>
                                     <TextBlock x:Name="OpacityPctText"
                                                DockPanel.Dock="Right"
                                                Text="92%"
-                                               Width="36"
+                                               Width="42"
                                                TextAlignment="Right"
-                                               FontFamily="Cascadia Code, Consolas"
-                                               FontSize="11"
+                                               FontFamily="Segoe UI"
+                                               FontSize="12"
                                                FontWeight="Bold"
                                                Foreground="#F1F5F9"
                                                VerticalAlignment="Center"
@@ -272,20 +269,20 @@
 
                                 <DockPanel LastChildFill="True">
                                     <TextBlock DockPanel.Dock="Left"
-                                               Text="UI Scale"
-                                               Width="94"
-                                               FontFamily="Cascadia Code, Consolas"
-                                               FontSize="11"
+                                               Text="Size"
+                                               Width="58"
+                                               FontFamily="Segoe UI"
+                                               FontSize="12"
                                                Foreground="#CBD5E1"
                                                VerticalAlignment="Center"
                                                Margin="0,0,6,0"/>
                                     <TextBlock x:Name="ScalePctText"
                                                DockPanel.Dock="Right"
                                                Text="100%"
-                                               Width="36"
+                                               Width="42"
                                                TextAlignment="Right"
-                                               FontFamily="Cascadia Code, Consolas"
-                                               FontSize="11"
+                                               FontFamily="Segoe UI"
+                                               FontSize="12"
                                                FontWeight="Bold"
                                                Foreground="#F1F5F9"
                                                VerticalAlignment="Center"
@@ -305,11 +302,11 @@
                             <DockPanel x:Name="KeysRow" LastChildFill="True" Margin="0,3,0,0">
                                 <TextBlock DockPanel.Dock="Left"
                                            Text="Keys"
-                                           FontFamily="Cascadia Code, Consolas"
-                                           FontSize="11"
+                                           FontFamily="Segoe UI"
+                                           FontSize="12"
                                            FontWeight="Bold"
                                            Foreground="#CBD5E1"
-                                           Margin="0,3,16,0"/>
+                                           Margin="0,5,12,0"/>
                                 <WrapPanel x:Name="KeysWrap"/>
                             </DockPanel>
                             <DockPanel LastChildFill="True" Margin="0,8,0,0">

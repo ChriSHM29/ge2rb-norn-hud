@@ -66,12 +66,12 @@ public partial class MainWindow
         PrepTabs.Children.Clear();
         PrepTabs.ColumnDefinitions.Clear();
         bool planning = st.PrepTab == "planner", onSkills = st.PrepTab == "skills";
-        AddTab("MISSION", "mission", !planning && !onSkills && st.PrepTab is not ("builds" or "hunts"), "Weak points and loadout for the current mission");
-        if (st.ShowPlanner) AddTab(st.Planner?.Ready == true || st.Goals.Gear.Any(g => g.Ready && !g.Done) ? "PLANNER ✓" : "PLANNER", "planner", planning,
+        AddTab("Mission", "mission", !planning && !onSkills && st.PrepTab is not ("builds" or "hunts"), "Weak points and loadout for the current mission");
+        if (st.ShowPlanner) AddTab(st.Planner?.Ready == true || st.Goals.Gear.Any(g => g.Ready && !g.Done) ? "Planner ✓" : "Planner", "planner", planning,
             "Your goals: what is missing for each one and where to farm it");
-        if (st.ShowSkills) AddTab("SKILLS", "skills", onSkills, "Find which of your God Arcs have the skills you want");
-        if (st.ShowBuilds) AddTab("BUILDS", "builds", st.PrepTab == "builds", "Best set for a play style: what to wear now and what to craft next");
-        if (st.ShowHunts) AddTab("HUNTS", "hunts", st.PrepTab == "hunts", "Damage of your past hunts, compared with your best");
+        if (st.ShowSkills) AddTab("Skills", "skills", onSkills, "Find which of your God Arcs have the skills you want");
+        if (st.ShowBuilds) AddTab("Builds", "builds", st.PrepTab == "builds", "Best set for a play style: what to wear now and what to craft next");
+        if (st.ShowHunts) AddTab("Hunts", "hunts", st.PrepTab == "hunts", "Damage of your past hunts, compared with your best");
         SkillSearchPanel.Visibility = onSkills ? Visibility.Visible : Visibility.Collapsed;
         if (onSkills) RenderSkillKinds(ghostText);
 
@@ -95,7 +95,8 @@ public partial class MainWindow
                 tip);
             ((NornText)tab.Child).HorizontalAlignment = HorizontalAlignment.Center;
             tab.Margin = new Thickness(2, 0, 2, 0);
-            tab.Padding = new Thickness(2, 2.5, 2, 2.5);
+            tab.Padding = new Thickness(2, 5, 2, 5);
+            ((NornText)tab.Child).FontFamily = NornPalette.FontUi;
             // As wide as their text needs, so five fit in the narrowest panel
             Grid.SetColumn(tab, PrepTabs.Children.Count);
             PrepTabs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(label.Length + 2, GridUnitType.Star) });
@@ -110,7 +111,7 @@ public partial class MainWindow
         {
             bool on = current == kind;
             var pill = NornPalette.MakeClickablePill(
-                kind.ToUpperInvariant(),
+                kind,
                 on ? NornPalette.Sky200 : NornPalette.Slate200,
                 on ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
                 ghostText,
@@ -125,9 +126,12 @@ public partial class MainWindow
                 pill.Child = null;
                 var icon = NornIcons.Make(kind, on ? NornPalette.Sky200 : NornPalette.Slate200, 13);
                 icon.Margin = new Thickness(0, 0, 4, 0);
+                ((NornText)text).FontFamily = NornPalette.FontUi;
                 pill.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, text } };
             }
+            else ((NornText)pill.Child).FontFamily = NornPalette.FontUi;
             pill.Margin = new Thickness(0, 0, 4, 3);
+            pill.Padding = new Thickness(8, 5, 8, 5);
             host.Children.Add(pill);
         }
     }
@@ -327,25 +331,6 @@ public partial class MainWindow
             await _client.SelectMissionAsync(mission.MissionId);
             OpenPrepTab("mission");
         }, mission.MissionId == "" ? about : $"{about}\nOpen this mission's briefing");
-    }
-
-    private void AddPlannerTitle(string text, string note, bool ghostText)
-    {
-        var dp = new DockPanel { Margin = new Thickness(0, 9, 0, 5) };
-        if (note != "")
-        {
-            var n = PlannerText(note, NornPalette.Muted(ghostText), ghostText, NornType.Small, mono: true);
-            DockPanel.SetDock(n, Dock.Right);
-            dp.Children.Add(n);
-        }
-        dp.Children.Add(PlannerText(text, NornPalette.White, ghostText, NornType.Small, true, true));
-        dp.Children.Add(new Border
-        {
-            Height = 1,
-            Background = NornPalette.Freeze(Color.FromArgb(70, 148, 163, 184)),
-            Margin = new Thickness(8, 0, note != "" ? 8 : 0, 0),
-        });
-        BodyStack.Children.Add(dp);
     }
 
     // Portrait of the Aragami that gives it, where to get it and how many you have

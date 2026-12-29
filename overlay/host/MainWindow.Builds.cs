@@ -151,6 +151,8 @@ public partial class MainWindow
         var arc = install.Arc!;
         var loses = install.Adds.Where(a => a.Level < 0).Select(a => $"{a.Name} −{-a.Level}").ToList();
         string where = arc.Over == "" ? $"{arc.Piece}, free slot" : $"{arc.Piece}, over {arc.Over}";
+        var also = install.Adds.Where(a => a.Level > 0).Skip(1).Select(a => $"{a.Name} +{a.Level}").ToList();
+        if (also.Count > 0) where += $"\nAlso {string.Join(", ", also)}";
         string tip = $"{string.Join(", ", install.Adds.Select(a => $"{a.Name} {a.Level:+0;−0}"))}\nYou have it on an Abandoned God Arc: {arc.Kind}, Lv{arc.Level}\nIn the game: Craft, Install Skill"
             + (replaced ? "\nAnother craft in this list replaces this piece" : "");
         return BuildStep(number, $"Install {arc.Name}", where, loses.Count > 0 ? "Loses " + string.Join(", ", loses) : "",

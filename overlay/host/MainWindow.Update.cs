@@ -48,13 +48,11 @@ public partial class MainWindow
         if (update == null) return;
 
         var line = new DockPanel();
-        var skip = NornPalette.MakeClickablePill("✕", NornPalette.Slate200, NornPalette.SubtlePillBg(ghostText), ghostText,
-            () => _ = _client.PostConfigAsync(new { updateSkipped = update.Version }), "Do not show this version again");
+        var skip = BuildButton("✕", false, "Do not show this version again", ghostText, () => _ = _client.PostConfigAsync(new { updateSkipped = update.Version }));
         DockPanel.SetDock(skip, Dock.Right);
         line.Children.Add(skip);
-        var see = NornPalette.MakeClickablePill("SEE WHAT'S NEW", NornPalette.Sky200, NornPalette.SubtlePillBg(ghostText), ghostText,
-            OpenUpdatePage, "Opens its page on GitHub in your browser");
-        see.Margin = new Thickness(8, 0, 5, 0);
+        var see = BuildButton("See what's new", true, "Opens its page on GitHub in your browser", ghostText, OpenUpdatePage);
+        see.Margin = new Thickness(8, 0, 4, 4);
         DockPanel.SetDock(see, Dock.Right);
         line.Children.Add(see);
         line.Children.Add(PlannerText($"v{update.Version} is out", NornPalette.White, ghostText, bold: true));

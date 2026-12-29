@@ -36,8 +36,6 @@ public partial class MainWindow
             _skillClass = cls;
             _ = SearchSkillsAsync();
         }, icons: true);
-        foreach (var pill in SkillKinds.Children.OfType<Border>().Concat(SkillClasses.Children.OfType<Border>()))
-            pill.Padding = new Thickness(8, 5, 8, 5);
     }
 
     private async void SkillSearchBox_TextChanged(object sender, TextChangedEventArgs e) => await SearchSkillsAsync();
@@ -177,6 +175,7 @@ public partial class MainWindow
             int fit = r.Arcs.Where(a => a.Worn != "").Sum(a => a.Count);
             AddBuildTitle("Abandoned God Arcs", fit > 0 ? $"{fit} for what you wear" : "none for what you wear", ghostText);
             AddList("arcs", r.Arcs, MaxPlaces, a => BuildSkillArc(a, ghostText), ghostText);
+            BodyStack.Children.Add(PlannerText("To use one, in the game: Craft, Install Skill", NornPalette.Muted(ghostText), ghostText, wrap: true));
         }
         if (r.Gear.Count > 0)
         {

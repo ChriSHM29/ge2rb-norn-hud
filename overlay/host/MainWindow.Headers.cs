@@ -53,7 +53,7 @@ public partial class MainWindow
             ghostText: true,
             CycleStyle,
             "Click to cycle overlay style: Ghost → Tactical → Perimeter",
-            fontSize: NornType.Small,
+            fontSize: NornType.Fine,
             padding: new Thickness(5, 1.5, 5, 1.5));
         stylePill.Margin = new Thickness(0, 0, 4, 0);
         GhostHoverLeft.Children.Add(stylePill);
@@ -63,7 +63,7 @@ public partial class MainWindow
             NornPalette.Sky300,
             darkBg,
             ghostText: true,
-            fontSize: NornType.Small,
+            fontSize: NornType.Fine,
             padding: new Thickness(5, 1.5, 5, 1.5)));
 
         var hpBtn = NornPalette.MakeClickablePill(
@@ -73,7 +73,7 @@ public partial class MainWindow
             ghostText: true,
             ToggleEditMode,
             $"Move & resize the panel and Boss HP Strip ({KeyFor("edit")})",
-            fontSize: NornType.Small,
+            fontSize: NornType.Fine,
             padding: new Thickness(5, 1.5, 5, 1.5));
         hpBtn.Margin = new Thickness(0, 0, 3, 0);
         GhostHoverRight.Children.Add(hpBtn);
@@ -85,7 +85,7 @@ public partial class MainWindow
             ghostText: true,
             ToggleClickThrough,
             $"Click-Through Lock ({KeyFor("lock")})",
-            fontSize: NornType.Small,
+            fontSize: NornType.Fine,
             padding: new Thickness(5, 1.5, 5, 1.5));
         lockBtn.Margin = new Thickness(0, 0, 3, 0);
         GhostHoverRight.Children.Add(lockBtn);
@@ -97,9 +97,9 @@ public partial class MainWindow
             ghostText: true,
             () => _ = _client.PostConfigAsync(new { compact = false }),
             $"Expand to Prep Briefing ({KeyFor("combat")})",
-            fontSize: NornType.Small,
+            fontSize: NornType.Fine,
             padding: new Thickness(5, 1.5, 5, 1.5)));
-        var minimize = MinimizeButton(darkBg, ghostText: true, new Thickness(5, 1.5, 5, 1.5));
+        var minimize = MinimizeButton(darkBg, ghostText: true, new Thickness(5, 1.5, 5, 1.5), NornType.Fine);
         minimize.Margin = new Thickness(3, 0, 0, 0);
         GhostHoverRight.Children.Add(minimize);
     }
@@ -145,7 +145,7 @@ public partial class MainWindow
             {
                 Text = badge,
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = NornType.Fine,
                 FontWeight = (mission?.SurvivalPhase ?? 0) > 0 ? FontWeights.Bold : FontWeights.Normal,
                 Foreground = (mission?.SurvivalPhase ?? 0) > 0 ? NornPalette.White : NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
@@ -161,7 +161,7 @@ public partial class MainWindow
                 NornPalette.Sky200,
                 NornPalette.Freeze(Color.FromArgb(75, 56, 189, 248)),
                 ghostText,
-                fontSize: NornType.Small));
+                fontSize: NornType.Fine));
         }
         else
         {
@@ -174,7 +174,7 @@ public partial class MainWindow
                     ghostText,
                     CycleStyle,
                     "Switch overlay style (Ghost / Tactical / Perimeter)",
-                    fontSize: NornType.Small,
+                    fontSize: NornType.Fine,
                     padding: new Thickness(4, 1.5, 4, 1.5));
                 stBtn.Margin = new Thickness(0, 0, 3, 0);
                 HeaderRightButtons.Children.Add(stBtn);
@@ -187,7 +187,7 @@ public partial class MainWindow
                 ghostText,
                 ToggleEditMode,
                 $"Move & resize the panel and Boss HP Strip ({KeyFor("edit")})",
-                fontSize: NornType.Small,
+                fontSize: NornType.Fine,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             mv.Margin = new Thickness(0, 0, 3, 0);
             HeaderRightButtons.Children.Add(mv);
@@ -199,7 +199,7 @@ public partial class MainWindow
                 ghostText,
                 ToggleClickThrough,
                 $"Click-Through Lock ({KeyFor("lock")})",
-                fontSize: NornType.Small,
+                fontSize: NornType.Fine,
                 padding: new Thickness(5, 1.5, 5, 1.5));
             lk.Margin = new Thickness(0, 0, 3, 0);
             HeaderRightButtons.Children.Add(lk);
@@ -211,21 +211,23 @@ public partial class MainWindow
                 ghostText,
                 () => _ = _client.PostConfigAsync(new { compact = false }),
                 $"Expand to Prep HUD ({KeyFor("combat")})",
-                fontSize: NornType.Small,
+                fontSize: NornType.Fine,
                 padding: new Thickness(5, 1.5, 5, 1.5)));
-            var minimize = MinimizeButton(NornPalette.SubtlePillBg(ghostText), ghostText, new Thickness(5, 1.5, 5, 1.5));
+            var minimize = MinimizeButton(NornPalette.SubtlePillBg(ghostText), ghostText, new Thickness(5, 1.5, 5, 1.5), NornType.Fine);
             minimize.Margin = new Thickness(3, 0, 0, 0);
             HeaderRightButtons.Children.Add(minimize);
         }
     }
 
-    private Border MinimizeButton(Brush background, bool ghostText, Thickness padding) => NornPalette.MakeClickablePill(
+    private Border MinimizeButton(Brush background, bool ghostText, Thickness padding, double size = NornType.Small) => NornPalette.MakeClickablePill(
         "–", NornPalette.Slate200, background, ghostText, ToggleHide,
-        $"Minimize to the taskbar ({KeyFor("hide")})", fontSize: NornType.Small, padding: padding);
+        $"Minimize to the taskbar ({KeyFor("hide")})", fontSize: size, padding: padding);
+
+    private static readonly Thickness HeaderPad = new(7, 5, 7, 5);
 
     private void RenderPrepHeader(TelemetryState st, bool ghostText)
     {
-        HeaderBorder.Padding = new Thickness(10, 7, 10, 7);
+        HeaderBorder.Padding = new Thickness(10, 6, 10, 6);
         HeaderLeftContent.Children.Clear();
         HeaderRightButtons.Children.Clear();
 
@@ -285,14 +287,14 @@ public partial class MainWindow
         if (Width / UiScale >= 425) // Narrower, the buttons on the right would cut it; ⚙ LOOK has it too
         {
             var quickStyle = NornPalette.MakeClickablePill(
-                _activeStyle.ToUpperInvariant(),
+                Sentence(_activeStyle),
                 NornPalette.Sky200,
                 NornPalette.SubtlePillBg(ghostText),
                 ghostText,
                 CycleStyle,
                 "Switch overlay style: Ghost / Tactical / Perimeter",
                 fontSize: NornType.Small,
-                padding: new Thickness(5, 1.5, 5, 1.5));
+                padding: HeaderPad);
             quickStyle.Margin = new Thickness(7, 0, 0, 0);
             HeaderLeftContent.Children.Add(quickStyle);
         }
@@ -314,7 +316,7 @@ public partial class MainWindow
             },
             "Search missions or Aragami",
             fontSize: NornType.Body,
-            padding: new Thickness(7, 2, 7, 2));
+            padding: HeaderPad);
         searchBtn.Margin = new Thickness(0, 0, 4, 0);
         HeaderRightButtons.Children.Add(searchBtn);
 
@@ -331,7 +333,7 @@ public partial class MainWindow
             },
             "Settings: modules, look and window",
             fontSize: NornType.Body,
-            padding: new Thickness(7, 2, 7, 2));
+            padding: HeaderPad);
         gearBtn.Margin = new Thickness(0, 0, 4, 0);
         HeaderRightButtons.Children.Add(gearBtn);
 
@@ -343,11 +345,11 @@ public partial class MainWindow
             () => _ = _client.PostConfigAsync(new { compact = true }),
             $"Switch to Combat Micro-HUD ({KeyFor("combat")})",
             fontSize: NornType.Small,
-            padding: new Thickness(7, 2.5, 7, 2.5));
+            padding: HeaderPad);
         miniBtn.Margin = new Thickness(0, 0, 4, 0);
         HeaderRightButtons.Children.Add(miniBtn);
 
-        var minimize = MinimizeButton(btnBg, ghostText, new Thickness(7, 2.5, 7, 2.5));
+        var minimize = MinimizeButton(btnBg, ghostText, HeaderPad);
         minimize.Margin = new Thickness(0, 0, 4, 0);
         HeaderRightButtons.Children.Add(minimize);
 
@@ -359,36 +361,18 @@ public partial class MainWindow
             Close,
             "Close NORN HUD",
             fontSize: NornType.Small,
-            padding: new Thickness(7, 2.5, 7, 2.5)));
+            padding: HeaderPad));
     }
 
+    // Only when there is something to do or to know; the keys are in ⚙ → Window and in the welcome screen
     private void RenderFooter(TelemetryState st, bool ghostText)
     {
-        // Beside the keys when both fit; otherwise on its own line, and only if there is something to do
-        bool beside = Width / UiScale >= 480;
         bool routine = st.DetectionSource == "memory" && !st.Pinned;
-        DockPanel.SetDock(FooterRightHost, beside ? Dock.Right : Dock.Bottom);
-        FooterLeftHost.Visibility = beside || !routine ? Visibility.Visible : Visibility.Collapsed;
-        FooterLeftHost.Margin = beside ? new Thickness(0, 0, 10, 0) : new Thickness(0, 0, 0, 2);
-        FooterLeftHost.ToolTip = st.StatusText;
-        FooterLeftHost.Child = new NornText
-        {
-            Text = st.StatusText,
-            FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
-            Foreground = NornPalette.Faint(ghostText),
-            GhostOutline = ghostText,
-        };
-        FooterRightHost.Child = new NornText
-        {
-            Text = _keysTaken != ""
-                ? $"{_keysTaken} used by another program"
-                : $"{KeyFor("edit")} Edit · {KeyFor("combat")} Combat · {KeyFor("lock")} Lock · {KeyFor("hide")} Hide",
-            FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
-            Foreground = NornPalette.Faint(ghostText),
-            GhostOutline = ghostText,
-        };
+        string text = _keysTaken != "" ? $"{_keysTaken} used by another program. Choose other keys in ⚙ → Window"
+            : _clickThrough ? $"Clicks go through to the game. {KeyFor("lock")} unlocks the overlay"
+            : routine ? "" : st.StatusText;
+        if (text == "") FooterBorder.Visibility = Visibility.Collapsed;
+        FooterText.Child = PlannerText(text, _keysTaken != "" ? NornPalette.Rose300 : NornPalette.Slate200, ghostText, wrap: true);
     }
 
     private void Window_MouseEnter(object sender, MouseEventArgs e)

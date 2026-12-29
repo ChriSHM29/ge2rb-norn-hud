@@ -518,7 +518,7 @@ public partial class HpBarWindow : Window
                 ghostText: false,
                 onClick: () => _ = _client.PostConfigAsync(new { hpBarMoveMode = false }),
                 tooltip: $"Save and leave edit mode ({KeyFor("edit")})",
-                fontSize: NornType.Small);
+                fontSize: NornType.Fine);
             doneBtn.MouseLeftButtonDown += (_, e) => e.Handled = true;
             DockPanel.SetDock(doneBtn, Dock.Right);
             bar.Children.Add(doneBtn);
@@ -527,7 +527,7 @@ public partial class HpBarWindow : Window
             {
                 Text = $"BOSS HP ↔ {Math.Round(baseCardW)}px · {(isPreview ? "PREVIEW" : "LIVE")}",
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = NornType.Fine,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Sky200,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -554,7 +554,7 @@ public partial class HpBarWindow : Window
             {
                 Text = label,
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = NornType.Fine,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Slate100,
                 GhostOutline = isGhostText,
@@ -692,7 +692,7 @@ public partial class HpBarWindow : Window
         {
             Text = curStr,
             FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
+            FontSize = NornType.Fine,
             FontWeight = FontWeights.SemiBold,
             Foreground = NornPalette.Slate200,
             GhostOutline = isGhostText,
@@ -701,7 +701,7 @@ public partial class HpBarWindow : Window
         {
             Text = $"/{maxStr}",
             FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
+            FontSize = NornType.Fine,
             Foreground = NornPalette.Faint(isGhostText),
             GhostOutline = isGhostText,
             Margin = new Thickness(0, 0, 5, 0),
@@ -736,7 +736,7 @@ public partial class HpBarWindow : Window
                 NornPalette.Slate200,
                 isGhostStyle ? Brushes.Transparent : NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
                 isGhostText,
-                fontSize: NornType.Small,
+                fontSize: NornType.Fine,
                 padding: new Thickness(3, 0.5, 3, 0.5));
             tagPill.Margin = new Thickness(4, 0, 0, 0);
             leftInfo.Children.Add(tagPill);
@@ -749,7 +749,7 @@ public partial class HpBarWindow : Window
                 {
                     Text = " ● ENRAGED",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = NornType.Small,
+                    FontSize = NornType.Fine,
                     FontWeight = FontWeights.Bold,
                     Foreground = NornPalette.Rose300,
                     GhostOutline = true,
@@ -762,7 +762,7 @@ public partial class HpBarWindow : Window
                     NornPalette.Rose200,
                     NornPalette.Freeze(Color.FromArgb(75, 244, 63, 94)),
                     isGhostText,
-                    fontSize: NornType.Small,
+                    fontSize: NornType.Fine,
                     padding: new Thickness(5, 0.5, 5, 0.5));
                 enrPill.Margin = new Thickness(5, 0, 0, 0);
                 leftInfo.Children.Add(enrPill);
@@ -839,7 +839,7 @@ public partial class HpBarWindow : Window
                     {
                         Text = $"{st.Label} {secLbl}",
                         FontFamily = NornPalette.FontMono,
-                        FontSize = NornType.Small,
+                        FontSize = NornType.Fine,
                         FontWeight = FontWeights.Bold,
                         Foreground = sFg,
                         GhostOutline = isGhostText,
@@ -877,7 +877,7 @@ public partial class HpBarWindow : Window
                         {
                             Text = $"{ended.Status.Label} END",
                             FontFamily = NornPalette.FontMono,
-                            FontSize = NornType.Small,
+                            FontSize = NornType.Fine,
                             FontWeight = FontWeights.Bold,
                             Foreground = NornPalette.White,
                             GhostOutline = true,
@@ -904,7 +904,7 @@ public partial class HpBarWindow : Window
                         {
                             Text = "✓ ",
                             FontFamily = NornPalette.FontMono,
-                            FontSize = NornType.Small,
+                            FontSize = NornType.Fine,
                             FontWeight = FontWeights.Bold,
                             Foreground = NornPalette.Emerald400,
                             GhostOutline = isGhostText,
@@ -913,7 +913,7 @@ public partial class HpBarWindow : Window
                         {
                             Text = b.Label,
                             FontFamily = NornPalette.FontMono,
-                            FontSize = NornType.Small,
+                            FontSize = NornType.Fine,
                             Foreground = NornPalette.Freeze(Color.FromArgb(205, 52, 211, 153)),
                             StrikeThrough = true,
                             GhostOutline = isGhostText,
@@ -925,7 +925,7 @@ public partial class HpBarWindow : Window
                         {
                             Text = $"{b.Label} ",
                             FontFamily = NornPalette.FontMono,
-                            FontSize = NornType.Small,
+                            FontSize = NornType.Fine,
                             FontWeight = nearBreak ? FontWeights.Bold : FontWeights.Normal,
                             Foreground = nearBreak ? NornPalette.CritGold : NornPalette.Muted(isGhostText),
                             GhostOutline = isGhostText,
@@ -934,7 +934,7 @@ public partial class HpBarWindow : Window
                         {
                             Text = $"{Math.Round(b.Pct)}%",
                             FontFamily = NornPalette.FontMono,
-                            FontSize = NornType.Small,
+                            FontSize = NornType.Fine,
                             FontWeight = nearBreak ? FontWeights.Bold : FontWeights.SemiBold,
                             Foreground = nearBreak ? NornPalette.CritGold : NornPalette.Slate200,
                             GhostOutline = isGhostText,
@@ -965,7 +965,7 @@ public partial class HpBarWindow : Window
                     {
                         Text = code,
                         FontFamily = NornPalette.FontMono,
-                        FontSize = NornType.Small,
+                        FontSize = NornType.Fine,
                         FontWeight = FontWeights.Bold,
                         Foreground = fg,
                         GhostOutline = isGhostText,
@@ -979,7 +979,7 @@ public partial class HpBarWindow : Window
             {
                 Text = perimeterHitzoneLine,
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = NornType.Fine,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.CritGold,
                 GhostOutline = isGhostText,

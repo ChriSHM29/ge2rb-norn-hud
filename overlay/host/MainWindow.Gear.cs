@@ -20,8 +20,8 @@ public partial class MainWindow
 
         GearLeftSummary.Children.Add(new NornText
         {
-            Text = st.AutoEquip ? "AUTO" : "MAN",
-            FontFamily = NornPalette.FontMono,
+            Text = st.AutoEquip ? "Automatic" : "By hand",
+            FontFamily = NornPalette.FontUi,
             FontSize = NornType.Small,
             FontWeight = FontWeights.Bold,
             Foreground = synced ? NornPalette.Emerald400 : (st.AutoEquip ? NornPalette.Slate300 : NornPalette.Sky200),
@@ -31,7 +31,7 @@ public partial class MainWindow
         GearLeftSummary.Children.Add(new NornText
         {
             Text = bladeLabel,
-            FontFamily = NornPalette.FontMono,
+            FontFamily = NornPalette.FontUi,
             FontSize = NornType.Small,
             Foreground = NornPalette.Slate200,
             GhostOutline = ghostText,
@@ -40,7 +40,7 @@ public partial class MainWindow
         GearLeftSummary.Children.Add(new NornText
         {
             Text = " · ",
-            FontFamily = NornPalette.FontMono,
+            FontFamily = NornPalette.FontUi,
             FontSize = NornType.Small,
             Foreground = NornPalette.Faint(ghostText),
             GhostOutline = ghostText,
@@ -48,7 +48,7 @@ public partial class MainWindow
         GearLeftSummary.Children.Add(new NornText
         {
             Text = gunLabel,
-            FontFamily = NornPalette.FontMono,
+            FontFamily = NornPalette.FontUi,
             FontSize = NornType.Small,
             Foreground = NornPalette.Slate200,
             GhostOutline = ghostText,
@@ -59,7 +59,7 @@ public partial class MainWindow
             GearLeftSummary.Children.Add(new NornText
             {
                 Text = $" · {shieldLabel}",
-                FontFamily = NornPalette.FontMono,
+                FontFamily = NornPalette.FontUi,
                 FontSize = NornType.Small,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
@@ -71,8 +71,8 @@ public partial class MainWindow
         {
             GearRightHint.Children.Add(new NornText
             {
-                Text = st.StateMode == "Unbound" ? "UNBOUND " : "ENRAGED ",
-                FontFamily = NornPalette.FontMono,
+                Text = st.StateMode == "Unbound" ? "Unbound " : "Enraged ",
+                FontFamily = NornPalette.FontUi,
                 FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
                 Foreground = st.StateMode == "Unbound" ? NornPalette.Slate200 : NornPalette.Rose300,
@@ -81,8 +81,8 @@ public partial class MainWindow
         }
         GearRightHint.Children.Add(new NornText
         {
-            Text = _gearOverrideOpen ? "▴" : (isNarrow ? "▾" : "Override ▾"),
-            FontFamily = NornPalette.FontMono,
+            Text = _gearOverrideOpen ? "▴" : (isNarrow ? "▾" : "Change ▾"),
+            FontFamily = NornPalette.FontUi,
             FontSize = NornType.Small,
             Foreground = NornPalette.Muted(ghostText),
             GhostOutline = ghostText,
@@ -99,7 +99,7 @@ public partial class MainWindow
                 var rightTxt = new NornText
                 {
                     Text = $"{string.Join("+", first.Slots)} vs {string.Join(", ", first.ResistedBy)}",
-                    FontFamily = NornPalette.FontMono,
+                    FontFamily = NornPalette.FontUi,
                     FontSize = NornType.Small,
                     Foreground = NornPalette.Rose200,
                     GhostOutline = ghostText,
@@ -112,7 +112,7 @@ public partial class MainWindow
             ResistedAlertDock.Children.Add(new NornText
             {
                 Text = summary,
-                FontFamily = NornPalette.FontMono,
+                FontFamily = NornPalette.FontUi,
                 FontSize = NornType.Small,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.Rose300,
@@ -129,7 +129,7 @@ public partial class MainWindow
         if (_gearOverrideOpen)
         {
             AutoEquipBtnHost.Child = NornPalette.MakeClickablePill(
-                st.AutoEquip ? "AUTO ON" : "SYNC AUTO",
+                st.AutoEquip ? "Automatic ✓" : "Use what I wear",
                 st.AutoEquip ? NornPalette.Emerald300 : NornPalette.Slate200,
                 st.AutoEquip ? NornPalette.Freeze(Color.FromArgb(65, 16, 185, 129)) : NornPalette.SubtlePillBg(ghostText),
                 ghostText,
@@ -149,7 +149,7 @@ public partial class MainWindow
                 bool active = string.Equals(st.StateMode, opt, StringComparison.OrdinalIgnoreCase);
                 string captured = opt;
                 var b = NornPalette.MakeClickablePill(
-                    opt.ToUpperInvariant(),
+                    opt,
                     active ? NornPalette.White : NornPalette.Slate300,
                     active ? NornPalette.AccentFill : NornPalette.Freeze(Color.FromArgb(130, 0, 0, 0)),
                     ghostText,

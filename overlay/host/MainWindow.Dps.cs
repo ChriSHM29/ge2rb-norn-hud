@@ -28,7 +28,7 @@ public partial class MainWindow
 
         if (members.Count == 0)
         {
-            root.Children.Add(BuildDpsEmpty(combat, bareGhost, ghostText, isNarrow));
+            root.Children.Add(BuildDpsEmpty(combat, compact ? NornType.Fine : NornType.Small, bareGhost, ghostText, isNarrow));
             return root;
         }
 
@@ -51,6 +51,7 @@ public partial class MainWindow
         bool isLive = combat.Status == "active";
         bool isLastHunt = combat.IsLastHunt && combat.TotalDamage > 0;
         bool tight = rowInnerW < 300;
+        double small = compact ? NornType.Fine : NornType.Small;
         var hdr = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, folded ? 0 : (bareGhost ? 3 : 5)) };
         if (!_clickThrough && !folded && (!bareGhost || _isHovering))
         {
@@ -64,8 +65,8 @@ public partial class MainWindow
                 ghostText,
                 () => _ = _client.ResetDpsAsync(),
                 "Reset combat DPS parse",
-                fontSize: NornType.Small,
-                padding: new Thickness(5, 1, 5, 1));
+                fontSize: small,
+                padding: compact ? new Thickness(5, 1, 5, 1) : new Thickness(7, 4, 7, 4));
             btns.Children.Add(rstBtn);
 
             DockPanel.SetDock(btns, Dock.Right);
@@ -102,7 +103,7 @@ public partial class MainWindow
                 result?.Best == true ? NornPalette.Emerald300 : NornPalette.Slate100,
                 NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
                 ghostText,
-                fontSize: NornType.Small,
+                fontSize: small,
                 padding: new Thickness(5, 1, 5, 1));
             lh.Margin = new Thickness(0, 0, 5, 0);
             if (!string.IsNullOrEmpty(combat.LastHuntMission))
@@ -116,7 +117,7 @@ public partial class MainWindow
             {
                 Text = NornPalette.FormatTimer(combat.ElapsedSec),
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = small,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
                 Margin = new Thickness(0, 0, 6, 0),
@@ -131,7 +132,7 @@ public partial class MainWindow
                     ? $"{Math.Round(combat.PartyDps)}/s"
                     : $"{NornPalette.FormatCompactNum(combat.TotalDamage)} · {Math.Round(combat.PartyDps)}/s",
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = small,
                 FontWeight = FontWeights.Bold,
                 Foreground = NornPalette.White,
                 GhostOutline = ghostText,
@@ -144,7 +145,7 @@ public partial class MainWindow
             {
                 Text = $"{(versus < 0 ? "−" : "+")}{Math.Abs(versus)}%",
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = small,
                 Foreground = result.Best ? NornPalette.Emerald300 : NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
                 Margin = new Thickness(6, 0, 0, 0),
@@ -164,7 +165,7 @@ public partial class MainWindow
                 {
                     Text = "METER ERROR",
                     FontFamily = NornPalette.FontMono,
-                    FontSize = NornType.Small,
+                    FontSize = small,
                     FontWeight = FontWeights.Bold,
                     Foreground = NornPalette.Rose300,
                     GhostOutline = ghostText,
@@ -176,7 +177,7 @@ public partial class MainWindow
             {
                 Text = folded ? "▾" : "▴",
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = small,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
                 Margin = new Thickness(6, 0, 0, 0),
@@ -185,6 +186,7 @@ public partial class MainWindow
             var toggle = new Border
             {
                 Background = Brushes.Transparent,
+                MinHeight = 24,
                 Cursor = Cursors.Hand,
                 ToolTip = folded ? "Show damage per player" : "Fold the DPS list",
                 Child = left,
@@ -200,7 +202,7 @@ public partial class MainWindow
         return hdr;
     }
 
-    private static Border BuildDpsEmpty(CombatDps combat, bool bareGhost, bool ghostText, bool isNarrow)
+    private static Border BuildDpsEmpty(CombatDps combat, double small, bool bareGhost, bool ghostText, bool isNarrow)
     {
         var emptyDock = new DockPanel { LastChildFill = true };
         if (!isNarrow)
@@ -209,7 +211,7 @@ public partial class MainWindow
             {
                 Text = "Hit an Aragami",
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = small,
                 Foreground = NornPalette.Faint(ghostText),
                 GhostOutline = ghostText,
             };
@@ -220,7 +222,7 @@ public partial class MainWindow
         {
             Text = string.IsNullOrEmpty(combat.Detail) ? "Waiting for GE2RB.exe" : combat.Detail,
             FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
+            FontSize = small,
             Foreground = NornPalette.Muted(ghostText),
             GhostOutline = ghostText,
         });
@@ -245,7 +247,7 @@ public partial class MainWindow
                 ? $"{Math.Round(m.Dps)}/s"
                 : $"{NornPalette.FormatCompactNum(m.TotalDamage)} · {Math.Round(m.Dps)}/s",
             FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
+            FontSize = NornType.Fine,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.Slate100,
             GhostOutline = true,
@@ -256,7 +258,7 @@ public partial class MainWindow
             {
                 Text = $"  {m.SharePct:0}%",
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = NornType.Fine,
                 Foreground = NornPalette.Slate200,
                 GhostOutline = true,
             });
@@ -299,6 +301,7 @@ public partial class MainWindow
     // The share of damage fills the row behind the text, with a solid line under it
     private static Border BuildDpsRow(DpsMember m, int rank, double barWidth, bool detailed, bool tight, bool ghostText, bool isNarrow)
     {
+        double small = detailed ? NornType.Small : NornType.Fine;
         var rowContainer = new Border
         {
             Background = NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 115 : 14), 0, 0, 0)),
@@ -342,7 +345,7 @@ public partial class MainWindow
         {
             Text = $"{Math.Round(m.Dps)}/s",
             FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
+            FontSize = small,
             FontWeight = FontWeights.SemiBold,
             Foreground = NornPalette.Slate100,
             GhostOutline = ghostText,
@@ -355,7 +358,7 @@ public partial class MainWindow
             {
                 Text = $"{m.SharePct:0}%",
                 FontFamily = NornPalette.FontMono,
-                FontSize = NornType.Small,
+                FontSize = small,
                 Foreground = NornPalette.Slate300,
                 GhostOutline = ghostText,
                 Width = 30,
@@ -371,7 +374,7 @@ public partial class MainWindow
         {
             Text = rank.ToString(CultureInfo.InvariantCulture),
             FontFamily = NornPalette.FontMono,
-            FontSize = NornType.Small,
+            FontSize = small,
             FontWeight = FontWeights.Bold,
             Foreground = NornPalette.FromHex(m.Color),
             GhostOutline = ghostText,
@@ -394,7 +397,7 @@ public partial class MainWindow
                 NornPalette.Slate200,
                 NornPalette.Freeze(Color.FromArgb(40, 255, 255, 255)),
                 ghostText,
-                fontSize: NornType.Small,
+                fontSize: small,
                 padding: new Thickness(4, 0.5, 4, 0.5));
             you.Margin = new Thickness(5, 0, 0, 0);
             leftName.Children.Add(you);
@@ -417,8 +420,8 @@ public partial class MainWindow
         {
             var rSub = new NornText
             {
-                Text = $"Max {NornPalette.FormatCompactNum(m.MaxHit)}" + (tight ? "" : $" · {m.Hits} hits"),
-                FontFamily = NornPalette.FontMono,
+                Text = $"Max {NornPalette.FormatCompactNum(m.MaxHit)}" + (tight ? "" : $", {m.Hits} hits"),
+                FontFamily = NornPalette.FontUi,
                 FontSize = NornType.Small,
                 Foreground = NornPalette.Muted(ghostText),
                 GhostOutline = ghostText,
@@ -428,8 +431,8 @@ public partial class MainWindow
         }
         sub.Children.Add(new NornText
         {
-            Text = $"B:{bladePct}% · G:{100 - bladePct}% · Crit {m.CritRatePct:0}%",
-            FontFamily = NornPalette.FontMono,
+            Text = $"Blade {bladePct}%, gun {100 - bladePct}%, crit {m.CritRatePct:0}%",
+            FontFamily = NornPalette.FontUi,
             FontSize = NornType.Small,
             Foreground = NornPalette.Muted(ghostText),
             GhostOutline = ghostText,

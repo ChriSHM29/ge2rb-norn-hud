@@ -92,7 +92,8 @@ public sealed class NornText : FrameworkElement
 // The only four text sizes used by both windows
 public static class NornType
 {
-    public const double Small = 11;
+    public const double Fine = 11; // only in combat, where room matters more
+    public const double Small = 12;
     public const double Body = 12;
     public const double Lead = 13;
     public const double Title = 14;

@@ -104,7 +104,6 @@ public partial class MainWindow
     // The first choice and, when another one has a better element, that one too
     private void AddTake(TakePick pick, string cls, int targets, bool gun, bool ghostText)
     {
-        const string rule = "Compares attack and element, not skills. How much damage an element adds is not known, so it only decides between weapons with similar attack";
         string About(TakeWeapon w) => !gun ? ElementFit(w.Weak, w.Resist, targets)
             : w.Weak > 0 ? $"Best with {string.Join(" and ", w.Elements)} bullets. {ElementFit(w.Weak, w.Resist, targets)}"
             : $"Use other bullets: no target is weak to {string.Join(" or ", w.Elements)}";
@@ -114,14 +113,19 @@ public partial class MainWindow
         string why = best.Elements.Count > 0 ? About(best) : pick.Strongest ? $"Your strongest {ShortClass(cls)}, no element" : "No element";
         if (pick.Worn is { } worn) why += $". Your {worn.Name} has {Value(worn)}";
         string verb = best.Equipped ? "Keep" : "Take";
-        BodyStack.Children.Add(BuildTake($"{verb} {best.Name}", Value(best), best.Elements.FirstOrDefault() ?? "", why, !pick.Close, rule, ghostText));
+        BodyStack.Children.Add(BuildTake($"{verb} {best.Name}", Value(best), best.Elements.FirstOrDefault() ?? "", why, !pick.Close, "", ghostText));
         if (pick.Other is { } other)
-            BodyStack.Children.Add(BuildTake($"Or {other.Name}", Value(other), other.Elements.FirstOrDefault() ?? "", About(other) + (pick.Close ? ". Too close to call" : ""), false, rule, ghostText));
+            BodyStack.Children.Add(BuildTake($"Or {other.Name}", Value(other), other.Elements.FirstOrDefault() ?? "", About(other) + (pick.Close ? ". Too close to call" : ""), false, "", ghostText));
     }
 
-    private Border BuildTake(string title, string value, string element, string why, bool clear, string tip, bool ghostText)
+    // A click tells how it was chosen
+    private Border BuildTake(string title, string value, string element, string why, bool clear, string note, bool ghostText)
     {
-        var row = BuildPlace(title, value, why, new(), clear, null, tip, ghostText);
+        string key = $"mission:take{title}";
+        if (note == "" && _openParts.Contains(key))
+            note = "Chosen by attack and element, not by skills. How much damage an element adds is not known, so it only decides between weapons with similar attack.";
+        var row = BuildPlace(title, value, why, new(), clear, () => ToggleOpen(key), "How it was chosen", ghostText);
+        if (note != "") ((StackPanel)row.Child).Children.Add(PlannerText(note, NornPalette.Muted(ghostText), ghostText, wrap: true));
         var line = (DockPanel)((StackPanel)row.Child).Children[0];
         if (element != "") ((NornText)line.Children[0]).Foreground = NornPalette.ElementStyle(element).fg;
         ((NornText)line.Children[1]).FontWeight = FontWeights.Bold;

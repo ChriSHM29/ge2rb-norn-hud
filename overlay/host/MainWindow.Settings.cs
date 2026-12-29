@@ -20,9 +20,9 @@ public partial class MainWindow
         SettingsDrawer.Background = NornPalette.Freeze(Color.FromArgb((byte)(ghostText ? 205 : 100), 8, 11, 16));
 
         SettingsTabs.Children.Clear();
-        AddSection("MODULES", "modules", "Turn each part of the overlay on or off");
-        AddSection("LOOK", "look", "Style, opacity and size");
-        AddSection("WINDOW", "window", "Position, shortcut keys and when the overlay shows");
+        AddSection("Modules", "modules", "Turn each part of the overlay on or off");
+        AddSection("Look", "look", "Style, opacity and size");
+        AddSection("Window", "window", "Position, shortcut keys and when the overlay shows");
 
         SettingsRows.Children.Clear();
         SettingsButtonsWrap.Children.Clear();
@@ -32,26 +32,22 @@ public partial class MainWindow
         else if (_settingsSection == "window") RenderWindowSettings(st, ghostText);
         else RenderModuleSettings(st, ghostText);
 
-        SettingsBack.Child = NornPalette.MakeClickablePill("‹ Back", NornPalette.Sky200, NornPalette.SubtlePillBg(ghostText), ghostText,
-            () =>
-            {
-                _settingsOpen = false;
-                RenderAll();
-            },
-            "Close the settings", padding: new Thickness(8, 3, 8, 3));
+        SettingsBack.Child = BuildButton("‹ Back", false, "Close the settings", ghostText, () =>
+        {
+            _settingsOpen = false;
+            RenderAll();
+        });
         if (HasNewVersion(st))
         {
-            var update = NornPalette.MakeClickablePill($"v{_update!.Version} available", NornPalette.Sky200, NornPalette.SubtlePillBg(ghostText),
-                ghostText, OpenUpdatePage, $"You have {AppVersion}. Opens the new one's page on GitHub in your browser");
+            var update = BuildButton($"v{_update!.Version} available", true, $"You have {AppVersion}. Opens the new one's page on GitHub in your browser", ghostText, OpenUpdatePage);
             update.HorizontalAlignment = HorizontalAlignment.Right;
             SettingsVersion.Child = update;
         }
         else SettingsVersion.Child = new NornText
         {
             Text = $"NORN HUD {AppVersion}",
-            FontFamily = NornPalette.FontMono,
             FontSize = NornType.Small,
-            Foreground = NornPalette.Faint(ghostText),
+            Foreground = NornPalette.Muted(ghostText),
             GhostOutline = ghostText,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
@@ -60,18 +56,12 @@ public partial class MainWindow
         void AddSection(string label, string id, string tip)
         {
             bool on = _settingsSection == id;
-            var tab = NornPalette.MakeClickablePill(
-                label,
-                on ? NornPalette.Sky200 : NornPalette.Muted(ghostText),
-                on ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
-                ghostText,
-                () =>
-                {
-                    _settingsSection = id;
-                    RenderAll();
-                },
-                tip,
-                padding: new Thickness(2, 2.5, 2, 2.5));
+            var tab = BuildButton(label, on, tip, ghostText, () =>
+            {
+                _settingsSection = id;
+                RenderAll();
+            });
+            tab.HorizontalAlignment = HorizontalAlignment.Stretch;
             ((NornText)tab.Child).HorizontalAlignment = HorizontalAlignment.Center;
             tab.Margin = new Thickness(id == "modules" ? 0 : 2, 0, id == "window" ? 0 : 2, 5);
             SettingsTabs.Children.Add(tab);
@@ -81,23 +71,23 @@ public partial class MainWindow
     private void RenderModuleSettings(TelemetryState st, bool ghostText)
     {
         AddSwitch("Boss HP bar", st.ShowHpBar, v => new { showHpBar = v }, ghostText,
-            "Life, parts and ailments of the Aragami you are fighting");
+            "Life, parts and ailments of the Aragami you fight");
         AddSwitch("Flash on enrage and ailments", st.CombatAlerts, v => new { combatAlerts = v }, ghostText,
-            "The bar flashes when the Aragami enrages or an ailment runs out", under: true, usable: st.ShowHpBar);
+            "", under: true, usable: st.ShowHpBar);
         AddSwitch("DPS meter", st.DpsEnabled, v => new { dpsEnabled = v, showDps = v }, ghostText,
-            "While on, it loads a small observer into the game to read the damage. Off removes it");
+            "Loads a small observer into the game to read the damage. Off removes it");
         AddSwitch("Only DPS in combat", st.DpsOnly, v => new { dpsOnly = v }, ghostText,
-            "The combat panel shows just the damage list, without the targets", under: true, usable: st.DpsEnabled);
-        AddSwitch("Planner", st.ShowPlanner, v => new { showPlanner = v }, ghostText,
-            "Tab to choose what to craft and where to farm it");
-        AddSwitch("Notify crafts and goals", st.CraftAlerts, v => new { craftAlerts = v }, ghostText,
-            "Message over the game once you can craft a goal or the last piece you opened, or find a skill you marked", under: true, usable: st.ShowPlanner);
-        AddSwitch("Skills", st.ShowSkills, v => new { showSkills = v }, ghostText,
-            "Tab to find which of your God Arcs have a skill");
-        AddSwitch("Builds", st.ShowBuilds, v => new { showBuilds = v }, ghostText,
-            "Tab with the best set for each play style");
+            "The combat panel hides the targets", under: true, usable: st.DpsEnabled);
         AddSwitch("Hunts", st.ShowHunts, v => new { showHunts = v }, ghostText,
-            "Saves the damage of each hunt on this computer and compares it with your best. Needs the DPS meter");
+            "Saves the damage of your hunts on this computer. Needs the DPS meter");
+        AddSwitch("Planner", st.ShowPlanner, v => new { showPlanner = v }, ghostText,
+            "Your goals and where to farm them");
+        AddSwitch("Notify crafts and goals", st.CraftAlerts, v => new { craftAlerts = v }, ghostText,
+            "Message over the game when a craft is ready or you find a skill you marked", under: true, usable: st.ShowPlanner);
+        AddSwitch("Skills", st.ShowSkills, v => new { showSkills = v }, ghostText,
+            "Where you have each skill");
+        AddSwitch("Builds", st.ShowBuilds, v => new { showBuilds = v }, ghostText,
+            "Best set for each play style and what to do now");
 
         AddSettingsButton(st.Pinned ? "Unpin mission" : "Pin mission", st.Pinned, ghostText,
             () => _ = _client.PostConfigAsync(new { pinned = !st.Pinned }),
@@ -112,15 +102,7 @@ public partial class MainWindow
         foreach (var (id, lbl, tip) in StyleOptions)
         {
             bool active = id == _activeStyle;
-            var btn = NornPalette.MakeClickablePill(
-                lbl,
-                active ? NornPalette.White : NornPalette.Slate300,
-                active ? NornPalette.AccentFill : NornPalette.SubtlePillBg(ghostText),
-                ghostText,
-                () => _ = _client.PostConfigAsync(new { uiStyle = id }),
-                tip,
-                padding: new Thickness(8, 3, 8, 3));
-            btn.Margin = new Thickness(0, 0, 5, 0);
+            var btn = BuildButton(Sentence(lbl), active, tip, ghostText, () => _ = _client.PostConfigAsync(new { uiStyle = id }));
             StyleSwitcherPanel.Children.Add(btn);
         }
 
@@ -139,9 +121,9 @@ public partial class MainWindow
     private void RenderWindowSettings(TelemetryState st, bool ghostText)
     {
         AddSwitch("Change panel with the hunt", st.AutoCombatMode, v => new { autoCombatMode = v }, ghostText,
-            "Goes to the Combat panel when a hunt starts and back to Prep when it ends");
+            "Combat panel when a hunt starts, Prep when it ends");
         AddSwitch("Only over the game", st.OnlyOverGame, v => new { onlyOverGame = v }, ghostText,
-            "Hide the overlay while another program is in front of the game");
+            "Hides while another program is in front of the game");
         AddSwitch("Tell me about new versions", st.CheckUpdates, v => new { checkUpdates = v }, ghostText,
             "Asks GitHub once a day. It never downloads or installs anything");
 
@@ -162,59 +144,49 @@ public partial class MainWindow
 
     private void AddSettingsButton(string label, bool on, bool ghostText, Action click, string tip)
     {
-        var b = NornPalette.MakeClickablePill(
-            label,
-            NornPalette.Sky200,
-            on ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText),
-            ghostText, click, tip, padding: new Thickness(7, 3, 7, 3));
-        b.Margin = new Thickness(0, 3, 5, 3);
+        var b = BuildButton(label, on, tip, ghostText, click);
         SettingsButtonsWrap.Children.Add(b);
     }
 
-    private void AddSwitch(string label, bool on, Func<bool, object> patch, bool ghostText, string tip, bool under = false, bool usable = true) =>
-        SettingsRows.Children.Add(MakeSwitch(label, on, patch, ghostText, tip, under, usable));
+    private void AddSwitch(string label, bool on, Func<bool, object> patch, bool ghostText, string about, bool under = false, bool usable = true) =>
+        SettingsRows.Children.Add(MakeSwitch(label, on, patch, ghostText, about, under, usable));
 
-    /// <summary>One line with its switch. <paramref name="under"/> marks an option of the line above it.</summary>
-    private Border MakeSwitch(string label, bool on, Func<bool, object> patch, bool ghostText, string? tip, bool under = false, bool usable = true)
+    /// <summary>Name, what it does and its switch. <paramref name="under"/> marks an option of the one above it.</summary>
+    private Border MakeSwitch(string label, bool on, Func<bool, object> patch, bool ghostText, string? about, bool under = false, bool usable = true)
     {
         var line = new DockPanel { LastChildFill = true };
         var knob = new Ellipse
         {
-            Width = 10,
-            Height = 10,
+            Width = 14,
+            Height = 14,
             Fill = on ? NornPalette.White : NornPalette.Slate300,
             HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             Margin = new Thickness(2),
         };
         var track = new Border
         {
-            Width = 28,
-            Height = 14,
-            CornerRadius = new CornerRadius(7),
+            Width = 34,
+            Height = 18,
+            CornerRadius = new CornerRadius(9),
+            Margin = new Thickness(10, 0, 0, 0),
             Background = NornPalette.Freeze(on ? Color.FromRgb(5, 150, 105) : Color.FromArgb(200, 51, 65, 85)),
             VerticalAlignment = VerticalAlignment.Center,
             Child = knob,
         };
         DockPanel.SetDock(track, Dock.Right);
         line.Children.Add(track);
-        line.Children.Add(new NornText
-        {
-            Text = label,
-            FontSize = under ? NornType.Small : NornType.Body,
-            FontWeight = under ? FontWeights.Normal : FontWeights.SemiBold,
-            Foreground = under || !on ? NornPalette.Muted(ghostText) : NornPalette.White,
-            GhostOutline = ghostText,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(PlannerText(label, on ? NornPalette.White : NornPalette.Slate200, ghostText, NornType.Lead, !under, wrap: true));
+        if (!string.IsNullOrEmpty(about)) text.Children.Add(PlannerText(about, NornPalette.Muted(ghostText), ghostText, wrap: true));
+        line.Children.Add(text);
 
         var row = new Border
         {
             Background = Brushes.Transparent,
-            Padding = new Thickness(under ? 14 : 0, 3, 0, 3),
+            Padding = new Thickness(under ? 14 : 0, 4, 0, 5),
             Opacity = usable ? 1 : 0.4,
             IsHitTestVisible = usable,
             Cursor = Cursors.Hand,
-            ToolTip = tip,
             Child = line,
         };
         row.MouseLeftButtonUp += (_, e) =>

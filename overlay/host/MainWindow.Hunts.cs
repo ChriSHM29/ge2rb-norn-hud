@@ -10,7 +10,7 @@ namespace NornOverlayHost;
 // Hunts: the damage of past missions, each one next to the player's best in the same mission.
 public partial class MainWindow
 {
-    private const int HuntPage = 12;
+    private const int HuntPage = 8;
     private const double CurveStepSec = 5; // CURVE_STEP_SEC in dps_tracker.py
 
     private HuntsResponse? _hunts;
@@ -56,14 +56,14 @@ public partial class MainWindow
         var muted = NornPalette.Muted(ghostText);
 
         var filters = new WrapPanel();
-        AddScope("ALL HUNTS", false, "Every mission");
-        AddScope("THIS MISSION", true, "Only the mission shown in the MISSION tab");
+        AddScope("All hunts", false, "Every mission");
+        AddScope("This mission", true, "Only the mission shown in the MISSION tab");
         BodyStack.Children.Add(filters);
 
         if (r.Total == 0)
         {
             BodyStack.Children.Add(PlannerText(
-                !st.DpsEnabled ? "The DPS meter is off. Turn it on in ⚙ → MODULES to save your hunts."
+                !st.DpsEnabled ? "The DPS meter is off. Turn it on in ⚙ → Modules to save your hunts."
                     : _huntsHere ? "No hunts saved in this mission yet."
                     : "No hunts saved yet. Finish a mission with the DPS meter on and it will show up here.",
                 NornPalette.Slate100, ghostText, wrap: true));
@@ -78,32 +78,28 @@ public partial class MainWindow
         }
         if (r.Total > r.Hunts.Count)
         {
-            var more = NornPalette.MakeClickablePill($"SHOW MORE ({r.Total - r.Hunts.Count})", NornPalette.Sky200,
-                NornPalette.SubtlePillBg(ghostText), ghostText, () =>
-                {
-                    _huntLimit += HuntPage * 2;
-                    _ = LoadHuntsAsync();
-                });
-            more.HorizontalAlignment = HorizontalAlignment.Center;
-            more.Margin = new Thickness(0, 3, 0, 0);
-            BodyStack.Children.Add(more);
+            BodyStack.Children.Add(BuildButton($"Show {Math.Min(HuntPage * 2, r.Total - r.Hunts.Count)} more", false, $"{r.Total} in all", ghostText, () =>
+            {
+                _huntLimit += HuntPage * 2;
+                _ = LoadHuntsAsync();
+            }));
         }
 
         if (r.Weapons.Count == 0) return;
-        AddPlannerTitle("YOUR DPS BY BLADE", "average", ghostText);
+        AddBuildTitle("Your DPS by blade", "average and best", ghostText);
         double top = r.Weapons.Max(w => w.Average);
         foreach (var w in r.Weapons)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 7), ToolTip = $"Best {Math.Round(w.Best)}/s" };
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             var icon = NornIcons.Make(w.Blade, NornPalette.Slate200, 20);
             icon.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(icon);
             var text = new StackPanel();
             var line = new DockPanel();
-            var value = PlannerText($"{Math.Round(w.Average)}/s", NornPalette.White, ghostText, NornType.Small, true, true);
+            var value = PlannerText($"{Math.Round(w.Average)}/s, best {Math.Round(w.Best)}", NornPalette.White, ghostText);
             DockPanel.SetDock(value, Dock.Right);
             line.Children.Add(value);
-            line.Children.Add(PlannerText(w.Blade, NornPalette.Slate100, ghostText));
+            line.Children.Add(PlannerText(w.Blade, NornPalette.White, ghostText, NornType.Lead));
             var count = PlannerText(w.Hunts == 1 ? "1 hunt" : $"{w.Hunts} hunts", muted, ghostText, NornType.Small);
             count.Margin = new Thickness(7, 0, 0, 0);
             line.Children.Add(count);
@@ -116,15 +112,13 @@ public partial class MainWindow
         void AddScope(string label, bool here, string tip)
         {
             bool on = _huntsHere == here;
-            var pill = NornPalette.MakeClickablePill(label, on ? NornPalette.Sky200 : NornPalette.Slate200,
-                on ? NornPalette.Freeze(Color.FromArgb(95, 56, 189, 248)) : NornPalette.SubtlePillBg(ghostText), ghostText, () =>
-                {
-                    _huntsHere = here;
-                    _huntLimit = HuntPage;
-                    BodyScroll.ScrollToTop();
-                    _ = LoadHuntsAsync();
-                }, tip);
-            pill.Margin = new Thickness(0, 0, 4, 6);
+            var pill = BuildButton(label, on, tip, ghostText, () =>
+            {
+                _huntsHere = here;
+                _huntLimit = HuntPage;
+                BodyScroll.ScrollToTop();
+                _ = LoadHuntsAsync();
+            });
             filters.Children.Add(pill);
         }
     }
@@ -154,7 +148,7 @@ public partial class MainWindow
         line.Children.Add(icon);
 
         var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var dps = PlannerText($"{Math.Round(h.Dps)}/s", NornPalette.White, ghostText, bold: true, mono: true);
+        var dps = PlannerText($"{Math.Round(h.Dps)}/s", NornPalette.White, ghostText, NornType.Lead, true);
         dps.HorizontalAlignment = HorizontalAlignment.Right;
         right.Children.Add(dps);
         var versus = HuntVersus(h, ghostText);
@@ -165,10 +159,12 @@ public partial class MainWindow
         line.Children.Add(right);
 
         var text = new StackPanel();
-        text.Children.Add(PlannerText(h.Mission, NornPalette.Slate100, ghostText, bold: true));
-        text.Children.Add(PlannerText(HuntFacts(h), NornPalette.Muted(ghostText), ghostText, NornType.Small));
+        text.Children.Add(PlannerText(h.Mission, NornPalette.White, ghostText, NornType.Lead));
+        text.Children.Add(PlannerText(HuntFacts(h, Width / UiScale >= 340), NornPalette.Muted(ghostText), ghostText, NornType.Small));
         line.Children.Add(text);
-        return PlannerRow(line, ghostText, () => ToggleHunt(h.Id), "Show the damage of this hunt");
+        var row = PlannerRow(line, ghostText, () => ToggleHunt(h.Id), "Show the damage of this hunt");
+        row.Padding = new Thickness(9, 5, 9, 6);
+        return row;
     }
 
     private Border HuntCard(HuntRecord h, double width, bool ghostText)
@@ -186,7 +182,7 @@ public partial class MainWindow
         var title = new StackPanel();
         title.Children.Add(PlannerText(h.Mission, NornPalette.White, ghostText, NornType.Title, true, wrap: true));
         title.Children.Add(PlannerText(HuntFacts(h), muted, ghostText, NornType.Small));
-        title.Children.Add(PlannerText($"{h.BladeName} · {h.GunName}".Trim(' ', '·'), muted, ghostText, NornType.Small));
+        title.Children.Add(PlannerText(string.Join(" and ", new[] { h.BladeName, h.GunName }.Where(n => n != "")), muted, ghostText, NornType.Small));
         head.Children.Add(title);
         card.Children.Add(head);
 
@@ -197,15 +193,15 @@ public partial class MainWindow
         big.ToolTip = "Your damage per second";
         result.Children.Add(big);
         result.Children.Add(PlannerText(
-            !h.Counts ? "Not compared: only part of the hunt"
+            !h.Counts ? "Not compared"
                 : h.VsBest == null ? "Nothing to compare it with yet"
                 : h.Best ? $"Your best, {h.VsBest}% over the next one"
                 : h.VsBest == 0 ? $"Level with your best, {Math.Round(h.RivalDps)}/s"
                 : $"{-h.VsBest}% under your best, {Math.Round(h.RivalDps)}/s",
             h.Best ? NornPalette.Emerald300 : NornPalette.Slate200, ghostText));
-        if (!h.Counts)
-            result.ToolTip = "The overlay or the meter started late, the meter was reset, the game closed or the enemies were left alive";
         card.Children.Add(result);
+        if (!h.Counts)
+            card.Children.Add(PlannerText("Only part of it was measured: the overlay started late, the meter was reset, the game closed or the enemies were left alive", muted, ghostText, wrap: true));
 
         if (h.Curve.Count > 1) card.Children.Add(HuntChart(h, width, ghostText));
 
@@ -219,19 +215,19 @@ public partial class MainWindow
         card.Children.Add(party);
 
         bool sure = _huntToDelete == h.Id;
-        var delete = NornPalette.MakeClickablePill(sure ? "DELETE? CLICK AGAIN" : "DELETE", sure ? NornPalette.Rose300 : NornPalette.Slate300,
-            NornPalette.SubtlePillBg(ghostText), ghostText, () =>
+        var delete = BuildButton(sure ? "Delete it? Click again" : "Delete", false, "Remove this hunt from the history", ghostText, () =>
+        {
+            if (!sure)
             {
-                if (!sure)
-                {
-                    _huntToDelete = h.Id;
-                    RenderAll();
-                    return;
-                }
-                _huntToDelete = 0;
-                _huntOpen = 0;
-                _ = _client.DeleteHuntAsync(h.Id);
-            }, "Remove this hunt from the history");
+                _huntToDelete = h.Id;
+                RenderAll();
+                return;
+            }
+            _huntToDelete = 0;
+            _huntOpen = 0;
+            _ = _client.DeleteHuntAsync(h.Id);
+        });
+        if (sure) ((NornText)delete.Child).Foreground = NornPalette.Rose300;
         delete.HorizontalAlignment = HorizontalAlignment.Right;
         delete.Margin = new Thickness(0, 3, 0, 0);
         card.Children.Add(delete);
@@ -242,22 +238,20 @@ public partial class MainWindow
 
     private static NornText HuntVersus(HuntRecord h, bool ghostText)
     {
-        var (text, brush, tip) = !h.Counts ? ("partial", NornPalette.Muted(ghostText), "Only part of the hunt was measured, so it is not compared")
-            : h.VsBest == null ? ("first", NornPalette.Muted(ghostText), "Nothing to compare it with yet in this mission")
-            : h.Best ? ($"BEST +{h.VsBest}%", NornPalette.Emerald300, $"Your best in this mission; the next one is {Math.Round(h.RivalDps)}/s")
-            : (h.VsBest == 0 ? "= best" : $"−{-h.VsBest}%", NornPalette.Muted(ghostText), $"Your best in this mission is {Math.Round(h.RivalDps)}/s");
-        var label = PlannerText(text, brush, ghostText, NornType.Small, h.Best, true);
-        label.ToolTip = tip;
-        return label;
+        var (text, brush) = !h.Counts ? ("not compared", NornPalette.Muted(ghostText))
+            : h.VsBest == null ? ("first one here", NornPalette.Muted(ghostText))
+            : h.Best ? ($"your best, +{h.VsBest}%", NornPalette.Emerald300)
+            : (h.VsBest == 0 ? "level with your best" : $"{-h.VsBest}% under your best", NornPalette.Muted(ghostText));
+        return PlannerText(text, brush, ghostText);
     }
 
-    private static string HuntFacts(HuntRecord h)
+    private static string HuntFacts(HuntRecord h, bool rank = true)
     {
         var at = DateTimeOffset.FromUnixTimeSeconds(h.At).LocalDateTime;
         var en = CultureInfo.InvariantCulture;
         string day = at.Date == DateTime.Today ? "Today" : at.Date == DateTime.Today.AddDays(-1) ? "Yesterday"
             : at.ToString(at.Year == DateTime.Today.Year ? "d MMM" : "d MMM yyyy", en);
-        return $"{(h.Rank > 0 ? $"R{h.Rank} · " : "")}{day} {at.ToString("HH:mm", en)} · {NornPalette.FormatTimer(h.ElapsedSec)}";
+        return $"{(rank && h.Rank > 0 ? $"Rank {h.Rank}, " : "")}{day} {at.ToString("HH:mm", en)}, {NornPalette.FormatTimer(h.ElapsedSec)}";
     }
 
     // Your damage as it added up, over the same line of your best hunt in this mission
@@ -292,10 +286,10 @@ public partial class MainWindow
         chart.Children.Add(plot);
 
         var axis = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-        var end = PlannerText(NornPalette.FormatTimer(seconds), NornPalette.Muted(ghostText), ghostText, NornType.Small, mono: true);
+        var end = PlannerText(NornPalette.FormatTimer(seconds), NornPalette.Muted(ghostText), ghostText, NornType.Small);
         DockPanel.SetDock(end, Dock.Right);
         axis.Children.Add(end);
-        var start = PlannerText("", NornPalette.Muted(ghostText), ghostText, NornType.Small, mono: true);
+        var start = PlannerText("", NornPalette.Muted(ghostText), ghostText, NornType.Small);
         axis.Children.Add(start);
         chart.Children.Add(axis);
 
@@ -330,7 +324,7 @@ public partial class MainWindow
             var label = PlannerText(name, NornPalette.Slate200, ghostText, NornType.Small);
             label.Margin = new Thickness(0, 0, 5, 0);
             item.Children.Add(label);
-            var value = PlannerText("", NornPalette.White, ghostText, NornType.Small, true, true);
+            var value = PlannerText("", NornPalette.White, ghostText, NornType.Small, true);
             item.Children.Add(value);
             legend.Children.Add(item);
             return value;

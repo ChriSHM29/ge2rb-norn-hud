@@ -21,7 +21,7 @@ public partial class MainWindow
         BodyStack.Children.Add(PlannerText("Weak points, gear and damage for God Eater 2: Rage Burst, on top of the game.",
             NornPalette.Slate200, ghostText, wrap: true));
 
-        AddPlannerTitle("THE GAME", "", ghostText);
+        AddBuildTitle("The game", "", ghostText);
         var found = new DockPanel();
         var mark = PlannerText(st.GameRunning ? "✓" : "…", st.GameRunning ? NornPalette.Emerald300 : NornPalette.Slate300, ghostText, NornType.Title, true);
         mark.Width = 20;
@@ -31,7 +31,7 @@ public partial class MainWindow
         BodyStack.Children.Add(found);
         AddNote("Use Borderless or Windowed mode. In full screen the game covers the overlay.", 20);
 
-        AddPlannerTitle("KEYS", "", ghostText);
+        AddBuildTitle("Keys", "", ghostText);
         foreach (var (action, _, _, _, tip) in KeyActions)
         {
             var line = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
@@ -45,14 +45,14 @@ public partial class MainWindow
             BodyStack.Children.Add(line);
         }
 
-        AddPlannerTitle("YOUR CHOICE", "", ghostText);
+        AddBuildTitle("Your choice", "", ghostText);
         BodyStack.Children.Add(MakeSwitch("DPS meter and hunt history", st.DpsEnabled, v => new { dpsEnabled = v, showDps = v }, ghostText, null));
         AddNote("Loads a small observer into the game's memory to read the damage, and removes it when you turn it off. "
             + "Everything else only reads the game.", 0);
         BodyStack.Children.Add(MakeSwitch("Tell me about new versions", st.CheckUpdates, v => new { checkUpdates = v }, ghostText, null));
         AddNote("Asks GitHub once a day. It never downloads or installs anything.", 0);
 
-        var start = NornPalette.MakeClickablePill(st.Welcomed ? "CLOSE" : "START", NornPalette.White, NornPalette.AccentFill, ghostText, () =>
+        var start = NornPalette.MakeClickablePill(st.Welcomed ? "Close" : "Start", NornPalette.White, NornPalette.AccentFill, ghostText, () =>
         {
             _welcomeOpen = false;
             BodyScroll.ScrollToTop();

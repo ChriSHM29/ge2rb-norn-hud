@@ -26,10 +26,10 @@ public partial class MainWindow
         var full = same.Where(s => to(s) >= 10).ToList();
         string Of(int n) => $"{n} of {skills.Count} key skills";
 
-        if (changes.Count > 0) AddPlannerTitle("WHAT CHANGES", endGame ? "now → end game" : "after crafting", ghostText);
+        if (changes.Count > 0) AddBuildTitle("What changes", endGame ? "now → end game" : "after crafting", ghostText);
         foreach (var skill in changes) BodyStack.Children.Add(BuildSkillLevel(skill, from(skill), to(skill), ghostText, Ready(skill)));
 
-        if (missing.Count > 0) AddPlannerTitle("STILL MISSING", ready > 0 ? $"{ready} of {missing.Count} ready to install" : Of(missing.Count), ghostText);
+        if (missing.Count > 0) AddBuildTitle("Still missing", ready > 0 ? $"{ready} of {missing.Count} ready to install" : Of(missing.Count), ghostText);
         if (ready > 0)
         {
             var help = PlannerText("In green, the ones on your Abandoned God Arcs. In the game: Craft, Install Skill", NornPalette.Slate200, ghostText, wrap: true);
@@ -38,11 +38,11 @@ public partial class MainWindow
         }
         foreach (var skill in missing) BodyStack.Children.Add(BuildMissingSkill(skill, skills, endGame, ghostText));
 
-        if (partly.Count > 0) AddPlannerTitle("BELOW LV10", Of(partly.Count), ghostText);
+        if (partly.Count > 0) AddBuildTitle("Below Lv10", Of(partly.Count), ghostText);
         foreach (var skill in partly) BodyStack.Children.Add(BuildSkillLevel(skill, to(skill), to(skill), ghostText, Ready(skill)));
 
         if (full.Count == 0) return;
-        AddPlannerTitle("AT LV10", Of(full.Count), ghostText);
+        AddBuildTitle("At Lv10", Of(full.Count), ghostText);
         var chips = new WrapPanel();
         foreach (var skill in full)
             chips.Children.Add(Chip($"✓ {skill.Name}", NornPalette.Emerald300, Color.FromRgb(52, 211, 153), ghostText, skill.Text));
