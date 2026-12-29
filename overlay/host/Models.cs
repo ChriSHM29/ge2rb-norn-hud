@@ -105,7 +105,66 @@ public sealed class GoalsInfo
     public List<GearGoal> Gear { get; set; } = new();
     public List<SkillGoal> Skills { get; set; } = new();
     public bool Synced { get; set; }
+    public List<CraftNow> Now { get; set; } = new();
+    public List<NextHunt> Hunts { get; set; } = new();
+    public List<string> Skipped { get; set; } = new(); // missions the player does not want suggested
     public int Count => Gear.Count + Skills.Count;
+}
+
+// A craft possible today for a goal, see next_steps.py
+public sealed class CraftNow
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int GoalId { get; set; }
+    public string Goal { get; set; } = "";
+    public List<Trade> Trades { get; set; } = new(); // to do first; none when every material is there
+    public List<SharedMaterial> Shared { get; set; } = new();
+}
+
+public sealed class Trade
+{
+    public string Get { get; set; } = "";
+    public List<TradeCost> Cost { get; set; } = new();
+}
+
+public sealed class TradeCost
+{
+    public string Name { get; set; } = "";
+    public int N { get; set; }
+}
+
+// A trade spends it and another goal could use it
+public sealed class SharedMaterial
+{
+    public string Name { get; set; } = "";
+    public string Goal { get; set; } = "";
+}
+
+public sealed class NextHunt
+{
+    public string MissionId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Rank { get; set; }
+    public string Field { get; set; } = "";
+    public List<string> Goals { get; set; } = new();
+    public List<HuntEnd> Ends { get; set; } = new(); // crafts it gives everything missing for
+    public List<HuntGive> Gives { get; set; } = new();
+}
+
+public sealed class HuntEnd
+{
+    public string Goal { get; set; } = "";
+    public string Craft { get; set; } = "";
+    public bool Final { get; set; }
+    public int Rate { get; set; }
+}
+
+public sealed class HuntGive
+{
+    public string Name { get; set; } = "";
+    public int Rate { get; set; }
+    public List<string> Goals { get; set; } = new();
 }
 
 public sealed class GearGoal

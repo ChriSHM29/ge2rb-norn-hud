@@ -54,7 +54,7 @@ public partial class MainWindow
         _craftKind = "";
         _craftHits.Clear();
         PlannerSearchBox.Text = "";
-        MarkGoal("gear", new() { hit.Id }, true);
+        MarkGoal("gear", new List<int> { hit.Id }, true);
         PlanCraft(hit.NextId, hit.Id);
     }
 

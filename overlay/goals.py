@@ -8,6 +8,7 @@ from collections import Counter
 from typing import Any
 
 from craft_planner import CraftPlanner
+from next_steps import craft_now, next_hunts
 
 LIMIT = 30
 
@@ -22,6 +23,8 @@ class Goals:
         self.skills: dict[int, list | None] = {}
         # id -> {gear class: best level on an Abandoned God Arc} last time
         self.found: dict[int, dict] = {}
+        # Missions the player does not want suggested, such as the ones not unlocked yet
+        self.skip: list[str] = [m for m in saved.get("skip") or [] if isinstance(m, str)] if isinstance(saved.get("skip"), list) else []
         for g in self._rows(saved.get("gear")):
             if isinstance(g.get("id"), int) and g["id"] in planner.gear and g["id"] in planner.recipes:
                 self.gear[g["id"]] = g.get("told")
@@ -44,9 +47,14 @@ class Goals:
         return {
             "gear": [{"id": i, "told": t} for i, t in self.gear.items()],
             "skills": [{"id": i, "on": on, "found": self.found.get(i)} for i, on in self.skills.items()],
+            "skip": self.skip,
         }
 
     def mark(self, kind: Any, ids: Any, on: Any):
+        if kind == "skip" and isinstance(ids, list):
+            ids = [i for i in ids if isinstance(i, str)]
+            self.skip = [m for m in self.skip if m not in ids] + (ids if on else [])
+            return
         goals, known = (self.gear, self.planner.recipes.keys() & self.planner.gear.keys()) if kind == "gear" else (self.skills, self.planner.skills)
         if kind not in ("gear", "skills") or not isinstance(ids, list):
             return
@@ -156,4 +164,8 @@ class Goals:
                     "arc": found[0] if found else None,
                 }
             )
-        return {"gear": pieces, "skills": skills, "synced": synced}
+        now, hunts = [], []
+        if synced:  # with old amounts it would send you to trade or hunt for nothing
+            now, after = craft_now(self.planner, list(self.gear), stock)
+            hunts = next_hunts(self.planner, list(self.gear), after, set(self.skip))
+        return {"gear": pieces, "skills": skills, "synced": synced, "now": now, "hunts": hunts, "skipped": self.skip}
