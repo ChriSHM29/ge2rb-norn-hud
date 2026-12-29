@@ -39,6 +39,7 @@ def main():
     missions = json.loads((DATA_DIR / "missions.json").read_text(encoding="utf-8"))
     aragami = json.loads((DATA_DIR / "aragami.json").read_text(encoding="utf-8"))
     blood_arts = json.loads((DATA_DIR / "bloodArts.json").read_text(encoding="utf-8"))
+    advice = json.loads((DATA_DIR / "bloodArtAdvice.json").read_text(encoding="utf-8"))
     ar_by_id = {a["id"]: a for a in aragami}
     ba_by_id = {b["id"]: b for b in blood_arts}
 
@@ -85,7 +86,7 @@ def main():
         ("Long Blade", "Blast", "Tail"),
         ("Charge Spear", "Sniper", "Torso"),
     ]:
-        brief = compute_overlay_briefing([vajra], blade, gun, ba_by_id)
+        brief = compute_overlay_briefing([vajra], blade, gun, ba_by_id, blood_art_advice=advice)
         g = brief["targetGuides"][0]["guide"]
         top_blade = g["bladeHits"][0]
         top_gun = g["gunHits"][0]

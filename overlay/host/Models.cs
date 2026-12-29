@@ -425,6 +425,7 @@ public sealed class RecommendedArt
     public string Name { get; set; } = "";
     public string Role { get; set; } = "";
     public string Reason { get; set; } = "";
+    public string Unlock { get; set; } = "";
 }
 
 public sealed class HitSpot
@@ -447,6 +448,7 @@ public sealed class BriefingTarget
     public List<HitSpot> BladeHits { get; set; } = new();
     public List<HitSpot> BladeAvoid { get; set; } = new();
     public List<HitSpot> GunHits { get; set; } = new();
+    public string Note { get; set; } = "";
     public List<string> Bonds { get; set; } = new();
 }
 

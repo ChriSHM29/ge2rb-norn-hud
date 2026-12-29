@@ -4,6 +4,7 @@ Computes exact per-part "WHERE TO HIT" recommendations tailored to the player's
 equipped Blade (Short / Long / Buster / Hammer / Spear / Scythe) and Gun (Sniper / Assault / Blast / Shotgun),
 alongside optimal elements, incoming threats, breakable bonds, and weapon-matched Blood Arts.
 """
+import re
 from typing import Optional
 
 BLADE_PROFILES = {
@@ -23,6 +24,7 @@ GUN_PROFILES = {
 }
 
 COMBAT_ELEMENTS = ["Blaze", "Freeze", "Spark", "Divine"]
+TYPE_LABEL = {"Sunder": "Slash", "Crush": "Crush", "Pierce": "Pierce"}
 SIZE_PRIORITY = {"Large": 4, "God Arc Soldier": 3, "Medium": 2, "Small": 1}
 
 
@@ -36,8 +38,8 @@ def get_flagship_target(targets: list[dict]) -> Optional[dict]:
     return sorted(
         targets,
         key=lambda a: (
-            1 if ("Deusphage" in a.get("tags", []) or "Psion" in a.get("tags", [])) else 0,
             SIZE_PRIORITY.get(a.get("size", ""), 0),
+            1 if ("Deusphage" in a.get("tags", []) or "Psion" in a.get("tags", [])) else 0,
             a.get("minRank") or 0,
         ),
         reverse=True,
@@ -82,184 +84,257 @@ def pick_hitzone_state(aragami: dict, desired_state: str = "Normal") -> Optional
     return states[0]
 
 
+# What a part name is about, most specific first. The live game, the wikis and the tables name parts differently.
+PART_NOUNS = [
+    ("pod", r"missile|pod"),
+    ("exhaust", r"exhaust"),
+    ("hammer", r"hammer"),
+    ("cape", r"cape|cloak|mantle"),
+    ("cloth", r"cloth|plum"),
+    ("skirt", r"skirt"),
+    ("halo", r"halo|moon"),
+    ("hair", r"hair"),
+    ("armguard", r"gauntlet|wrist|arm armor|arm guard"),
+    ("shield", r"shield"),
+    ("frontarmor", r"front armor|breastplate|chest|thorax"),
+    ("shoulder", r"shoulder|pauldron|spaulder"),
+    ("booster", r"booster"),
+    ("turbine", r"turbine"),
+    ("cannon", r"cannon|turret"),
+    ("scale", r"scale"),
+    ("pipe", r"pipe"),
+    ("backfin", r"back fin|dorsal"),
+    ("tailfin", r"tail fin"),
+    ("armfin", r"arm fin"),
+    ("tentacle", r"tentacle"),
+    ("statue", r"goddess|statue"),
+    ("needle", r"needle|stinger|blade"),
+    ("claw", r"claw|talon"),
+    ("wing", r"wing"),
+    ("jelly", r"jelly"),
+    ("horn", r"horn"),
+    ("eye", r"eye"),
+    ("mouth", r"mouth|fang|teeth"),
+    ("snout", r"snout|nose"),
+    ("godarc", r"god arc"),
+    ("spine", r"spine"),
+    ("tail", r"tail"),
+    ("leg", r"\blegs?\b|\bfoot\b|\bfeet\b"),
+    ("fist", r"fist"),
+    ("arm", r"\barms?\b"),
+    ("head", r"head|face|helm"),
+    ("torso", r"torso|body|abdomen"),
+    ("back", r"back"),
+]
+PART_SIDES = [("front", r"front"), ("hind", r"hind|rear"), ("right", r"right"), ("left", r"left")]
+
+
+def part_key(name: str) -> tuple[str, set[str]]:
+    low = name.lower()
+    noun = next((n for n, rx in PART_NOUNS if re.search(rx, low)), low)
+    return noun, {s for s, rx in PART_SIDES if re.search(rx, low)}
+
+
+def bare_part(name: str) -> str:
+    return name.replace("(Unbound)", "").strip()
+
+
+def broken_parts(table: dict, bonds: list[dict]) -> set[str]:
+    """
+    Parts of a hitzone table whose bond is broken right now. `bonds` are the live ones, all of them, with the
+    names the game shows; a bond that fits no part is left out, so its part keeps the intact numbers.
+    """
+    parts = [bare_part(p["part"]) for p in table["parts"] if "(unbound)" in p["part"].lower()]
+    pairs, loose = [], []
+    for bond in bonds:
+        noun, sides = part_key(bond.get("label") or "")
+        same = [p for p in parts if part_key(p)[0] == noun]
+        exact = [p for p in same if part_key(p)[1] == sides]
+        found = exact or [p for p in same if part_key(p)[1] <= sides or sides <= part_key(p)[1]]
+        pairs += [(p, bond) for p in found]
+        if not found:
+            loose.append(bond)
+    named = {p for p, _ in pairs}
+    left = [p for p in parts if p not in named]
+    for bond in list(loose):  # "Right Arm" and "Right Arm Blade"
+        sides = part_key(bond.get("label") or "")[1]
+        same = [p for p in left if sides and part_key(p)[1] == sides]
+        if len(same) == 1:
+            pairs.append((same[0], bond))
+            left.remove(same[0])
+            loose.remove(bond)
+    if len(left) == 1 and len(loose) == 1:  # the only two without a partner belong together
+        pairs.append((left[0], loose[0]))
+    return {p for p, bond in pairs if bond.get("broken")}
+
+
+def live_hitzones(aragami: dict, enraged: bool, bonds: list[dict]) -> Optional[dict]:
+    """Table for an Aragami in combat: the broken numbers only for the parts that really are broken."""
+    base = pick_hitzone_state(aragami, "Enraged" if enraged else "Normal")
+    if not base:
+        return None
+    broken = broken_parts(base, bonds)
+    if not broken:
+        return base
+    opened = pick_hitzone_state(aragami, "Unbound-Enraged" if enraged else "Unbound")
+    if "unb" not in opened["state"].lower():
+        return base
+    rows = {bare_part(p["part"]): p for p in opened["parts"]}
+    return {
+        "state": opened["state"],
+        "parts": [rows.get(bare_part(p["part"]), p) if bare_part(p["part"]) in broken else p for p in base["parts"]],
+    }
+
+
+def _hit_rows(parts: list[dict], keys: list[tuple[str, str]]) -> list[dict]:
+    """One row per part with the best of the given damage types, strongest part first."""
+    rows = []
+    for p in parts:
+        values = [(p[key], label) for key, label in keys if p.get(key) is not None]
+        if not values:
+            continue
+        pct, label = max(values, key=lambda v: v[0])
+        rows.append(
+            {
+                "part": bare_part(p["part"]),
+                "isBond": "unbound" in p["part"].lower(),
+                "type": label,
+                "dmgPct": pct,
+                "mult": format_mult(pct),
+            }
+        )
+    return sorted(rows, key=lambda r: r["dmgPct"], reverse=True)
+
+
+def _gun_hits(parts: list[dict], gun_prof: dict) -> list[dict]:
+    """
+    Best parts for the usual bullets of the gun. Every gun can fire both damage types, so when the other
+    one does clearly more it takes the second place.
+    """
+    rows = _hit_rows(parts, gun_prof["keys"])
+    hits = [r for r in rows if r["dmgPct"] >= 45][:2] or rows[:1]
+    other = [k for k in GUN_PROFILES["Shotgun"]["keys"] if k not in gun_prof["keys"]]
+    best_other = _hit_rows(parts, other)[:1]
+    if hits and best_other and best_other[0]["dmgPct"] >= hits[0]["dmgPct"] + 15:
+        hits = hits[:1] + best_other
+    return hits
+
+
 def compute_weapon_hit_guide(
     aragami: dict,
     blade_name: str,
     gun_name: str,
     state_mode: str = "Normal",
+    bonds: Optional[list[dict]] = None,
+    blade_types: Optional[list[str]] = None,
 ) -> dict:
     """
     Returns exact WHERE TO HIT (blade_hits, blade_avoid, gun_hits) for a specific Aragami
-    given the player's currently equipped Blade and Gun.
+    given the player's currently equipped Blade and Gun. `bonds` are its live bonds while in combat;
+    `blade_types` are the damage types of the equipped blade, which a few blades have different from their class.
     """
     blade_prof = BLADE_PROFILES.get(blade_name, BLADE_PROFILES["Short Blade"])
     gun_prof = GUN_PROFILES.get(gun_name, GUN_PROFILES["Sniper"])
+    types = blade_types or blade_prof["types"]
 
-    hz_state = pick_hitzone_state(aragami, state_mode)
+    if bonds is None:
+        hz_state = pick_hitzone_state(aragami, state_mode)
+    else:
+        hz_state = live_hitzones(aragami, "enr" in state_mode.lower(), bonds)
     if hz_state and hz_state.get("parts"):
-        blade_rows = []
-        gun_rows = []
-
-        for p in hz_state["parts"]:
-            clean_part = p["part"].replace("(Unbound)", "").strip()
-            is_bond = "unbound" in p["part"].lower()
-
-            # Best blade value across this weapon's physical types
-            best_b_val = None
-            best_b_label = ""
-            for key, lbl in blade_prof["keys"]:
-                v = p.get(key)
-                if v is not None and (best_b_val is None or v > best_b_val):
-                    best_b_val = v
-                    best_b_label = lbl
-            if best_b_val is not None:
-                blade_rows.append(
-                    {
-                        "part": clean_part,
-                        "isBond": is_bond,
-                        "type": best_b_label,
-                        "dmgPct": best_b_val,
-                        "mult": format_mult(best_b_val),
-                    }
-                )
-
-            # Best gun value across this gun's physical types
-            best_g_val = None
-            best_g_label = ""
-            for key, lbl in gun_prof["keys"]:
-                v = p.get(key)
-                if v is not None and (best_g_val is None or v > best_g_val):
-                    best_g_val = v
-                    best_g_label = lbl
-            if best_g_val is not None:
-                gun_rows.append(
-                    {
-                        "part": clean_part,
-                        "isBond": is_bond,
-                        "type": best_g_label,
-                        "dmgPct": best_g_val,
-                        "mult": format_mult(best_g_val),
-                    }
-                )
-
-        blade_rows.sort(key=lambda x: x["dmgPct"], reverse=True)
-        gun_rows.sort(key=lambda x: x["dmgPct"], reverse=True)
-
-        blade_hits = [r for r in blade_rows if r["dmgPct"] >= 45][:3]
-        if not blade_hits and blade_rows:
-            blade_hits = blade_rows[:2]
-
-        blade_avoid = [r for r in reversed(blade_rows) if r["dmgPct"] <= 20][:2]
-        gun_hits = [r for r in gun_rows if r["dmgPct"] >= 45][:2]
-        if not gun_hits and gun_rows:
-            gun_hits = gun_rows[:1]
-
+        blade_rows = _hit_rows(hz_state["parts"], [(f"blade{t}", TYPE_LABEL[t]) for t in types])
+        blade_hits = [r for r in blade_rows if r["dmgPct"] >= 45][:3] or blade_rows[:2]
         return {
             "hasNumeric": True,
             "stateUsed": hz_state["state"],
             "availableStates": [s["state"] for s in aragami.get("hitzoneStates", [])],
             "bladeHits": blade_hits,
-            "bladeAvoid": blade_avoid,
-            "gunHits": gun_hits,
+            "bladeAvoid": [r for r in reversed(blade_rows) if r["dmgPct"] <= 20][:2],
+            "gunHits": _gun_hits(hz_state["parts"], gun_prof),
             "weaponMatchGood": bool(blade_hits and blade_hits[0]["dmgPct"] >= 55),
+            "note": "",
         }
 
-    # Qualitative fallback for the 33 Aragami without datamined numeric tables
-    qual_hits = []
+    # Fallback for the few Aragami nobody has measured: only parts known to be weak to what this blade does
+    qual_hits, others = [], []
     for wp in aragami.get("weakpoints", []):
-        matching = [t for t in wp.get("types", []) if t in blade_prof["types"]]
+        matching = [t for t in types if t in wp.get("types", [])]
         if matching:
-            lbl = "Slash" if matching[0] == "Sunder" else matching[0]
-            qual_hits.append({"part": wp["part"], "isBond": False, "type": lbl, "dmgPct": None, "mult": "Weak"})
-    if not qual_hits:
-        for wp in aragami.get("weakpoints", [])[:2]:
-            t0 = wp["types"][0] if wp.get("types") else "Physical"
-            lbl = "Slash" if t0 == "Sunder" else t0
-            qual_hits.append({"part": wp["part"], "isBond": False, "type": lbl, "dmgPct": None, "mult": "Alt"})
-
+            qual_hits.append({"part": wp["part"], "isBond": False, "type": TYPE_LABEL[matching[0]], "dmgPct": None, "mult": "Weak"})
+        elif wp.get("types"):
+            others.append(f"{wp['part']} is weak to {' and '.join(TYPE_LABEL[t] for t in wp['types'])}")
     return {
         "hasNumeric": False,
-        "stateUsed": "Qualitative",
+        "stateUsed": "Not measured",
         "availableStates": [],
         "bladeHits": qual_hits[:3],
         "bladeAvoid": [],
         "gunHits": [],
-        "weaponMatchGood": any(r["mult"] == "Weak" for r in qual_hits),
+        "weaponMatchGood": bool(qual_hits),
+        "note": "" if qual_hits else (f"{others[0]}; no data for your blade" if others else "No damage data yet"),
     }
 
 
-WEAPON_BLOOD_ARTS = {
-    "Short Blade": [
-        ("short-blade-astral-dive", "Anti-Air Dive", ["winged", "drone", "turret"]),
-        ("short-blade-killer-bee-stab", "Agile Thrust", ["lupine", "dragon", "humanoid", "avian"]),
-        ("short-blade-raider-stab", "Survival Sustain", ["survival"]),
-        ("short-blade-windcutter-barrage", "Wave Clear", ["horde", "beast"]),
-        ("short-blade-piercing-ray", "Extended Reach", []),
-    ],
-    "Long Blade": [
-        ("long-blade-aerial-caliber", "Anti-Air Slash", ["winged", "drone", "turret"]),
-        ("long-blade-vampiric-blade", "Survival Sustain", ["survival"]),
-        ("long-blade-falling-petal", "Boss Burst", ["serpent", "tank", "scorpion"]),
-        ("long-blade-arc-caliber", "Weakpoint Crit", []),
-    ],
-    "Buster Blade": [
-        ("buster-blade-cc-breaker", "Armor Break", ["tank", "scorpion", "simian", "croco"]),
-        ("buster-blade-rage-counter", "Parry Counter", ["lupine", "dragon"]),
-        ("buster-blade-cc-the-end", "Boss Finisher", ["serpent"]),
-        ("buster-blade-crush-wave", "AoE Shockwave", ["horde", "survival"]),
-        ("buster-blade-cc-divider", "High-Reach Wave", ["winged"]),
-    ],
-    "Boost Hammer": [
-        ("boost-hammer-angel-beat", "Survival Sustain", ["survival"]),
-        ("boost-hammer-prominence", "High-Reach Crush", ["winged", "serpent"]),
-        ("boost-hammer-final-blow", "Crush Burst", ["tank", "scorpion", "simian"]),
-        ("boost-hammer-tenderizer", "Rapid Crush", []),
-    ],
-    "Charge Spear": [
-        ("charge-spear-comet-strike", "Anti-Air Pierce", ["winged", "drone"]),
-        ("charge-spear-crimson-glide", "Pierce Rush", ["lupine", "dragon", "tank", "scorpion"]),
-        ("charge-spear-pain-stinger", "Weakpoint Crit", []),
-    ],
-    "Variant Scythe": [
-        ("variant-scythe-harvest-fang", "Survival Sustain", ["survival"]),
-        ("variant-scythe-savage-bite", "Extended Reach", ["winged", "horde", "serpent"]),
-        ("variant-scythe-will-o-wisp-cutter", "Elemental Amp", ["elemental"]),
-        ("variant-scythe-execution", "Slash Finisher", []),
-    ],
-}
+LOW_PART = re.compile(r"\b(legs?|feet|claws?)\b", re.I)
 
 
-BLOOD_ART_REASONS = {
-    "short-blade-astral-dive": lambda n, _e: f"Charged aerial dive locks onto {n}'s high weakpoints with fast recovery.",
-    "short-blade-killer-bee-stab": lambda n, _e: f"Backstep-lunge precision thrust dodges {n}'s counterattacks cleanly.",
-    "short-blade-raider-stab": lambda _n, _e: "Heals HP on pierce lunges — reduces healing item drain in Survival missions.",
-    "short-blade-windcutter-barrage": lambda _n, _e: "Rapid slicing Oracle waves sweep packs of small and medium Aragami.",
-    "short-blade-piercing-ray": lambda n, _e: f"Extended Oracle thrust reaches {n}'s weakpoints safely.",
-    "long-blade-aerial-caliber": lambda n, _e: f"Midair Oracle blades keep consistent Slash pressure on flying {n}.",
-    "long-blade-vampiric-blade": lambda _n, _e: "Drains HP on combo finishers to stay healthy through long Survival phases.",
-    "long-blade-falling-petal": lambda n, _e: f"Charged Zero Stance finisher punishes {n}'s stagger and down states.",
-    "long-blade-arc-caliber": lambda n, _e: f"Extra critical multiplier rewards targeting {n}'s Slash weakpoints.",
-    "buster-blade-cc-breaker": lambda n, _e: f"Ignores heavy defense — melts {n}'s armor and hard bond parts.",
-    "buster-blade-rage-counter": lambda n, _e: f"Turns {n}'s aggressive rush charges into massive counter-crush openings.",
-    "buster-blade-cc-the-end": lambda n, _e: f"Maximum Burst-3 Charge Crush deletes {n} during staggered windows.",
-    "buster-blade-crush-wave": lambda _n, _e: "Oracle waves extend Crush range to control clustered Aragami safely.",
-    "buster-blade-cc-divider": lambda n, _e: f"High-reach Oracle wave cleaves {n}'s elevated weakpoints cleanly.",
-    "boost-hammer-angel-beat": lambda _n, _e: "Restores HP & stamina on hit — keeps you going across multi-phase Survival waves.",
-    "boost-hammer-prominence": lambda n, _e: f"Upward Boost Impact reaches {n}'s elevated head and floating core.",
-    "boost-hammer-final-blow": lambda n, _e: f"High-multiplier Boost Impact shatters {n}'s Crush weakpoints quickly.",
-    "boost-hammer-tenderizer": lambda n, _e: f"Accelerated Boost Rush punishes {n}'s exposed head and bonds.",
-    "charge-spear-comet-strike": lambda n, _e: f"Aerial Charge Glide intercepts {n} midair and hits high floating weakpoints.",
-    "charge-spear-crimson-glide": lambda n, _e: f"Multi-hit Charge Glide shreds {n}'s Pierce-vulnerable weakpoints.",
-    "charge-spear-pain-stinger": lambda n, _e: f"Boosted critical thrust maximizes damage on {n}'s exposed core/head.",
-    "variant-scythe-harvest-fang": lambda _n, _e: "Recovers HP on Cleave Fang hits — ideal durability for endurance missions.",
-    "variant-scythe-savage-bite": lambda n, _e: f"Long-range Extend Bite slashes {n} safely outside close-range hazards.",
-    "variant-scythe-will-o-wisp-cutter": lambda n, e: (
-        f"Amplifies {e} elemental damage — huge synergy against {n}'s {e} weakness."
-        if e
-        else f"Amplifies elemental weakness output across {n}'s vulnerable parts."
-    ),
-    "variant-scythe-execution": lambda n, _e: f"Huge Slash multiplier bursts down {n} whenever a weakpoint opens.",
-}
+def pick_blood_art(
+    advice: dict,
+    blood_arts_by_id: dict[str, dict],
+    blade_name: str,
+    targets: list[dict],
+    is_survival: bool = False,
+    blade_types: Optional[list[str]] = None,
+    blade_elements: Optional[list[str]] = None,
+) -> Optional[dict]:
+    """
+    Blood Art for the main target of the mission: the first rule of bloodArtAdvice.json that fits.
+    It looks at the intact Aragami, because Blood Arts are chosen in the lobby.
+    """
+    main = get_flagship_target(targets)
+    rules = advice.get("blades", {}).get(blade_name, [])
+    if not main or not rules:
+        return None
+    guide = compute_weapon_hit_guide(main, blade_name, "", "Normal", blade_types=blade_types)
+    top = guide["bladeHits"][0] if guide["bladeHits"] else {}
+    pct = top.get("dmgPct")
+    big = main.get("size") in ("Large", "God Arc Soldier")
+    flying = main["id"] in advice["flying"]
+    facts = {
+        "survival": is_survival,
+        "crowd": len(targets) >= 3 and not big,
+        "flying": flying,
+        "tall": flying or main["id"] in advice["tall"],
+        "large": big,
+        "low": pct is not None and pct >= 50 and bool(LOW_PART.search(top["part"])),
+        "resisted": any(e in main.get("resistances", []) for e in blade_elements or []),
+        "type": top.get("type"),
+    }
+
+    def fits(when: dict) -> bool:
+        for key, want in when.items():
+            if key == "minHit":
+                ok = pct is not None and pct >= want
+            elif key == "maxHit":
+                ok = pct is not None and pct <= want
+            else:
+                ok = facts[key] == want
+            if not ok:
+                return False
+        return True
+
+    rule = next(r for r in rules if fits(r["when"]) and r["art"] in blood_arts_by_id)
+    art = blood_arts_by_id[rule["art"]]
+    first = art["ranks"][0]["rank"] if art.get("ranks") else "I"
+    until = blood_arts_by_id.get(rule.get("until", ""))
+    unlock = "" if first == "I" else f"Starts at rank {first}" + (f". Until then: {until['name']}" if until else "")
+    return {
+        "art": art,
+        "role": rule["role"],
+        "reason": rule["why"].replace("{target}", main["name"]).replace("{part}", top.get("part") or "its weak point"),
+        "unlock": unlock,
+        "target": main["name"],
+    }
 
 
 def _resolve_local_image(public_dir, rel_url: Optional[str]) -> str:
@@ -282,6 +357,7 @@ def build_native_briefing(
     equipped: dict,
     field: dict,
     public_dir=None,
+    blood_art_advice: Optional[dict] = None,
 ) -> dict:
     """
     Computes the complete, UI-ready tactical briefing payload for the lightweight Native WPF HUD.
@@ -327,6 +403,10 @@ def build_native_briefing(
     num = mission.get("number")
     title = f"{num}. {mission['name']}" if num else mission["name"]
 
+    # What the equipped blade really does, when the live gear is the one shown
+    synced = bool(auto_equip and equipped.get("synced") and equipped.get("bladeClass") == blade_name)
+    blade_types = (equipped.get("bladeTypes") or None) if synced else None
+
     # Base briefing from full mission targets
     all_mission_targets = [aragami_by_id[aid] for aid in (mission.get("targetIds") or []) if aid in aragami_by_id]
     base = compute_overlay_briefing(
@@ -336,6 +416,9 @@ def build_native_briefing(
         blood_arts_by_id,
         is_survival=is_survival,
         state_mode=state_mode,
+        blood_art_advice=blood_art_advice,
+        blade_types=blade_types,
+        blade_elements=equipped.get("bladeElements") if synced else None,
     )
 
     flagship_obj = static_targets[0] if (surv_phase > 0 and static_targets) else base.get("flagship")
@@ -375,20 +458,10 @@ def build_native_briefing(
             if resisted_by:
                 resisted_alerts.append({"element": el, "slots": slots, "resistedBy": resisted_by[:2]})
 
-    # Recommended Blood Art with tailored reason
-    rec_art_payload = None
     rec_art = base.get("recommendedArt")
-    if rec_art and rec_art.get("art"):
-        art = rec_art["art"]
-        f_name = flagship_obj["name"] if flagship_obj else (static_targets[0]["name"] if static_targets else "target")
-        best_el = base["bestElements"][0]["element"] if base["bestElements"] else None
-        reason_fn = BLOOD_ART_REASONS.get(art["id"])
-        reason = reason_fn(f_name, best_el) if reason_fn else f"Tailored for {blade_name} against {f_name}."
-        rec_art_payload = {
-            "name": art["name"],
-            "role": rec_art.get("role", ""),
-            "reason": reason,
-        }
+    rec_art_payload = None
+    if rec_art:
+        rec_art_payload = {"name": rec_art["art"]["name"], **{k: rec_art[k] for k in ("role", "reason", "unlock")}}
 
     # Visible target cards (live field enemies vs static lobby targets)
     live_enemies = field.get("enemies") or []
@@ -413,18 +486,20 @@ def build_native_briefing(
             seen[e["name"]] = seen.get(e["name"], 0) + 1
             ar = aragami_by_id.get(e.get("aragamiId") or "")
             enraged = bool(e.get("enraged"))
-            any_broken = bool(e.get("anyBondBroken"))
-            if enraged and any_broken:
-                eff_state = "Unbound-Enraged"
-            elif enraged:
-                eff_state = "Enraged"
-            elif any_broken:
-                eff_state = "Unbound"
-            else:
-                eff_state = "Normal"
-            guide = compute_weapon_hit_guide(ar, blade_name, gun_name, eff_state) if ar else None
+            guide = (
+                compute_weapon_hit_guide(
+                    ar,
+                    blade_name,
+                    gun_name,
+                    "Enraged" if enraged else "Normal",
+                    bonds=e.get("bonds") or [],
+                    blade_types=blade_types,
+                )
+                if ar
+                else None
+            )
             st_used = (guide or {}).get("stateUsed", "Normal")
-            auto_sw = bool(guide and st_used.lower() not in ("normal", "norm", "qualitative"))
+            auto_sw = bool(guide and st_used.lower() not in ("normal", "norm", "not measured"))
             visible_cards.append(
                 {
                     "key": f"live-{e.get('uid')}-{e.get('ptr')}",
@@ -438,6 +513,7 @@ def build_native_briefing(
                     "bladeHits": (guide or {}).get("bladeHits", [])[:3],
                     "bladeAvoid": (guide or {}).get("bladeAvoid", [])[:2],
                     "gunHits": (guide or {}).get("gunHits", [])[:2],
+                    "note": (guide or {}).get("note", ""),
                     "bonds": [],
                 }
             )
@@ -450,7 +526,7 @@ def build_native_briefing(
         )
         hidden_small = (len(static_targets) - len(filtered)) if (has_major and not show_small_enemies) else 0
         for ar in filtered:
-            guide = compute_weapon_hit_guide(ar, blade_name, gun_name, state_mode)
+            guide = compute_weapon_hit_guide(ar, blade_name, gun_name, state_mode, blade_types=blade_types)
             visible_cards.append(
                 {
                     "key": f"static-{ar['id']}",
@@ -464,6 +540,7 @@ def build_native_briefing(
                     "bladeHits": guide.get("bladeHits", [])[:3],
                     "bladeAvoid": guide.get("bladeAvoid", [])[:2],
                     "gunHits": guide.get("gunHits", [])[:2],
+                    "note": guide.get("note", ""),
                     "bonds": ar.get("breakableParts") or [],
                 }
             )
@@ -501,6 +578,9 @@ def compute_overlay_briefing(
     blood_arts_by_id: dict[str, dict],
     is_survival: bool = False,
     state_mode: str = "Normal",
+    blood_art_advice: Optional[dict] = None,
+    blade_types: Optional[list[str]] = None,
+    blade_elements: Optional[list[str]] = None,
 ) -> dict:
     # Optimal elements & incoming threats
     best_elements = []
@@ -518,53 +598,45 @@ def compute_overlay_briefing(
             incoming.append({"element": el, "count": c})
     incoming.sort(key=lambda x: x["count"], reverse=True)
 
-    # Recommended overall physical types
+    # Best damage types overall; on a tie, the ones the main target is weak to go first
+    flagship = get_flagship_target(targets)
+    main_types = flagship.get("physicalWeaknesses", []) if flagship else []
     phys_counts = []
-    for pt, lbl in [("Sunder", "Slash"), ("Crush", "Crush"), ("Pierce", "Pierce")]:
+    for pt, lbl in TYPE_LABEL.items():
         c = sum(1 for a in targets if pt in a.get("physicalWeaknesses", []))
         if c > 0:
             phys_counts.append({"type": pt, "label": lbl, "count": c})
-    phys_counts.sort(key=lambda x: x["count"], reverse=True)
+    phys_counts.sort(key=lambda x: (-x["count"], main_types.index(x["type"]) if x["type"] in main_types else 9))
 
     # Per-target weapon-tailored hit guides (flagship first)
     ordered_targets = sorted(
         targets,
         key=lambda a: (
-            1 if ("Deusphage" in a.get("tags", []) or "Psion" in a.get("tags", [])) else 0,
             SIZE_PRIORITY.get(a.get("size", ""), 0),
+            1 if ("Deusphage" in a.get("tags", []) or "Psion" in a.get("tags", [])) else 0,
         ),
         reverse=True,
     )
     target_guides = [
         {
             "aragami": a,
-            "guide": compute_weapon_hit_guide(a, blade_name, gun_name, state_mode),
+            "guide": compute_weapon_hit_guide(a, blade_name, gun_name, state_mode, blade_types=blade_types),
         }
         for a in ordered_targets
     ]
 
-    # Pick best Blood Art specifically for the player's equipped Blade!
-    archetypes = {a.get("archetype", "") for a in targets}
-    if is_survival:
-        archetypes.add("survival")
-    if len(targets) >= 3:
-        archetypes.add("horde")
-    if best_elements and best_elements[0]["weak"] == len(targets) and best_elements[0]["resist"] == 0:
-        archetypes.add("elemental")
-
-    chosen_art = None
-    for ba_id, role, match_tags in WEAPON_BLOOD_ARTS.get(blade_name, []):
-        if ba_id in blood_arts_by_id:
-            if not match_tags or any(t in archetypes for t in match_tags):
-                chosen_art = {"art": blood_arts_by_id[ba_id], "role": role}
-                break
-    if not chosen_art:
-        fallback_list = WEAPON_BLOOD_ARTS.get(blade_name, [])
-        if fallback_list and fallback_list[-1][0] in blood_arts_by_id:
-            chosen_art = {"art": blood_arts_by_id[fallback_list[-1][0]], "role": fallback_list[-1][1]}
+    chosen_art = pick_blood_art(
+        blood_art_advice or {},
+        blood_arts_by_id,
+        blade_name,
+        targets,
+        is_survival=is_survival,
+        blade_types=blade_types,
+        blade_elements=blade_elements,
+    )
 
     return {
-        "flagship": get_flagship_target(targets),
+        "flagship": flagship,
         "bestElements": best_elements[:3],
         "incoming": incoming,
         "physicalTypes": phys_counts,

@@ -273,6 +273,18 @@ public partial class MainWindow
                     Margin = new Thickness(0, 1, 0, 0),
                 });
             }
+            if (!string.IsNullOrEmpty(b.RecommendedArt.Unlock))
+            {
+                artSp.Children.Add(new NornText
+                {
+                    Text = b.RecommendedArt.Unlock,
+                    FontSize = NornType.Small,
+                    Foreground = NornPalette.Slate200,
+                    GhostOutline = ghostText,
+                    Wrap = true,
+                    Margin = new Thickness(0, 1, 0, 0),
+                });
+            }
             loadoutStack.Children.Add(artSp);
         }
 
@@ -542,6 +554,19 @@ public partial class MainWindow
             }
             gRow.Children.Add(wrap);
             sp.Children.Add(gRow);
+        }
+
+        if (!string.IsNullOrEmpty(t.Note))
+        {
+            sp.Children.Add(new NornText
+            {
+                Text = t.Note,
+                FontSize = NornType.Small,
+                Foreground = NornPalette.Muted(ghostText),
+                GhostOutline = ghostText,
+                Wrap = true,
+                Margin = new Thickness(0, 0, 0, 3),
+            });
         }
 
         if (t.BladeAvoid.Count > 0 || t.Bonds.Count > 0)

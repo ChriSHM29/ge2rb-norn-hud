@@ -1,0 +1,85 @@
+{
+  "flying": [
+    "sariel", "fallen-sariel", "aether", "zeus", "nyx-alpha", "abaddon", "silky",
+    "zygote", "fallen-zygote-blaze", "fallen-zygote-freeze", "fallen-zygote-spark"
+  ],
+  "tall": ["ouroboros", "fallen-ouroboros"],
+  "blades": {
+    "Short Blade": [
+      { "art": "short-blade-raider-stab", "until": "short-blade-windcutter-barrage", "role": "Heals", "when": { "survival": true },
+        "why": "Its finishing stab recovers HP when it hits, so long missions cost fewer healing items." },
+      { "art": "short-blade-hummingbird-dance", "role": "Air combo", "when": { "flying": true },
+        "why": "Keeps you in the air while you slash, where {target} floats." },
+      { "art": "short-blade-windcutter-barrage", "role": "Groups", "when": { "crowd": true },
+        "why": "Normal attacks also send out Oracle blades that reach nearby enemies." },
+      { "art": "short-blade-piercing-ray", "role": "Precise pierce", "when": { "type": "Pierce" },
+        "why": "Adds an Oracle blade that makes thrusts reach further, so {part} is easier to hit." },
+      { "art": "short-blade-windcutter-barrage", "role": "Steady damage", "when": {},
+        "why": "Extra Oracle blades add damage to every normal attack." }
+    ],
+    "Long Blade": [
+      { "art": "long-blade-vampiric-blade", "role": "Heals", "when": { "survival": true },
+        "why": "The 4th Square attack recovers 5 to 15 HP when it hits, depending on its rank." },
+      { "art": "long-blade-aerial-caliber", "role": "Air reach", "when": { "flying": true },
+        "why": "Air Square attacks fire Oracle blades, so you can reach {target} in the air." },
+      { "art": "long-blade-sonic-caliber", "role": "Groups", "when": { "crowd": true },
+        "why": "Square attacks fire Oracle blades that travel far and reach other enemies." },
+      { "art": "long-blade-falling-petal", "role": "Big hit", "when": { "large": true, "minHit": 60 },
+        "why": "A slow charged slash with extreme damage on critical hits. Save it for openings on {part}." },
+      { "art": "long-blade-arc-caliber", "role": "Weak points", "when": { "minHit": 50 },
+        "why": "Does more damage on weak points such as {part}." },
+      { "art": "long-blade-misty-moon", "role": "Steady damage", "when": {},
+        "why": "Adds a second Oracle slash to Square attacks, so it does not depend on a weak point." }
+    ],
+    "Buster Blade": [
+      { "art": "buster-blade-rage-counter", "role": "Guard and counter", "when": { "survival": true },
+        "why": "A blocked hit becomes a very strong counter, so you do damage while you guard." },
+      { "art": "buster-blade-cc-divider", "until": "buster-blade-cc-breaker", "role": "High reach", "when": { "tall": true },
+        "why": "Charge Crush sends out a tall shockwave that reaches the high parts of {target}." },
+      { "art": "buster-blade-cc-horizon", "role": "Groups", "when": { "crowd": true },
+        "why": "Charge Crush becomes a wide horizontal slash that covers more area." },
+      { "art": "buster-blade-cc-boosted", "until": "buster-blade-cc-breaker", "role": "Weak points", "when": { "minHit": 70 },
+        "why": "A second charge level does more damage on weak points such as {part}." },
+      { "art": "buster-blade-cc-breaker", "role": "Ignores defense", "when": {},
+        "why": "Charge Crush ignores the target's defense and charges faster." }
+    ],
+    "Boost Hammer": [
+      { "art": "boost-hammer-angel-beat", "until": "boost-hammer-demon-slug-demon-swing", "role": "Stamina and OP", "when": { "survival": true },
+        "why": "Ground hits recover stamina and extra OP. It does not recover HP." },
+      { "art": "boost-hammer-final-blow", "role": "Hard targets", "when": { "maxHit": 45 },
+        "why": "Stronger Boost Impact. From rank III it ignores part of the defense, and {target} has no soft spot for Crush." },
+      { "art": "boost-hammer-prominence", "role": "Low parts", "when": { "low": true },
+        "why": "Boost Impact swings upward, which makes low parts such as {part} easier to hit." },
+      { "art": "boost-hammer-fatal-flail", "role": "Weak points", "when": { "minHit": 70 },
+        "why": "Boost Rush does more damage on critical hits. Keep it on {part}." },
+      { "art": "boost-hammer-tenderizer", "role": "Steady damage", "when": {},
+        "why": "Boost Rush hits faster and harder." }
+    ],
+    "Charge Spear": [
+      { "art": "charge-spear-comet-strike", "role": "Air combo", "when": { "flying": true },
+        "why": "When the air Charge Glide hits {target}, you can chain several attacks." },
+      { "art": "charge-spear-pain-stinger", "role": "Weak points", "when": { "minHit": 75 },
+        "why": "Triangle attacks do more damage on critical hits. Aim for {part}." },
+      { "art": "charge-spear-crimson-glide", "role": "Large targets", "when": { "large": true },
+        "why": "From rank III the Charge Glide hits several times, which suits large enemies like {target}." },
+      { "art": "charge-spear-pain-stinger", "role": "Weak points", "when": { "minHit": 50 },
+        "why": "Triangle attacks do more damage on critical hits. Aim for {part}." },
+      { "art": "charge-spear-gatling-spike", "role": "Steady damage", "when": {},
+        "why": "Adds Oracle spears to Triangle attacks, so it does not depend on a weak point." }
+    ],
+    "Variant Scythe": [
+      { "art": "variant-scythe-harvest-fang", "role": "Heals", "when": { "survival": true },
+        "why": "Cleave Fang recovers HP when it hits." },
+      { "art": "variant-scythe-will-o-wisp-cutter", "role": "Resisted element", "when": { "resisted": true },
+        "why": "Raises the damage on parts that resist your element, and {target} resists yours." },
+      { "art": "variant-scythe-dead-wielder-death-harvest", "role": "Groups", "when": { "crowd": true },
+        "why": "Round Fang does more damage and hits up to 4 times." },
+      { "art": "variant-scythe-savage-bite", "role": "Long reach", "when": { "flying": true },
+        "why": "Makes Extend Bite stronger, the form that reaches furthest." },
+      { "art": "variant-scythe-mortal-divider-mortal-divide", "role": "Weak points", "when": { "minHit": 50 },
+        "why": "Cleave Fang does more damage on weak points such as {part}, and absorbs more OP." },
+      { "art": "variant-scythe-savage-bite", "role": "Steady damage", "when": {},
+        "why": "Extend Bite does more damage and, from rank III, costs less stamina." }
+    ]
+  }
+}

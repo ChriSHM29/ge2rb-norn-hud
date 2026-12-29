@@ -1,3 +1,4 @@
+import adviceRaw from '../data/bloodArtAdvice.json';
 import { Aragami, BloodArt, ElementType, Mission, PhysicalType, Stage, StageSalvageTier } from '../types';
 
 export interface LoadoutAdvice {
@@ -37,11 +38,11 @@ export function getFlagshipTarget(
   if (!targets.length) return null;
 
   return [...targets].sort((a, b) => {
+    const sizeDiff = (SIZE_PRIORITY[b.size] || 0) - (SIZE_PRIORITY[a.size] || 0);
+    if (sizeDiff !== 0) return sizeDiff;
     const aBoss = a.tags.includes('Deusphage') || a.tags.includes('Psion') ? 1 : 0;
     const bBoss = b.tags.includes('Deusphage') || b.tags.includes('Psion') ? 1 : 0;
     if (bBoss !== aBoss) return bBoss - aBoss;
-    const sizeDiff = (SIZE_PRIORITY[b.size] || 0) - (SIZE_PRIORITY[a.size] || 0);
-    if (sizeDiff !== 0) return sizeDiff;
     return (b.minRank || 0) - (a.minRank || 0);
   })[0];
 }
@@ -68,12 +69,15 @@ export function computeMissionLoadout(mission: Mission, aragamiById: Record<stri
     .filter((x) => x.count > 0)
     .sort((a, b) => b.count - a.count);
 
+  // On a tie, the types the main target is weak to go first
+  const mainTypes = getFlagshipTarget(mission, aragamiById)?.physicalWeaknesses ?? [];
+  const mainOrder = (t: PhysicalType) => (mainTypes.includes(t) ? mainTypes.indexOf(t) : 9);
   const physicalCounts = PHYS_TYPES.map((pt) => ({
     type: pt,
     count: targets.filter((a) => a.physicalWeaknesses.includes(pt)).length,
   }))
     .filter((x) => x.count > 0)
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => b.count - a.count || mainOrder(a.type) - mainOrder(b.type));
 
   return {
     bestElements,
@@ -83,272 +87,92 @@ export function computeMissionLoadout(mission: Mission, aragamiById: Record<stri
   };
 }
 
-interface BloodArtProfile {
-  id: string;
-  physicalType: PhysicalType;
-  roleTag: string;
-  traits: ('armor' | 'air' | 'agile' | 'horde' | 'sustain' | 'elemental' | 'giant' | 'weakpoint')[];
-  reasonFn: (flagshipName: string, bestEl?: ElementType) => string;
+interface BloodArtRule {
+  art: string;
+  until?: string;
+  role: string;
+  why: string;
+  when: {
+    survival?: boolean;
+    crowd?: boolean;
+    flying?: boolean;
+    tall?: boolean;
+    large?: boolean;
+    low?: boolean;
+    resisted?: boolean;
+    type?: string;
+    minHit?: number;
+    maxHit?: number;
+  };
 }
 
-const CURATED_BLOOD_ART_PROFILES: BloodArtProfile[] = [
-  // CRUSH (Buster Blade & Boost Hammer)
-  {
-    id: 'buster-blade-cc-breaker',
-    physicalType: 'Crush',
-    roleTag: 'Armor Break',
-    traits: ['armor', 'giant'],
-    reasonFn: (name) => `Ignores heavy defense — melts ${name}'s armor and hard bond parts.`,
-  },
-  {
-    id: 'boost-hammer-final-blow',
-    physicalType: 'Crush',
-    roleTag: 'Crush Burst',
-    traits: ['armor', 'weakpoint', 'giant'],
-    reasonFn: (name) => `High-multiplier Boost Impact shatters ${name}'s Crush weakpoints quickly.`,
-  },
-  {
-    id: 'boost-hammer-tenderizer',
-    physicalType: 'Crush',
-    roleTag: 'Rapid Crush',
-    traits: ['armor', 'agile', 'weakpoint'],
-    reasonFn: (name) => `Accelerated Boost Rush punishes ${name}'s exposed head and bonds.`,
-  },
-  {
-    id: 'buster-blade-rage-counter',
-    physicalType: 'Crush',
-    roleTag: 'Parry Counter',
-    traits: ['agile'],
-    reasonFn: (name) => `Turns ${name}'s aggressive rush charges into massive counter-crush openings.`,
-  },
-  {
-    id: 'boost-hammer-angel-beat',
-    physicalType: 'Crush',
-    roleTag: 'Survival Sustain',
-    traits: ['sustain', 'horde'],
-    reasonFn: () => 'Restores HP & stamina on hit — keeps you going across multi-phase Survival waves.',
-  },
-  {
-    id: 'buster-blade-crush-wave',
-    physicalType: 'Crush',
-    roleTag: 'AoE Shockwave',
-    traits: ['horde', 'armor'],
-    reasonFn: () => 'Oracle waves extend Crush range to control clustered Aragami safely.',
-  },
-  {
-    id: 'boost-hammer-prominence',
-    physicalType: 'Crush',
-    roleTag: 'High-Reach Crush',
-    traits: ['air', 'giant'],
-    reasonFn: (name) => `Upward Boost Impact reaches ${name}'s elevated head and floating core.`,
-  },
-  {
-    id: 'buster-blade-cc-the-end',
-    physicalType: 'Crush',
-    roleTag: 'Boss Finisher',
-    traits: ['giant'],
-    reasonFn: (name) => `Maximum Burst-3 Charge Crush deletes ${name} during staggered windows.`,
-  },
-
-  // PIERCE (Charge Spear & Short Blade)
-  {
-    id: 'charge-spear-crimson-glide',
-    physicalType: 'Pierce',
-    roleTag: 'Pierce Rush',
-    traits: ['weakpoint', 'agile', 'giant'],
-    reasonFn: (name) => `Multi-hit Charge Glide shreds ${name}'s Pierce-vulnerable weakpoints.`,
-  },
-  {
-    id: 'charge-spear-pain-stinger',
-    physicalType: 'Pierce',
-    roleTag: 'Crit Pierce',
-    traits: ['weakpoint', 'agile'],
-    reasonFn: (name) => `Boosted critical thrust maximizes damage on ${name}'s exposed core/head.`,
-  },
-  {
-    id: 'charge-spear-comet-strike',
-    physicalType: 'Pierce',
-    roleTag: 'Anti-Air Pierce',
-    traits: ['air'],
-    reasonFn: (name) => `Aerial Charge Glide intercepts ${name} midair and hits high floating weakpoints.`,
-  },
-  {
-    id: 'short-blade-astral-dive',
-    physicalType: 'Pierce',
-    roleTag: 'Anti-Air Dive',
-    traits: ['air', 'agile'],
-    reasonFn: (name) => `Charged aerial dive locks onto ${name}'s high weakpoints with fast recovery.`,
-  },
-  {
-    id: 'short-blade-killer-bee-stab',
-    physicalType: 'Pierce',
-    roleTag: 'Agile Thrust',
-    traits: ['agile', 'weakpoint'],
-    reasonFn: (name) => `Backstep-lunge precision thrust dodges ${name}'s counterattacks cleanly.`,
-  },
-  {
-    id: 'short-blade-raider-stab',
-    physicalType: 'Pierce',
-    roleTag: 'HP Sustain',
-    traits: ['sustain'],
-    reasonFn: () => 'Heals HP on pierce lunges — reduces healing item drain in Survival missions.',
-  },
-  {
-    id: 'short-blade-windcutter-barrage',
-    physicalType: 'Sunder',
-    roleTag: 'Wave Clear',
-    traits: ['horde', 'elemental'],
-    reasonFn: () => 'Rapid slicing Oracle waves sweep packs of small and medium Aragami.',
-  },
-
-  // SLASH / SUNDER (Long Blade & Variant Scythe)
-  {
-    id: 'variant-scythe-execution',
-    physicalType: 'Sunder',
-    roleTag: 'Slash Finisher',
-    traits: ['weakpoint', 'giant'],
-    reasonFn: (name) => `Huge Slash multiplier bursts down ${name} whenever a weakpoint opens.`,
-  },
-  {
-    id: 'variant-scythe-will-o-wisp-cutter',
-    physicalType: 'Sunder',
-    roleTag: 'Elemental Amp',
-    traits: ['elemental', 'weakpoint'],
-    reasonFn: (name, el) =>
-      el
-        ? `Amplifies ${el} elemental damage — huge synergy against ${name}'s ${el} weakness.`
-        : `Amplifies elemental weakness output across ${name}'s vulnerable parts.`,
-  },
-  {
-    id: 'long-blade-arc-caliber',
-    physicalType: 'Sunder',
-    roleTag: 'Weakpoint Slash',
-    traits: ['weakpoint', 'agile'],
-    reasonFn: (name) => `Extra critical multiplier rewards targeting ${name}'s Slash weakpoints (tail/limbs).`,
-  },
-  {
-    id: 'long-blade-aerial-caliber',
-    physicalType: 'Sunder',
-    roleTag: 'Anti-Air Slash',
-    traits: ['air'],
-    reasonFn: (name) => `Midair Oracle blades keep consistent Slash pressure on flying ${name}.`,
-  },
-  {
-    id: 'variant-scythe-savage-bite',
-    physicalType: 'Sunder',
-    roleTag: 'Extended Reach',
-    traits: ['horde', 'air', 'giant'],
-    reasonFn: (name) => `Long-range Extend Bite slashes ${name} safely outside close-range hazards.`,
-  },
-  {
-    id: 'variant-scythe-harvest-fang',
-    physicalType: 'Sunder',
-    roleTag: 'Survival Sustain',
-    traits: ['sustain', 'horde'],
-    reasonFn: () => 'Recovers HP on Cleave Fang hits — ideal durability for endurance missions.',
-  },
-  {
-    id: 'long-blade-vampiric-blade',
-    physicalType: 'Sunder',
-    roleTag: 'HP Drain Slash',
-    traits: ['sustain'],
-    reasonFn: () => 'Drains HP on combo finishers to stay healthy through long Survival phases.',
-  },
-  {
-    id: 'long-blade-falling-petal',
-    physicalType: 'Sunder',
-    roleTag: 'Zero Stance Burst',
-    traits: ['giant', 'agile'],
-    reasonFn: (name) => `Charged Zero Stance finisher punishes ${name}'s stagger and down states.`,
-  },
-];
+// Shared with the overlay (overlay/tactical_advisor.py reads the same file the same way)
+const BLOOD_ART_ADVICE = adviceRaw as { flying: string[]; tall: string[]; blades: Record<string, BloodArtRule[]> };
 
 /**
- * Recommends the top 3 real Blood Arts for any GE2RB mission based on target Aragami
- * physical weakpoints (Slash/Crush/Pierce), archetypes (flying, armored, agile, giant),
- * elemental vulnerabilities, and Survival/multi-target structure.
+ * Blood Art for the main target of a mission: the first rule of bloodArtAdvice.json that fits the blade.
+ */
+function pickBloodArt(
+  mission: Mission,
+  blade: Exclude<BladeWeapon, 'All'>,
+  aragamiById: Record<string, Aragami>,
+  baById: Map<string, BloodArt>
+): BloodArtRecommendation | null {
+  const main = getFlagshipTarget(mission, aragamiById);
+  if (!main) return null;
+  const targetCount = mission.targetIds.filter((id) => aragamiById[id]).length;
+  const top = getWeaponHitGuideForAragami(main, blade, 'All').bladeHits[0];
+  const pct = top?.dmgPct ?? null;
+  const big = main.size === 'Large' || main.size === 'God Arc Soldier';
+  const flying = BLOOD_ART_ADVICE.flying.includes(main.id);
+  const facts: Record<string, boolean | string | undefined> = {
+    survival: mission.isSurvival,
+    crowd: targetCount >= 3 && !big,
+    flying,
+    tall: flying || BLOOD_ART_ADVICE.tall.includes(main.id),
+    large: big,
+    low: pct !== null && pct >= 50 && /\b(legs?|feet|claws?)\b/i.test(top.part),
+    resisted: false, // the page does not know the equipped element
+    type: top?.type,
+  };
+  const rule = BLOOD_ART_ADVICE.blades[blade].find(
+    (r) =>
+      baById.has(r.art) &&
+      Object.entries(r.when).every(([key, want]) => {
+        if (key === 'minHit') return pct !== null && pct >= (want as number);
+        if (key === 'maxHit') return pct !== null && pct <= (want as number);
+        return facts[key] === want;
+      })
+  );
+  if (!rule) return null;
+
+  const art = baById.get(rule.art)!;
+  const first = art.ranks[0]?.rank ?? 'I';
+  const until = rule.until ? baById.get(rule.until) : undefined;
+  const unlock = first === 'I' ? '' : ` Starts at rank ${first}${until ? `. Until then: ${until.name}` : ''}.`;
+  return {
+    art,
+    physicalType: top?.type ?? BLADE_WEAPON_MAP[blade].types[0],
+    roleTag: rule.role,
+    reason: rule.why.replace('{target}', main.name).replace('{part}', top?.part ?? 'its weak point') + unlock,
+    score: pct ?? (top ? 1 : 0), // not measured: blades it is weak to go before the rest
+  };
+}
+
+/**
+ * Blood Arts for the three blades that do the most damage to the mission's main target.
  */
 export function recommendBloodArtsForMission(
   mission: Mission,
   aragamiById: Record<string, Aragami>,
   bloodArts: BloodArt[]
 ): BloodArtRecommendation[] {
-  const targets = mission.targetIds.map((id) => aragamiById[id]).filter(Boolean);
-  if (!targets.length || !bloodArts.length) return [];
-
   const baById = new Map(bloodArts.map((b) => [b.id, b]));
-  const loadout = computeMissionLoadout(mission, aragamiById);
-  const flagship = getFlagshipTarget(mission, aragamiById) || targets[0];
-  const bestEl = loadout.bestElements[0]?.element;
-
-  // Detect tactical mission traits from target archetypes & structure
-  const hasAir = targets.some((a) => ['winged', 'drone', 'turret'].includes(a.archetype));
-  const hasArmor = targets.some((a) => ['tank', 'scorpion', 'simian', 'croco'].includes(a.archetype));
-  const hasAgile = targets.some((a) => ['lupine', 'dragon', 'avian', 'humanoid'].includes(a.archetype));
-  const hasGiant = targets.some(
-    (a) =>
-      a.archetype === 'serpent' ||
-      a.tags.includes('Deusphage') ||
-      a.tags.includes('Psion') ||
-      ['ouroboros', 'fallen-ouroboros', 'venus', 'world-closer', 'world-opener', 'crimson-orochi', 'orochi'].includes(
-        a.id
-      )
-  );
-  const isHorde = mission.isSurvival || targets.length >= 3;
-  const hasStrongElementMatch = Boolean(
-    loadout.bestElements[0] &&
-      loadout.bestElements[0].weakCount === targets.length &&
-      loadout.bestElements[0].resistCount === 0
-  );
-
-  // Score physical damage types by mission target counts + flagship priority
-  const physScores: Record<PhysicalType, number> = { Sunder: 0, Crush: 0, Pierce: 0 };
-  for (const pc of loadout.physicalCounts) {
-    physScores[pc.type] += pc.count * 2;
-  }
-  for (const pt of flagship.physicalWeaknesses) {
-    physScores[pt] += 3;
-  }
-
-  const scored: BloodArtRecommendation[] = [];
-  for (const prof of CURATED_BLOOD_ART_PROFILES) {
-    const art = baById.get(prof.id);
-    if (!art) continue;
-
-    let score = physScores[prof.physicalType] || 0;
-    if (hasAir && prof.traits.includes('air')) score += 7;
-    if (hasArmor && prof.traits.includes('armor')) score += 7;
-    if (hasAgile && prof.traits.includes('agile')) score += 5;
-    if (hasGiant && prof.traits.includes('giant')) score += 6;
-    if (isHorde && prof.traits.includes('horde')) score += 4;
-    if (mission.isSurvival && prof.traits.includes('sustain')) score += 7;
-    if (hasStrongElementMatch && prof.traits.includes('elemental')) score += 2.5;
-    if (prof.traits.includes('weakpoint')) score += 2;
-
-    // Deterministic slight tie-breaker by mission seq so variety across similar missions feels natural
-    score += ((mission.seq + prof.id.length) % 3) * 0.25;
-
-    scored.push({
-      art,
-      physicalType: prof.physicalType,
-      roleTag: prof.roleTag,
-      reason: prof.reasonFn(flagship.name, bestEl),
-      score,
-    });
-  }
-
-  scored.sort((a, b) => b.score - a.score);
-
-  // Pick top 3 ensuring distinct weapon classes so player sees diverse loadout options!
-  const picked: BloodArtRecommendation[] = [];
-  const usedWeapons = new Set<string>();
-  for (const item of scored) {
-    if (usedWeapons.has(item.art.weapon)) continue;
-    picked.push(item);
-    usedWeapons.add(item.art.weapon);
-    if (picked.length === 3) break;
-  }
-  return picked;
+  return (Object.keys(BLADE_WEAPON_MAP) as Exclude<BladeWeapon, 'All'>[])
+    .map((blade) => pickBloodArt(mission, blade, aragamiById, baById))
+    .filter((r): r is BloodArtRecommendation => r !== null)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
 }
 
 export interface BestFarmPick {
@@ -610,6 +434,7 @@ export interface WeaponHitGuide {
   bladeAvoid: { part: string; dmgPct: number }[];
   gunHits: TopHitSpot[];
   stateUsed: string;
+  note?: string;
 }
 
 /**
@@ -628,63 +453,7 @@ export function recommendBloodArtForBlade(
     return recommendBloodArtsForMission(mission, aragamiById, bloodArts)[0] || null;
   }
 
-  const baById = new Map(bloodArts.map((b) => [b.id, b]));
-  const loadout = computeMissionLoadout(mission, aragamiById);
-  const flagship = getFlagshipTarget(mission, aragamiById) || targets[0];
-  const bestEl = loadout.bestElements[0]?.element;
-
-  const hasAir = targets.some((a) => ['winged', 'drone', 'turret'].includes(a.archetype));
-  const hasArmor = targets.some((a) => ['tank', 'scorpion', 'simian', 'croco'].includes(a.archetype));
-  const hasAgile = targets.some((a) => ['lupine', 'dragon', 'avian', 'humanoid'].includes(a.archetype));
-  const hasGiant = targets.some(
-    (a) =>
-      a.archetype === 'serpent' ||
-      a.tags.includes('Deusphage') ||
-      a.tags.includes('Psion') ||
-      ['ouroboros', 'fallen-ouroboros', 'venus', 'world-closer', 'world-opener', 'crimson-orochi', 'orochi'].includes(
-        a.id
-      )
-  );
-  const isHorde = mission.isSurvival || targets.length >= 3;
-
-  const bladeProfiles = CURATED_BLOOD_ART_PROFILES.filter((prof) => {
-    const art = baById.get(prof.id);
-    return art && art.weapon === blade;
-  });
-
-  if (!bladeProfiles.length) {
-    const fallbackArt = bloodArts.find((b) => b.weapon === blade);
-    if (!fallbackArt) return null;
-    return {
-      art: fallbackArt,
-      physicalType: BLADE_WEAPON_MAP[blade].types[0],
-      roleTag: fallbackArt.attackSlot || 'Combat Art',
-      reason: `Matched to your equipped ${blade}.`,
-      score: 1,
-    };
-  }
-
-  const scored: BloodArtRecommendation[] = [];
-  for (const prof of bladeProfiles) {
-    const art = baById.get(prof.id)!;
-    let score = 10;
-    if (hasAir && prof.traits.includes('air')) score += 8;
-    if (hasArmor && prof.traits.includes('armor')) score += 8;
-    if (hasAgile && prof.traits.includes('agile')) score += 5;
-    if (hasGiant && prof.traits.includes('giant')) score += 6;
-    if (isHorde && prof.traits.includes('horde')) score += 4;
-    if (mission.isSurvival && prof.traits.includes('sustain')) score += 8;
-    if (prof.traits.includes('weakpoint')) score += 3;
-    scored.push({
-      art,
-      physicalType: prof.physicalType,
-      roleTag: prof.roleTag,
-      reason: prof.reasonFn(flagship.name, bestEl),
-      score,
-    });
-  }
-  scored.sort((a, b) => b.score - a.score);
-  return scored[0] || null;
+  return pickBloodArt(mission, blade, aragamiById, new Map(bloodArts.map((b) => [b.id, b])));
 }
 
 /**
@@ -744,10 +513,8 @@ export function getWeaponHitGuideForAragami(
       const cleanPart = p.part.replace(/\s*\(Unbound\)/i, '').trim();
 
       // Best Blade score for equipped weapon's physical types
-      const bChoices: { type: PhysicalType; val: number | null }[] = [];
-      if (bladeTypes.includes('Sunder')) bChoices.push({ type: 'Sunder', val: p.bladeSunder });
-      if (bladeTypes.includes('Crush')) bChoices.push({ type: 'Crush', val: p.bladeCrush });
-      if (bladeTypes.includes('Pierce')) bChoices.push({ type: 'Pierce', val: p.bladePierce });
+      const bladeValue = { Sunder: p.bladeSunder, Crush: p.bladeCrush, Pierce: p.bladePierce };
+      const bChoices = bladeTypes.map((type) => ({ type, val: bladeValue[type] }));
       bChoices.sort((a, b) => (b.val ?? -1) - (a.val ?? -1));
       if (bChoices[0] && bChoices[0].val !== null) {
         bladeRows.push({
@@ -786,47 +553,54 @@ export function getWeaponHitGuideForAragami(
       .filter((r) => r.dmgPct !== null && r.dmgPct <= 20)
       .slice(0, 2)
       .map((r) => ({ part: r.part, dmgPct: r.dmgPct as number }));
-    const gunHits = gunRows.filter((r) => (r.dmgPct ?? 0) >= 45).slice(0, 2);
+    const goodGun = gunRows.filter((r) => (r.dmgPct ?? 0) >= 45).slice(0, 2);
+    let gunHits = goodGun.length ? goodGun : gunRows.slice(0, 1);
+    // Every gun can fire both damage types: when the other one does clearly more, it takes the second place
+    if (gunHits.length && gunTypes.length === 1) {
+      const type: PhysicalType = gunTypes[0] === 'Crush' ? 'Pierce' : 'Crush';
+      const other = chosenState.parts
+        .map((p) => ({ part: p.part.replace(/\s*\(Unbound\)/i, '').trim(), val: type === 'Crush' ? p.gunCrush : p.gunPierce }))
+        .sort((a, b) => (b.val ?? -1) - (a.val ?? -1))[0];
+      if (other && other.val !== null && other.val >= (gunHits[0].dmgPct ?? 0) + 15) {
+        gunHits = [
+          gunHits[0],
+          { part: other.part, mode: 'Gun', type, dmgPct: other.val, multLabel: formatHitzoneMultiplier(other.val) },
+        ];
+      }
+    }
 
     return {
       bladeHits: bladeHits.length ? bladeHits : bladeRows.slice(0, 2),
       bladeAvoid,
-      gunHits: gun !== 'All' ? (gunHits.length ? gunHits : gunRows.slice(0, 1)) : [],
+      gunHits: gun !== 'All' ? gunHits : [],
       stateUsed: chosenState.state,
     };
   }
 
-  // Qualitative fallback
+  // Not measured: only parts known to be weak to what the equipped weapon does
   const matched = aragami.weakpoints
     .filter((wp) => wp.types.some((t) => bladeTypes.includes(t)))
     .slice(0, 3)
     .map((wp) => ({
       part: wp.part,
       mode: 'Blade' as const,
-      type: wp.types.find((t) => bladeTypes.includes(t)) || wp.types[0] || 'Sunder',
+      type: bladeTypes.find((t) => wp.types.includes(t))!,
       dmgPct: null,
       multLabel: 'Weak',
     }));
 
-  const matchedGun =
-    gun !== 'All'
-      ? aragami.weakpoints
-          .filter((wp) => wp.types.some((t) => gunTypes.includes(t)))
-          .slice(0, 2)
-          .map((wp) => ({
-            part: wp.part,
-            mode: 'Gun' as const,
-            type: wp.types.find((t) => gunTypes.includes(t)) || wp.types[0] || 'Pierce',
-            dmgPct: null,
-            multLabel: 'Weak',
-          }))
-      : [];
-
+  const typeName = (t: PhysicalType) => (t === 'Sunder' ? 'Slash' : t);
+  const other = aragami.weakpoints.find((wp) => wp.types.length > 0);
   return {
-    bladeHits: matched.length ? matched : getTopHitSpotsForAragami(aragami),
+    bladeHits: matched,
     bladeAvoid: [],
-    gunHits: matchedGun,
-    stateUsed: 'Qualitative',
+    gunHits: [],
+    stateUsed: 'Not measured',
+    note: matched.length
+      ? undefined
+      : other
+      ? `${other.part} is weak to ${other.types.map(typeName).join(' and ')}; no data for your blade`
+      : 'No damage data yet',
   };
 }
 

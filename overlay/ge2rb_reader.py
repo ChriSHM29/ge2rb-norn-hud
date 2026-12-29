@@ -877,6 +877,7 @@ class Ge2rbTelemetryReader:
             "bladeClass": None,
             "bladeName": "",
             "bladeElements": [],
+            "bladeTypes": [],
             "gunClass": None,
             "gunName": "",
             "gunElements": [],
@@ -895,22 +896,25 @@ class Ge2rbTelemetryReader:
                 raw_name = self._read_bytes(slot_base + name_off, 48)
                 raw_stats = self._read_bytes(slot_base + name_off + 0x40, 14)
                 if not hdr or not raw_name or not raw_stats:
-                    return None, "", []
+                    return None, "", [], []
                 cat, sub = hdr[0], hdr[1]
                 name = self._extract_cstr(raw_name)
                 if cat != expected_cat:
-                    return None, name, []
-                return sub_map.get(sub), name, weapon_elements(cat, struct.unpack("<7H", raw_stats))
+                    return None, name, [], []
+                stats = struct.unpack("<7H", raw_stats)
+                types = [t for t, v in zip(("Sunder", "Crush", "Pierce"), stats) if v > 0]
+                return sub_map.get(sub), name, weapon_elements(cat, stats), types
 
-            blade_cls, blade_name, blade_elements = read_equip_slot(EQUIP_BLADE_NAME_OFFSET, 0x0E, BLADE_CLASS_BY_SUB)
-            gun_cls, gun_name, gun_elements = read_equip_slot(EQUIP_GUN_NAME_OFFSET, 0x0F, GUN_CLASS_BY_SUB)
-            shield_cls, shield_name, _ = read_equip_slot(EQUIP_SHIELD_NAME_OFFSET, 0x10, SHIELD_CLASS_BY_SUB)
+            blade_cls, blade_name, blade_elements, blade_types = read_equip_slot(EQUIP_BLADE_NAME_OFFSET, 0x0E, BLADE_CLASS_BY_SUB)
+            gun_cls, gun_name, gun_elements, _ = read_equip_slot(EQUIP_GUN_NAME_OFFSET, 0x0F, GUN_CLASS_BY_SUB)
+            shield_cls, shield_name, _, _ = read_equip_slot(EQUIP_SHIELD_NAME_OFFSET, 0x10, SHIELD_CLASS_BY_SUB)
 
             return {
                 "synced": bool(blade_cls or gun_cls),
                 "bladeClass": blade_cls,
                 "bladeName": blade_name,
                 "bladeElements": blade_elements,
+                "bladeTypes": blade_types,
                 "gunClass": gun_cls,
                 "gunName": gun_name,
                 "gunElements": gun_elements,

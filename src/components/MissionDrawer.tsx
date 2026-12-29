@@ -470,9 +470,10 @@ export const MissionDrawer: React.FC<MissionDrawerProps> = ({
                             {/* Weapon-Specific Best Parts to Hit & Avoid Strip */}
                             {(() => {
                               const guide = getWeaponHitGuideForAragami(ar, equippedBlade, equippedGun);
-                              if (!guide.bladeHits.length && !guide.gunHits.length) return null;
+                              if (!guide.bladeHits.length && !guide.gunHits.length && !guide.note) return null;
                               return (
                                 <div className="space-y-1 pt-1.5 border-t border-slate-800/70">
+                                  {guide.note && <p className="text-[11px] text-slate-400">{guide.note}</p>}
                                   {guide.bladeHits.length > 0 && (
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <span className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">

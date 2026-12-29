@@ -598,8 +598,10 @@ const TargetHitzoneRow: React.FC<{
         )}
       </div>
 
+      {guide?.note && <p className="text-[10px] text-slate-400">{guide.note}</p>}
+
       {/* Blade Hits */}
-      {guide && (
+      {guide && guide.bladeHits.length > 0 && (
         <div className="flex items-start gap-2">
           <span className="font-mono-num text-[9px] font-bold text-amber-300/85 w-11 shrink-0 pt-0.5">
             BLADE

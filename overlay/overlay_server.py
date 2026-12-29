@@ -121,6 +121,7 @@ class OverlayBridgeState:
         self.missions = json.loads((DATA_DIR / "missions.json").read_text(encoding="utf-8"))
         self.aragami = json.loads((DATA_DIR / "aragami.json").read_text(encoding="utf-8"))
         self.blood_arts = json.loads((DATA_DIR / "bloodArts.json").read_text(encoding="utf-8"))
+        self.blood_art_advice = json.loads((DATA_DIR / "bloodArtAdvice.json").read_text(encoding="utf-8"))
         self.missions_by_id = {m["id"]: m for m in self.missions}
         self.aragami_by_id = {a["id"]: a for a in self.aragami}
         self.blood_arts_by_id = {b["id"]: b for b in self.blood_arts}
@@ -162,6 +163,7 @@ class OverlayBridgeState:
             "bladeClass": None,
             "bladeName": "",
             "bladeElements": [],
+            "bladeTypes": [],
             "gunClass": None,
             "gunName": "",
             "gunElements": [],
@@ -272,6 +274,7 @@ class OverlayBridgeState:
             equipped=self.equipped,
             field=self.field,
             public_dir=PUBLIC_DIR,
+            blood_art_advice=self.blood_art_advice,
         )
         return {
             "activeMissionId": self.active_mission_id,
@@ -465,6 +468,7 @@ class OverlayBridgeState:
                 "bladeClass": None,
                 "bladeName": "",
                 "bladeElements": [],
+                "bladeTypes": [],
                 "gunClass": None,
                 "gunName": "",
                 "gunElements": [],

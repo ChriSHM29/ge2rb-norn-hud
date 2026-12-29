@@ -43,7 +43,7 @@
     "weapon": "Short Blade",
     "damageStyle": "Sunder / Pierce",
     "attackSlot": "Attack 1",
-    "name": "Voicutter Barrage",
+    "name": "Voidcutter Barrage",
     "jpName": "空断ちの陣",
     "description": "This Blood Art was added in GE2RB. It's the same as Windslash Formation but this Blood Art's power rise more when it hits an Aragami's weakness with an elemental weapon.",
     "ranks": [
@@ -572,7 +572,7 @@
     "weapon": "Short Blade",
     "damageStyle": "Sunder / Pierce",
     "attackSlot": "Air Attack 2",
-    "name": "God's Stitch",
+    "name": "Gods' Stitch",
     "jpName": "神縫い",
     "description": "Change the normal attack to a downthrust. Blue circles appear when you hit a weak spot.",
     "ranks": [
@@ -650,7 +650,7 @@
     "weapon": "Short Blade",
     "damageStyle": "Sunder / Pierce",
     "attackSlot": "Rising Edge",
-    "name": "Rising Fa​ng",
+    "name": "Rising Fang",
     "jpName": "ライジングファング",
     "description": "Creates oracle blades when using Rising Edge. Oracle blade hit 3 times from Rank III onwards.",
     "ranks": [
@@ -1072,7 +1072,7 @@
     "weapon": "Long Blade",
     "damageStyle": "Sunder",
     "attackSlot": "Attack",
-    "name": "Secret Sword: Rising Dragon",
+    "name": "Rising Dragon",
     "jpName": "秘剣・昇り飛竜",
     "description": "Changes Triangle Attack into a short forward step. Can be used up to three times, on the fourth press of the button, an upward slash with a short charging time will occur. As this does not consume stamina at all, it's very useful in dodging and repositioning. However the attack will only occur after the 3rd step, making this not as useful when going all out to attack a stationary enemy. Works very well with Selfless State skill (damage increased by 20% when stamina is below 25).",
     "ranks": [
@@ -1505,7 +1505,7 @@
     "weapon": "Long Blade",
     "damageStyle": "Sunder",
     "attackSlot": "Impulse Edge 1",
-    "name": "IE Type0: Slash",
+    "name": "IE Mk0: Slash",
     "jpName": "【IE零式・斬】",
     "description": "Changes the standard IE to Slash Type. Can be only activated 3 minutes into the mission (in Rage Burst, the first 3 minutes lock has been removed), and consumes 100 OP upon use. The skill will summon a oracle orb and slash it upward. Cannot be cancelled into anything else during the charging animation. If interrupted when the oracle orb has been summoned, the oracle orb stay there for a few seconds and will explode with contact.",
     "ranks": [
@@ -1665,7 +1665,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Attacks",
-    "name": "Crush Wave",
+    "name": "Crash Wave",
     "jpName": "クラックウェーブ",
     "description": "Creates Oracle waves during □ attacks. Waves increase in size according to levels. No change from the standard attack pattern. Players reported that the waves extend slightly further than the sword's length and have seperate hitboxes.",
     "ranks": [
@@ -1704,7 +1704,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Attacks",
-    "name": "Alder Swing",
+    "name": "Ardha Swing",
     "jpName": "アルダースイング",
     "description": "The power of the normal attack is significantly increased when the attribute effect occurs., <nowiki> </nowiki>As BA level of increases, also damage rise magnification becomes higher as the attributes ◎ often., Although without attribute inferior power even without BA, power than Riot swing under the same conditions if Rarere caused the attribute effect is high. (GE2RB Only) [needs translation check]",
     "ranks": [
@@ -1743,7 +1743,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Attack 1",
-    "name": "Benkei* Killer",
+    "name": "Achilles Slayer",
     "jpName": "弁慶殺し",
     "description": "Does increased damage when hitting weak point. Damage is increased on Archellis Killer III and above. No change from the standard attack pattern.",
     "ranks": [
@@ -1782,7 +1782,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Attack 1",
-    "name": "Steel Splitter",
+    "name": "Valiant Cleave",
     "jpName": "一刀剛断",
     "description": "Grants superarmor on the third hit of attack. Damage is increased on Steel Splitter III and above. Third hit of attack does not jump forward anymore, allowing to hit downed enemies with ease.",
     "ranks": [
@@ -1860,7 +1860,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Air Attack [空中△ボタン攻撃]",
-    "name": "Gale Dash",
+    "name": "Gale Surge",
     "jpName": "",
     "description": "Air attack into a slap onto the ground, causing shockwaves. Capable of hitting multiple targets. Does a small backstep after the slam, which can be chained into a Parry or Step cancelled.",
     "ranks": [
@@ -1899,7 +1899,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Air Attack [空中△ボタン攻撃]",
-    "name": "Helm Splitter",
+    "name": "Skull Crusher",
     "jpName": "脳天破壊斬り",
     "description": "Using air attack will charge your sword in midair before slamming down. Does a small backstep after the slam, can be chained into a Parry or Step cancelled. Can be also jump cancelled, allowing an infinite loop.",
     "ranks": [
@@ -1938,7 +1938,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Charge Crush 1",
-    "name": "CC • Breaker",
+    "name": "CC Breaker",
     "jpName": "CC・ブレイカー",
     "description": "Increase attack power, ignore target defense (weak and green attack become red), and shorter charge time.",
     "ranks": [
@@ -1977,7 +1977,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Charge Crush 1",
-    "name": "CC • Boosted",
+    "name": "CC Boosted",
     "jpName": "CC・ブーステッド",
     "description": "Allows a second level of Charge Crush (1st level = red, 2nd level = light purple). Does more damage when hitting weak points. CC.Boosted III gives superarmor while charging, making it much easier to get off your second charge.",
     "ranks": [
@@ -2009,7 +2009,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Charge Crush 1",
-    "name": "CC • The End",
+    "name": "CC Finisher",
     "jpName": "CC・ジ・エンド",
     "description": "Can be only used in Burst Link level 3. Consumes about 75 stamina, and can be charged into second level like CC.Boosted. Not being able to use repeatedly makes it unreliable.",
     "ranks": [
@@ -2027,7 +2027,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Charge Crush 2",
-    "name": "CC • Destruct",
+    "name": "CC Destruct",
     "jpName": "CC・デストラクト",
     "description": "Small spikes appears from the ground on the point of impact of Charge Crush, dealing additional damage. CC.Destruct II creates pillars of light, while III has additional explosions. Very easy to train as the spikes and the pillars of light hit multiple times.",
     "ranks": [
@@ -2066,7 +2066,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Charge Crush 2",
-    "name": "CC • Divider",
+    "name": "CC Divider",
     "jpName": "CC・ディバイダー",
     "description": "Sends a ranged tall shockwave upon releasing your Charge Crush. Does increasing number of hits as rank increases. The shockwaves are rather tall allowing to hit high places like Sariel's skirt and Ouroboros' eye.",
     "ranks": [
@@ -2091,7 +2091,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Charge Crush 2",
-    "name": "CC • Chaser",
+    "name": "CC Chaser",
     "jpName": "CC・チェイサー",
     "description": "Upon finish charging, the character will start dashing very quickly for about a distance of 4 steps, before releasing the Charge Crush. The attack can be released prematurely by pressing square again, and direction of dash can be altered slightly by using left/right. However being hit while dashing will cancel the attack. CC.Chaser III grants super armor when dashing.",
     "ranks": [
@@ -2130,7 +2130,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Charge Crush 3",
-    "name": "CC • Horizon",
+    "name": "CC Horizon",
     "jpName": "CC・ホライゾン",
     "description": "Changes the standard vertical smash Charge Crush into a horizontal Charge Slash. Has increased horizontal reach and AOE. No change in charge time.",
     "ranks": [
@@ -2169,7 +2169,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Charge Crush 3",
-    "name": "CC • Ruiner",
+    "name": "CC Ruiner",
     "jpName": "CC・ルイナー",
     "description": "Increased attack power against Aragami during 'Downed' state.",
     "ranks": [
@@ -2286,7 +2286,7 @@
     "weapon": "Buster Blade",
     "damageStyle": "Crush / Sunder",
     "attackSlot": "Parrying Upper",
-    "name": "Last Revenger",
+    "name": "Final Vengeance",
     "jpName": "ラストリベンジャー",
     "description": "Does increased damage, ignores part of target's defence, greatly reduced recovery from falling down/flinching time, but reduces counter time, making it hard to use.",
     "ranks": [
@@ -2343,7 +2343,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Attacks 1",
-    "name": "Demon Slug (Demon Swing)",
+    "name": "Demon Swing",
     "jpName": "デモンスラッグ",
     "description": "Recovers stamina upon successful hits on ground. The recovery varies on ranks.",
     "ranks": [
@@ -2387,20 +2387,6 @@
     "description": "Recovers stamina upon successful hits on ground, and recovers more OP. Normally one hit recovers 5 OP, Angel Beat III recovers 8, IV recovers 10.",
     "ranks": [
       {
-        "rank": "I",
-        "label": "[ I ] エンジェルビート",
-        "unlockHint": "1: Use",
-        "pledge1": "",
-        "pledge2": ""
-      },
-      {
-        "rank": "II",
-        "label": "[ II ] エンジェルビート",
-        "unlockHint": "1: Use [ I ] エンジェルビート",
-        "pledge1": "",
-        "pledge2": ""
-      },
-      {
         "rank": "III",
         "label": "[ III ] エンジェルビート",
         "unlockHint": "1: Use [ II ] エンジェルビート",
@@ -2421,7 +2407,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Attacks 2",
-    "name": "Dragon Pulse",
+    "name": "Awaken the Depths",
     "jpName": "龍脈起こし",
     "description": "Create Pillar after 3rd square attack. Dragon Pulse II and above create more pillar and increased damage pillar.",
     "ranks": [
@@ -2460,7 +2446,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Attacks 2",
-    "name": "Final Art-Hurricane Exterminator",
+    "name": "Tornado Carnage",
     "jpName": "奥義・竜巻殺法",
     "description": "Change the 3rd square attack to a spinning attack. The spinning attack is infinite and get faster to the peak after a couple of spins. Tap button to keep spinning. Then you can deliver the finishing blow with button. The finishing blow gets more powerful for every increasing speed of spinning attack. Beware, IF YOU DON'T HIT THE ENEMY AT THE FINISHING BLOW, YOUR HP WILL DROP TO 0 (YOU DIE). But the spinning attack can be canceled by not tapping the square button. This is not recommended for newbies as you might miss it.",
     "ranks": [
@@ -2517,7 +2503,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Step Attacks",
-    "name": "Accel Smash",
+    "name": "Accelerating Smash",
     "jpName": "アクセルスマッシュ",
     "description": "Extends range and damage of your step attacks. step attacks have further range, have faster execution (useful for travelling the field). Accel Smash II and above has superarmor against some attacks.",
     "ranks": [
@@ -2595,7 +2581,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Air / Attacks",
-    "name": "Gaia Pressure",
+    "name": "Gaia's Fury",
     "jpName": "ガイアプレッシャー",
     "description": "Creates earth spires upon using Air triangle, Gaia pressure II, III, IV has increase number of spires foward. Spires cancel some Aragami oracle projectile.",
     "ranks": [
@@ -2634,7 +2620,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Boost Actions",
-    "name": "Blaze Heart",
+    "name": "Blazing Heart",
     "jpName": "ブレイズハート",
     "description": "Increased attack for all Boost actions from the first level, Stamina reduction for all Boost actions from Blaze Heart III onwards.",
     "ranks": [
@@ -2790,7 +2776,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Boost rush 2",
-    "name": "Turbulent Hope",
+    "name": "Radiant Flail",
     "jpName": "光明乱れ打ち ====",
     "description": "Increases Boost Rush's power when attacking with the Aragami's elemental weakness. As the level of this Blood Art rises, so too does the increase in damage. (GE2RB only)",
     "ranks": [
@@ -2868,7 +2854,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Boost Drive",
-    "name": "Hard Chaser",
+    "name": "Iron Chaser",
     "jpName": "ハードチェイサー",
     "description": "Grants super-armor and damage against some attacks.",
     "ranks": [
@@ -2946,7 +2932,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Boost Drive",
-    "name": "Stork Comet",
+    "name": "Intercepting Comet",
     "jpName": "ストークコメット",
     "description": "Modifies Boost Drive into a dashing attack similar to Drive Twister (Long Blade's Blood Art). The user dashes forward, not attacking unless the path of the Boost Drive meets an enemy. Upon contact, a spinning attack will be executed. This spinning attack can be chained infinitely as long as stamina remains. Does increased damage on critical hits. (GE2RB only)",
     "ranks": [
@@ -2985,7 +2971,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Boost Impact",
-    "name": "Final Blow",
+    "name": "Terminal Strike",
     "jpName": "終ノ一撃",
     "description": "Power up the attack with considerable amount. Final Blow III ignores a part of the target's defense.",
     "ranks": [
@@ -3024,7 +3010,7 @@
     "weapon": "Boost Hammer",
     "damageStyle": "Crush",
     "attackSlot": "Boost Impact",
-    "name": "God Killer",
+    "name": "Deicide",
     "jpName": "神殺",
     "description": "Boost Impact consumes the whole stamina (even boosted by Skills) but it works well with Selfless State and Calm Breather. You can still step away once after the smash before you become out of breath. If you have Link Support Device that reduce stamina usage, Stamina M and L, and two of the named skills above, you still have stamina left for other actions.",
     "ranks": [
@@ -3120,7 +3106,7 @@
     "weapon": "Charge Spear",
     "damageStyle": "Pierce",
     "attackSlot": "Attack",
-    "name": "Hurricane Type A",
+    "name": "Storm Zone Type A",
     "jpName": "暴風圏・甲",
     "description": "Turns Square Attack into an infinite combo that consumes stamina. Attacking angle can be adjusted slightly by using the . Can be cancelled into a devour. Can be chained in from Charge Slide or Air . If Hurricane Type A & B III is unlocked, pressing will become its finishing move (a forward stab). Hurricane Type-A IV appears to ignore a part of the target's defence.",
     "ranks": [
@@ -3159,17 +3145,10 @@
     "weapon": "Charge Spear",
     "damageStyle": "Pierce",
     "attackSlot": "Attack",
-    "name": "Hurricane Type B",
+    "name": "Storm Zone Type B",
     "jpName": "暴風圏・乙",
     "description": "It's the same as Type B but this one recovers more OP.",
     "ranks": [
-      {
-        "rank": "I",
-        "label": "[ I ] 暴風圏・乙",
-        "unlockHint": "",
-        "pledge1": "",
-        "pledge2": ""
-      },
       {
         "rank": "II",
         "label": "[ II ] 暴風圏・乙",
@@ -3354,7 +3333,7 @@
     "weapon": "Charge Spear",
     "damageStyle": "Pierce",
     "attackSlot": "Attack 2",
-    "name": "Twilight Covenant (Testament of the Remanent Rays)",
+    "name": "Twilight Covenant",
     "jpName": "残光のテスタメント",
     "description": "4th hit creates a sphere that travels from the core of your God Arc to the tip of the spear. If the sphere hits, a red explosion happens after a few moment. This Blood Art makes you do a slow back hop.",
     "ranks": [
@@ -3393,7 +3372,7 @@
     "weapon": "Charge Spear",
     "damageStyle": "Pierce",
     "attackSlot": "Attack 2",
-    "name": "Piercing Blur Briar",
+    "name": "Boring Briar",
     "jpName": "穿ツ蒼ノ荊",
     "description": "This is a Black Blood Art.. Dealing more hits and damage. Can only be used if in Burst level 3. The Burst restriction is lowered in GE2RB to only required level 1 Burst.",
     "ranks": [
@@ -3411,7 +3390,7 @@
     "weapon": "Charge Spear",
     "damageStyle": "Pierce",
     "attackSlot": "Attack 2",
-    "name": "Galewind Step (Gale Stab-Teleportation)",
+    "name": "Galewind Step",
     "jpName": "疾風突き・縮地",
     "description": "4th hit becomes a quick forward lunge, roughly 2 Step lengths. It also give a superarmor during the lunge.",
     "ranks": [
@@ -3684,7 +3663,7 @@
     "weapon": "Charge Spear",
     "damageStyle": "Pierce",
     "attackSlot": "Charge Glide 1",
-    "name": "Crescendo (Evolution)",
+    "name": "Crescendo",
     "jpName": "エヴォリューション",
     "description": "This is a Black Blood Art. Slowly increases dashing speed, and does extra damage based on how fast one was dashing before. Movement speed is slightly slowly during the charging, making it difficult to aim at fast moving Aragami. However this does huge damage, making it easy to break parts or down enemies. This Blood Art does 3 damage; first initial activation, mid glide and the end of the glide.",
     "ranks": [
@@ -3897,7 +3876,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Attack",
-    "name": "Will-o-Wisp Cutter",
+    "name": "Will-o'-the-Wisp Cutter",
     "jpName": "鬼火刈リ",
     "description": "Increase the damage of the weakest attribute. For example, if an Aragami's part is strong against Blaze, the Blood Art will increase the damage after counting the damage reduction first.",
     "ranks": [
@@ -4014,7 +3993,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Attack 2",
-    "name": "Decapitation Kill (Executioner Chop)",
+    "name": "Executioner Chop",
     "jpName": "断頭殺",
     "description": "Change the 4th attack into a jumping, downward slash. It does normal damage but if it used on a Downed Aragami, the damage is significantly increased.",
     "ranks": [
@@ -4053,7 +4032,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Attack 1",
-    "name": "Soul Eater (Soul Devourer)",
+    "name": "Soul Devourer",
     "jpName": "魂喰らい",
     "description": "Increase OP obsorbtion.",
     "ranks": [
@@ -4131,7 +4110,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Step Attack",
-    "name": "Blunt Cutter (Surprise Attack)",
+    "name": "Surprise Attack",
     "jpName": "咢刈リ",
     "description": "Inflicts greater damage against weak points. Upon successful attack, the player somersaults into the air, allowing the chaining of an air combo.",
     "ranks": [
@@ -4209,7 +4188,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Air / Attack",
-    "name": "Spin Pendulum (Spinning Pendulum)",
+    "name": "Spinning Pendulum",
     "jpName": "スピンペンデュラム",
     "description": "Reverse the attack, doing a upward swing instead of downward swing. Can be chained up to 3x at Level 4.",
     "ranks": [
@@ -4326,7 +4305,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Blade Expansion State (Fang Deployment)",
-    "name": "Bloodstain of Zanna (Blood Drenched Fang)",
+    "name": "Blood-Drenched Fang",
     "jpName": "血濡れのツァンナ",
     "description": "Consumes HP, but greatly increases damage.",
     "ranks": [
@@ -4383,7 +4362,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Round Fang 1",
-    "name": "Dead Wielder (Death Harvest)",
+    "name": "Death Harvest",
     "jpName": "デッドウィーダー",
     "description": "Increases damage and number of hits. (4 total hits by rank 4).",
     "ranks": [
@@ -4422,7 +4401,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Round Fang 1",
-    "name": "God Slicer (God Razor)",
+    "name": "God Razor",
     "jpName": "神削ぎ",
     "description": "Change the normal Round Fang into a small, concentrated upward swing.",
     "ranks": [
@@ -4461,7 +4440,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Cleave Fang 1",
-    "name": "Mortal Divider (Mortal Divide)",
+    "name": "Mortal Divide",
     "jpName": "モータルディバイド",
     "description": "Increase the damage on weak points and OP obsorbtion.",
     "ranks": [
@@ -4557,7 +4536,7 @@
     "weapon": "Variant Scythe",
     "damageStyle": "Sunder",
     "attackSlot": "Cleave Fang 2",
-    "name": "Circular (Circular Fang)",
+    "name": "Circular Fang",
     "jpName": "サーキュラー",
     "description": "Change Cleve Fang into Round Fang. More additional spin can be done as the Blood Art ranks up",
     "ranks": [

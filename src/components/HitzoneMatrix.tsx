@@ -22,7 +22,7 @@ export const HitzoneMatrix: React.FC<HitzoneMatrixProps> = ({
     setStateIdx(0);
   }, [aragami.id]);
 
-  // 1. EXACT NUMERICAL PER-PART HITZONE HEATMAP (51 verified Aragami)
+  // 1. EXACT NUMERICAL PER-PART HITZONE HEATMAP
   if (states.length > 0) {
     const activeState = states[stateIdx] || states[0];
 
