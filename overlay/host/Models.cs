@@ -4,6 +4,8 @@ namespace NornOverlayHost;
 
 public sealed class TelemetryState
 {
+    public HuntReport? Report { get; set; }
+    public string BuildStyle { get; set; } = "melee";
     public string DetectionSource { get; set; } = "standby";
     public int StorageVersion { get; set; }
     public int Confidence { get; set; }
@@ -59,6 +61,36 @@ public sealed class HuntResult
     public int Id { get; set; }
     public int? VsBest { get; set; }
     public bool Best { get; set; }
+}
+
+// What the last hunt brought, until it is closed or another mission is accepted. See hunt_report.py
+public sealed class HuntReport
+{
+    public string Mission { get; set; } = "";
+    public int Rank { get; set; }
+    public HuntRecord? Result { get; set; } // null without the DPS meter
+    public bool Waiting { get; set; } // the rewards are not in the storage yet
+    public bool Helps { get; set; } // the mission can give something the goals need
+    public List<HuntGain> Gains { get; set; } = new();
+    public int Materials { get; set; }
+    public int Arcs { get; set; }
+    public List<SkillInstall> Skills { get; set; } = new();
+}
+
+public sealed class HuntGain
+{
+    public string Name { get; set; } = "";
+    public int N { get; set; }
+    public List<string> Goals { get; set; } = new();
+    public GainReady? Ready { get; set; }
+}
+
+public sealed class GainReady
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int GoalId { get; set; }
+    public bool Trades { get; set; }
 }
 
 public sealed class HuntsResponse

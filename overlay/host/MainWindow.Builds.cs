@@ -87,6 +87,7 @@ public partial class MainWindow
             {
                 _buildId = b.Id;
                 _openParts.Remove("setup");
+                _ = _client.PostConfigAsync(new { buildStyle = b.Id });
             })));
         BodyStack.Children.Add(styles);
         var filters = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };

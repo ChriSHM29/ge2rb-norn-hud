@@ -192,13 +192,7 @@ public partial class MainWindow
         big.Margin = new Thickness(0, 0, 8, 0);
         big.ToolTip = "Your damage per second";
         result.Children.Add(big);
-        result.Children.Add(PlannerText(
-            !h.Counts ? "Not compared"
-                : h.VsBest == null ? "Nothing to compare it with yet"
-                : h.Best ? $"Your best, {h.VsBest}% over the next one"
-                : h.VsBest == 0 ? $"Level with your best, {Math.Round(h.RivalDps)}/s"
-                : $"{-h.VsBest}% under your best, {Math.Round(h.RivalDps)}/s",
-            h.Best ? NornPalette.Emerald300 : NornPalette.Slate200, ghostText));
+        result.Children.Add(HuntComparison(h, ghostText));
         card.Children.Add(result);
         if (!h.Counts)
             card.Children.Add(PlannerText("Only part of it was measured: the overlay started late, the meter was reset, the game closed or the enemies were left alive", muted, ghostText, wrap: true));
@@ -233,6 +227,14 @@ public partial class MainWindow
         card.Children.Add(delete);
         return PortraitCard(card, "", new(), ghostText, null);
     }
+
+    private static NornText HuntComparison(HuntRecord h, bool ghostText) => PlannerText(
+        !h.Counts ? "Not compared"
+            : h.VsBest == null ? "Nothing to compare it with yet"
+            : h.Best ? $"Your best, {h.VsBest}% over the next one"
+            : h.VsBest == 0 ? $"Level with your best, {Math.Round(h.RivalDps)}/s"
+            : $"{-h.VsBest}% under your best, {Math.Round(h.RivalDps)}/s",
+        h.Best ? NornPalette.Emerald300 : NornPalette.Slate200, ghostText);
 
     private static string HuntIcon(HuntRecord h) => BladeOptions.Contains(h.Blade) ? h.Blade : "melee";
 

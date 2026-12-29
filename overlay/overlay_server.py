@@ -55,6 +55,7 @@ from craft_planner import CraftPlanner  # noqa: E402
 from goals import Goals  # noqa: E402
 from gear_art import GearArt  # noqa: E402
 from hunt_log import HuntLog, build_hunt  # noqa: E402
+from hunt_report import HuntReport  # noqa: E402
 from mission_gear import what_to_take  # noqa: E402
 from dps_tracker import Ge2rbDpsTracker  # noqa: E402
 from ge2rb_reader import Ge2rbTelemetryReader, get_ge2rb_window_info  # noqa: E402
@@ -99,6 +100,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "showHunts": True,         # also decides whether hunts are saved
     "onlyOverGame": False,     # hide the overlay while another program is in front
     "hotkeys": {"edit": "F7", "combat": "F8", "lock": "F9", "hide": "F10"},
+    "buildStyle": "melee",     # play style picked in BUILDS
     "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds" | "hunts"
     "plannerTarget": None,     # item id of the gear being farmed
     "plannerFor": None,        # piece the target is a step of
@@ -149,6 +151,7 @@ class OverlayBridgeState:
         self._goals_seen: tuple = ()
         self.hunts = HuntLog(CONFIG_PATH.with_name("hunt_history.json"))
         self._hunt: dict[str, Any] | None = None  # the one being played
+        self.report = HuntReport(self.planner, self.builds)
         self._saved_start: float | None = None
         self._poll_lock = threading.Lock()
         self.apply_dps_switch()
@@ -233,7 +236,7 @@ class OverlayBridgeState:
         tab, planner_on = self.config.get("prepTab"), self.config["showPlanner"]
         following = planner_on and (self.config.get("plannerTarget") is not None or bool(self.goals))
         briefing = tab == "mission" and not self.config["compact"]
-        if not following and not briefing and not (tab in ("planner", "skills", "builds") and self.config[TAB_MODULE[tab]]):
+        if not following and not briefing and not self.report.watching and not (tab in ("planner", "skills", "builds") and self.config[TAB_MODULE[tab]]):
             return False
         now = time.monotonic()
         if now - self._stock_read_at < 1.5:
@@ -242,7 +245,8 @@ class OverlayBridgeState:
         version = self.storage_version
         self._read_storage(readable)
         plan_changed = planner_on and self._refresh_plan()
-        return plan_changed or self.storage_version != version
+        reported = self.stock_synced and self.report.update(self.stock, self.gear, self.arcs, self.config["buildStyle"], now)
+        return plan_changed or reported or self.storage_version != version
 
     def _read_storage(self, readable: bool = True):
         """Keeps the last known storage when the game is closed or on the title screen."""
@@ -377,6 +381,8 @@ class OverlayBridgeState:
             "storageVersion": self.storage_version,
             "combat": self.dps.snapshot(),
             "lastHunt": self.hunts.last_result,
+            "report": self.report.view,
+            "buildStyle": self.config["buildStyle"],
             "briefing": briefing,
             "statusText": self.status_text,
             "updatedAt": self.updated_at,
@@ -400,6 +406,9 @@ class OverlayBridgeState:
         if self._hunt is None:
             # Opened in the middle of a mission, the overlay only sees part of the damage
             self._hunt = {"full": self._prev_in_field is False and self.dps.attached, "enemies": {}}
+            self.report.close()
+            self._read_storage()  # to know later what the mission gave
+            self._hunt["before"] = (self.stock, self.arcs) if self.stock_synced else None
         shown = self.missions_by_id.get(self.active_mission_id) or {"name": self.raw_game_title}
         self._hunt["mission"] = mission or self._hunt.get("mission") or shown
         self._hunt["gear"] = self.equipped
@@ -412,16 +421,24 @@ class OverlayBridgeState:
         if hunt is None:
             return
         self.dps.freeze_as_last_hunt(hunt["mission"]["name"])
+        record = self._save_hunt(hunt, ended)
+        if ended and hunt.get("before"):
+            result = self.hunts.view(open_id=record["id"])["open"] if record else None
+            self.report.start(hunt["mission"], result, hunt["before"], list(self.goals.gear), time.monotonic())
+            if self.config.get("autoCombatMode", True):
+                self.config["prepTab"] = "mission"  # where the report is
+
+    def _save_hunt(self, hunt: dict, ended: bool) -> dict | None:
         # Leaving without a hit keeps the previous parse on screen; that one is already saved
         fresh = self.dps.is_last_hunt and self.dps.combat_start_ts != self._saved_start
         if not fresh:
-            return
+            return None
         self._saved_start = self.dps.combat_start_ts
         record = build_hunt(self.dps.snapshot(), self.dps.local_curve(), hunt, ended) if self.config["showHunts"] else None
         if record:
-            self.hunts.add(record)
-        else:
-            self.hunts.forget_result()
+            return self.hunts.add(record)
+        self.hunts.forget_result()
+        return None
 
     def _spoil_hunt(self):
         """Part of its damage will be missing, so it must not become a record."""
@@ -501,6 +518,7 @@ class OverlayBridgeState:
             self.game_rect,
             self.game_foreground,
         )
+        self.report.follow_mission(bool(res.has_active_mission))
         game_ready = bool(res.game_running and res.pool_found and winfo.get("hwnd"))
         planner_changed = self._poll_planner(bool(res.game_running and res.pool_found))
         party_meta = (
@@ -714,6 +732,7 @@ async def api_config(request: Request):
         "onlyOverGame",
         "hotkeys",
         "prepTab",
+        "buildStyle",
         "welcomed",
         "checkUpdates",
         "updateSkipped",
@@ -722,6 +741,9 @@ async def api_config(request: Request):
         if k in body:
             state.config[k] = body[k]
             changed = True
+    if body.get("closeReport"):
+        state.report.close()
+        changed = True
     state._leave_hidden_tab(state.config)
     # If user re-enables autoEquip, immediately snap to live equipped weapons!
     if body.get("autoEquip") is True and state.equipped.get("synced"):

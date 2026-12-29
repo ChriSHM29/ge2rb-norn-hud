@@ -64,6 +64,7 @@ public partial class MainWindow : Window
     private double _prepMaxHeight = 650;
     private double _combatMaxHeight = 420;
     private bool _settingsOpen;
+    private bool _styleKnown; // the play style of BUILDS comes from the saved settings only once
     private bool _searchOpen;
     private bool _gearOverrideOpen;
     private bool _prepDpsOpen;
@@ -198,6 +199,7 @@ public partial class MainWindow : Window
         st.DpsOnly &= st.DpsEnabled;
         _state = st;
         ShowCraftAlert(st);
+        if (!_styleKnown) (_styleKnown, _buildId) = (true, st.BuildStyle);
         FollowStorage(st);
         FollowLastHunt(st);
         _ = LookForUpdateAsync();

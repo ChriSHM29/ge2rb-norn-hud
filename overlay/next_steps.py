@@ -82,8 +82,8 @@ def _also_wanted(planner: CraftPlanner, spent: set[int], others: list[int], left
     return out
 
 
-def next_hunts(planner: CraftPlanner, goals: list[int], stock: Counter, skip: set[str]) -> list[dict]:
-    """Missions with something for the goals, the most useful first. `stock` is the one after the crafts of craft_now."""
+def missing(planner: CraftPlanner, goals: list[int], stock: Counter) -> tuple[dict, dict]:
+    """What every craft on the way to the goals lacks, without counting any material twice."""
     left = Counter(stock)
     wanted: dict[int, dict[int, int]] = defaultdict(dict)  # material -> goal -> how many are missing
     last: dict[int, tuple[int, dict[int, int]]] = {}  # goal -> its next craft and all that one lacks
@@ -97,6 +97,12 @@ def next_hunts(planner: CraftPlanner, goals: list[int], stock: Counter, skip: se
                 wanted[i][goal] = wanted[i].get(goal, 0) + n
             for m in mats:
                 left[m["id"]] = max(0, left[m["id"]] - m["need"])
+    return wanted, last
+
+
+def next_hunts(planner: CraftPlanner, goals: list[int], stock: Counter, skip: set[str]) -> list[dict]:
+    """Missions with something for the goals, the most useful first. `stock` is the one after the crafts of craft_now."""
+    wanted, last = missing(planner, goals, stock)
     found: dict[int, dict[int, int]] = defaultdict(dict)
     for item in wanted:
         for mission, rate in planner.sources.get(item, {}).get("missions", []):

@@ -19,6 +19,8 @@ public partial class MainWindow
             return;
         }
 
+        if (st.Report is { } report) AddHuntReport(st, report, ghostText);
+        int briefing = BodyStack.Children.Count;
         AddMissionHeader(b, m, ghostText);
         if (b.TotalTargets == 0)
         {
@@ -30,7 +32,7 @@ public partial class MainWindow
         AddElements(b, ghostText);
         int split = BodyStack.Children.Count;
         AddWhereToHit(st, b, ghostText);
-        if (isWide) SplitBody(split);
+        if (isWide) SplitBody(briefing > 0 ? briefing : split); // with a report, that takes the first column
     }
 
     // Moves what comes after the split to a second column
