@@ -135,7 +135,7 @@ class PollTests(unittest.TestCase):
         self.hits = []
         for slot, dmg in damage:
             self.seq += 1
-            self.hits.append((self.seq, dmg, slot, WEAPON_BLADE, 0))
+            self.hits.append((self.seq, dmg, slot, WEAPON_BLADE, 0, 0.1))
             enemy = 0 if self.hp[0] >= dmg else 1
             self.hp[enemy] -= dmg
         self.st.poll_once()

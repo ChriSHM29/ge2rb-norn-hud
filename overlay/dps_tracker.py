@@ -9,13 +9,14 @@ Relink-Logs-style Per-Character Live DPS & Damage Tracker for GE2RB.exe.
 from __future__ import annotations
 
 from collections import deque
+import ctypes
 from dataclasses import dataclass, field
 import mmap
 from pathlib import Path
 import struct
 import subprocess
 import time
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 RING_MAGIC = 0x4E524E32  # "NRN2"
 RING_CAPACITY = 4096
@@ -31,8 +32,15 @@ WEAPON_GUN = 2
 
 # The game reports a hit slightly before the enemy loses HP, so each side waits this long for the other
 HP_MATCH_WINDOW_SEC = 0.65
+# Measured delay between both, and how far from it to look for the hits of a drop: first close, then wider
+HP_DELAY_SEC = 0.09
+HP_DELAY_SLACK_SEC = (0.02, 0.07)
+# How long a drop waits for the hits that add up to it before it is shared out in order
+EXACT_WAIT_SEC = 0.15
 
 CURVE_STEP_SEC = 5
+
+RawHit = tuple[int, int, int, int, int, float]  # seq, damage, slot, weapon, tier, seconds ago
 
 # Local player in the overlay's accent blue; teammates avoid red, gold and green, which carry other meanings
 LOCAL_COLOR = "#38BDF8"
@@ -68,6 +76,34 @@ class PendingHit:
     feed: Optional[dict] = None
 
 
+@dataclass
+class HpDrop:
+    """HP that one living enemy lost between two polls."""
+
+    start: float
+    end: float
+    amount: int
+
+    def likely(self, hits: Iterable[PendingHit], slack: float) -> list[PendingHit]:
+        """Hits that had time to take HP before this poll, but not before the previous one."""
+        first = self.start - HP_DELAY_SEC - slack
+        last = self.end - HP_DELAY_SEC + slack
+        return [h for h in hits if first <= h.since <= last]
+
+
+def _hits_adding_up_to(amount: int, hits: list[PendingHit]) -> list[PendingHit]:
+    """The most hits whose damage is exactly `amount`; [] if none."""
+    best: dict[int, tuple[int, ...]] = {0: ()}
+    for i, hit in enumerate(hits):
+        if not hit.remaining:
+            continue
+        for total, used in list(best.items()):
+            total += hit.remaining
+            if total <= amount and len(best.get(total, ())) < len(used) + 1:
+                best[total] = (*used, i)
+    return [hits[i] for i in best.get(amount, ())]
+
+
 class Ge2rbDpsTracker:
     def __init__(self, observer_dir: Path):
         self.observer_dir = observer_dir
@@ -95,8 +131,8 @@ class Ge2rbDpsTracker:
         self.recent_feed: deque = deque(maxlen=10)
         self.is_last_hunt: bool = False
         self.last_hunt_mission: str = ""
-        self._hp_credit_rem: int = 0
-        self._hp_credit_ts: float = 0.0
+        self._hp_drops: list[HpDrop] = []
+        self._prev_poll: float = 0.0
         self._pending_hits: deque[PendingHit] = deque()
         self._dirty: bool = True
 
@@ -120,8 +156,7 @@ class Ge2rbDpsTracker:
         self.is_last_hunt = False
         self.last_hunt_mission = ""
         if reason == "manual":
-            self._hp_credit_rem = 0
-            self._hp_credit_ts = 0.0
+            self._hp_drops.clear()
             self._pending_hits.clear()
         self._dirty = True
         if reason != "manual":
@@ -133,7 +168,7 @@ class Ge2rbDpsTracker:
             self.is_last_hunt = True
             if mission_label:
                 self.last_hunt_mission = mission_label
-            self._hp_credit_rem = 0
+            self._hp_drops.clear()
             self._dirty = True
 
     @property
@@ -268,7 +303,7 @@ class Ge2rbDpsTracker:
             self._attach_detail = f"Observer error: {exc}"
             return False
 
-    def drain_raw_hits(self, pid: Optional[int], game_ready: bool = True) -> tuple[list[tuple[int, int, int, int, int]], bool]:
+    def drain_raw_hits(self, pid: Optional[int], game_ready: bool = True) -> tuple[list[RawHit], bool]:
         """
         Reads & advances shared-memory ring cursor BEFORE reading EnemyObject HP so every drained
         hit is guaranteed to already be reflected in live EnemyObject.hp (zero race condition).
@@ -288,16 +323,18 @@ class Ge2rbDpsTracker:
             self._attached_pid = None
             return [], True
 
-        batch: list[tuple[int, int, int, int, int]] = []
+        batch: list[RawHit] = []
+        clock_ms = ctypes.windll.kernel32.GetTickCount()
         if wseq > self._last_seq:
             start_seq = max(self._last_seq + 1, wseq - RING_CAPACITY + 1)
             for target_seq in range(start_seq, wseq + 1):
                 idx = (target_seq - 1) & (RING_CAPACITY - 1)
                 off = RING_HEADER_SIZE + idx * EVENT_SIZE
-                seq, _tick_ms, dmg, slot, wkind, tier, _res = struct.unpack_from(EVENT_FMT, self._mmap, off)
+                seq, tick_ms, dmg, slot, wkind, tier, _res = struct.unpack_from(EVENT_FMT, self._mmap, off)
                 if seq != target_seq or dmg <= 0 or slot > 3:
                     continue
-                batch.append((seq, dmg, slot, wkind, tier))
+                age = ((clock_ms - tick_ms) & 0xFFFFFFFF) / 1000
+                batch.append((seq, dmg, slot, wkind, tier, age if age < HP_MATCH_WINDOW_SEC else 0.0))
             self._last_seq = wseq
         return batch, False
 
@@ -307,14 +344,14 @@ class Ge2rbDpsTracker:
         party_meta: dict,
         game_ready: bool = True,
         in_field: bool = False,
-        field_hp_drop: Optional[int] = None,
-        drained_batch: Optional[list[tuple[int, int, int, int, int]]] = None,
+        hp_drops: Iterable[int] = (),
+        drained_batch: Optional[list[RawHit]] = None,
         drain_state_changed: bool = False,
     ) -> bool:
         """
         Processes combat damage events, matching them with real living EnemyObject HP drops (which may
         arrive a little later) to filter out dead-corpse devours & overkill inflation, and preserving
-        Last Hunt parse in the lobby.
+        Last Hunt parse in the lobby. `hp_drops` has the HP lost by each living enemy since the last poll.
         """
         changed = self._dirty or drain_state_changed
         self._dirty = False
@@ -347,23 +384,17 @@ class Ge2rbDpsTracker:
 
         if not in_field:
             # Ignore stray non-field hits while keeping Last Hunt frozen
-            self._hp_credit_rem = 0
+            self._hp_drops.clear()
             self._pending_hits.clear()
         else:
+            for seq, dmg, slot, wkind, tier, age in drained_batch:
+                self._pending_hits.append(PendingHit(mono - age, seq, dmg, slot, wkind, tier))
+            self._hp_drops += [HpDrop(self._prev_poll, mono, amount) for amount in hp_drops]
+            changed = self._settle_pending_hits(mono, now) or changed
             # Whatever never matched an HP drop was overkill or a hit on a dead body
             while self._pending_hits and (mono - self._pending_hits[0].since) > HP_MATCH_WINDOW_SEC:
                 self._pending_hits.popleft()
-            for seq, dmg, slot, wkind, tier in drained_batch:
-                self._pending_hits.append(PendingHit(mono, seq, dmg, slot, wkind, tier))
-            if field_hp_drop is None:
-                self._hp_credit_rem = sum(h.remaining for h in self._pending_hits)
-            else:
-                if (mono - self._hp_credit_ts) > HP_MATCH_WINDOW_SEC:
-                    self._hp_credit_rem = 0
-                if field_hp_drop > 0:
-                    self._hp_credit_rem += int(field_hp_drop)
-                    self._hp_credit_ts = mono
-            changed = self._settle_pending_hits(now) or changed
+        self._prev_poll = mono
 
         # Prune rolling 10s window while actively fighting so Burst DPS decays smoothly
         if not self.is_last_hunt and self.combat_last_ts and (now - self.combat_last_ts) <= 12.0:
@@ -383,18 +414,36 @@ class Ge2rbDpsTracker:
 
         return changed
 
-    def _settle_pending_hits(self, now: float) -> bool:
-        """Counts waiting hits, oldest first, up to the HP that living enemies really lost."""
+    def _settle_pending_hits(self, mono: float, now: float) -> bool:
+        """
+        Decides which waiting hits took the HP that living enemies lost. A swing can also land on a dead
+        body, and those hits look the same, so a drop goes to the hits that add up to it exactly. A killing
+        blow never does: after a short wait it is shared out in order, up to the HP that was left.
+        """
         settled = False
-        while self._pending_hits and self._hp_credit_rem > 0:
-            hit = self._pending_hits[0]
-            dmg = min(hit.remaining, self._hp_credit_rem)
-            self._hp_credit_rem -= dmg
-            hit.remaining -= dmg
-            if hit.remaining <= 0:
-                self._pending_hits.popleft()
-            self._count_damage(hit, dmg, now)
-            settled = True
+        waiting = []
+        for drop in self._hp_drops:
+            for slack in HP_DELAY_SLACK_SEC:
+                exact = _hits_adding_up_to(drop.amount, drop.likely(self._pending_hits, slack))
+                if exact:
+                    break
+            for hit in exact:
+                self._count_damage(hit, hit.remaining, now)
+                settled = True
+            if not exact:
+                waiting.append(drop)
+        self._hp_drops = []
+        for drop in waiting:
+            if mono - drop.end >= EXACT_WAIT_SEC:
+                likely = drop.likely(self._pending_hits, HP_DELAY_SLACK_SEC[-1])
+                for hit in likely + [h for h in self._pending_hits if h not in likely]:
+                    dmg = min(hit.remaining, drop.amount)
+                    if dmg > 0:
+                        self._count_damage(hit, dmg, now)
+                        drop.amount -= dmg
+                        settled = True
+            if drop.amount > 0 and mono - drop.end <= HP_MATCH_WINDOW_SEC:
+                self._hp_drops.append(drop)
         return settled
 
     def _count_damage(self, hit: PendingHit, dmg: int, now: float):
@@ -414,6 +463,7 @@ class Ge2rbDpsTracker:
         # A hit can settle in several parts; it still counts as one hit
         first_part = hit.counted == 0
         hit.counted += dmg
+        hit.remaining -= dmg
 
         ms.total_damage += dmg
         if hit.weapon == WEAPON_BLADE:

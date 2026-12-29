@@ -470,7 +470,7 @@ class OverlayBridgeState:
 
         # 2. Read-only live Field / Enemy HP / Bond Durability / Enrage / Status / Survival Phase
         field_changed = False
-        field_hp_drop: int | None = None
+        hp_drops: list[int] = []
         now_in_field = False
         if game_ready:
             active_m = self.missions_by_id.get(self.active_mission_id)
@@ -487,22 +487,18 @@ class OverlayBridgeState:
             if now_in_field:
                 self._follow_hunt(next_field, res.matched_mission if res.has_active_mission else None)
 
-            # Compute exact living enemy HP delta this tick (filters dead-corpse devours & overkill!)
+            # HP each living enemy lost this tick (filters dead-corpse devours & overkill!)
             if now_in_field:
                 cur_hp_map: dict[int, int] = {}
-                hp_drop = 0
                 for en in next_field.get("enemies") or []:
                     uid = int(en.get("uid", 0))
                     chp = int(en.get("hp", 0))
                     mhp = int(en.get("maxHp", 0))
                     cur_hp_map[uid] = chp
-                    if uid in self._prev_enemy_hp:
-                        if chp < self._prev_enemy_hp[uid]:
-                            hp_drop += self._prev_enemy_hp[uid] - chp
-                    elif mhp > chp >= 0:
-                        hp_drop += mhp - chp
+                    lost = self._prev_enemy_hp.get(uid, mhp) - chp
+                    if lost > 0:
+                        hp_drops.append(lost)
                 self._prev_enemy_hp = cur_hp_map
-                field_hp_drop = hp_drop
             else:
                 self._prev_enemy_hp.clear()
 
@@ -544,13 +540,13 @@ class OverlayBridgeState:
                 }
                 field_changed = True
 
-        # 3. Process drained hits against exact living-enemy HP drop
+        # 3. Process drained hits against the HP each living enemy lost
         dps_changed = self.dps.poll(
             res.pid,
             party_meta,
             game_ready=game_ready,
             in_field=now_in_field,
-            field_hp_drop=field_hp_drop,
+            hp_drops=hp_drops,
             drained_batch=drained_batch,
             drain_state_changed=drain_changed,
         )
