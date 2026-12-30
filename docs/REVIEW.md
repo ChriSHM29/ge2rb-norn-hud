@@ -3,7 +3,7 @@
 Documento de referencia: estado del overlay, notas y qué falta. En cada review se actualizan las tablas y se añade una fila al historial.
 
 - **Fecha:** 2026-12-29
-- **Versión:** v2.9.0 (`bb39d9d`) más los cambios de ese día, aún sin publicar: puesto de cada God Arc y regla corregida
+- **Versión:** v2.9.0 (`bb39d9d`) más los cambios de ese día, que salieron en la v2.9.1: puesto de cada God Arc y regla corregida
 - **Partida usada:** guardado real, 679 God Arcs abandonados, cuerpo a cuerpo con Variant Scythe y Sniper
 - **Configuración:** Ghost, 720 px de ancho, fondo 0 %, escala 0,95
 
@@ -107,8 +107,8 @@ El ancho del panel y el contenido no eran idénticos en las dos mediciones, así
 
 | # | Gravedad | Hallazgo | Estado |
 |---|---|---|---|
-| 1 | Alta | BUILDS *Now* pide instalar en Blaasmand el único *Burst: Combo Master* Lv9 y *End game* pide guardarlo para Reinforced Scythe. Ninguna pantalla avisaba de que es el mismo ni de que solo hay uno | Corregido en local después de este review: las dos vistas avisan. Las notas no se han recalculado |
-| 2 | Alta | v2.8.0 y v2.9.0 solo aceptan God Arcs del mismo tipo de arma. En el juego basta con el mismo grupo | Corregido en local, sin publicar |
+| 1 | Alta | BUILDS *Now* pide instalar en Blaasmand el único *Burst: Combo Master* Lv9 y *End game* pide guardarlo para Reinforced Scythe. Ninguna pantalla avisaba de que es el mismo ni de que solo hay uno | Corregido en v2.9.1: las dos vistas avisan. Las notas no se han recalculado |
+| 2 | Alta | v2.8.0 y v2.9.0 solo aceptan God Arcs del mismo tipo de arma. En el juego basta con el mismo grupo | Corregido en v2.9.1 |
 | 3 | Media | *Next hunt* propone misiones de rango 15 sin saber si están desbloqueadas; lo más alto visto en esta partida es rango 13. *Not this one* las quita a mano | Pendiente |
 | 4 | Media | Canjes, materiales y crafts se nombran sin decir dónde están en el juego | Falta conocer el orden de esas listas |
 | 5 | Media | `TelemetryClient.cs` tiene 19 `catch` sin registro: si un clic no llega al puente, no se avisa | Pendiente |
@@ -138,9 +138,8 @@ Los errores más graves vinieron de reglas que se dieron por ciertas sin probarl
 
 ## Qué sigue
 
-1. Publicar v2.9.1 con la regla corregida y el aviso de *Now* y *End game*, y contar el error en sus notas (hallazgos 1 y 2).
-2. Igualar el recuento de SKILLS (hallazgo 7).
-3. Un buscador único en ⌕ para piezas, God Arcs y materiales.
-4. El puesto de canjes, crafts y materiales, con capturas del juego (hallazgo 4).
-5. Limitar *Next hunt* al rango del jugador (hallazgo 3).
-6. Pasar los controles con clics al proyecto y registrar los fallos de envío (hallazgos 5 y 6).
+1. Igualar el recuento de SKILLS (hallazgo 7).
+2. Un buscador único en ⌕ para piezas, God Arcs y materiales.
+3. El puesto de canjes, crafts y materiales, con capturas del juego (hallazgo 4).
+4. Limitar *Next hunt* al rango del jugador (hallazgo 3).
+5. Pasar los controles con clics al proyecto y registrar los fallos de envío (hallazgos 5 y 6).
