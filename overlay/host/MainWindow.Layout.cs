@@ -73,7 +73,7 @@ public partial class MainWindow
         {
             _dock = known;
         }
-        else if (slot != "perimeter" && savedX.HasValue && savedY.HasValue &&
+        else if (!IsCombatSlot(slot) && savedX.HasValue && savedY.HasValue &&
             savedX.Value >= workL - 40 && savedX.Value <= workL + workW &&
             savedY.Value >= workT - 20 && savedY.Value <= workT + workH - 60)
         {
@@ -94,23 +94,40 @@ public partial class MainWindow
         _geometryInitialized = true;
     }
 
-    // Perimeter splits into its own bottom-left combat panel and a regular Prep panel
+    // The combat panel has its own place in every style: the Prep one opens in the lobby, where nothing of the game is under it
     private static string DockSlot(bool compact, string style) =>
-        style == "perimeter" && !compact ? "perimeter-prep" : style;
+        style == "perimeter" ? (compact ? "perimeter" : "perimeter-prep") : compact ? $"{style}-combat" : style;
+
+    private static bool IsCombatSlot(string slot) => slot == "perimeter" || slot.EndsWith("-combat");
+
+    // What the game draws during a mission, as parts of its window: life bars, party, clock with radar and lock, controls
+    private static readonly Rect[] GameHud = { new(0, 0, .67, .13), new(0, .13, .2, .22), new(.8, 0, .2, .5), new(.8, .8, .2, .2) };
+
+    // The free strip on the right goes from under the lock to over the controls
+    private const double CombatTop = .5, CombatBottom = .79, CombatHeight = 230;
+
+    private double FreeStrip() => (CombatBottom - CombatTop) * GameArea(_state.GameRect, VisualTreeHelperDpiScale()).Height;
+
+    private static Rect GameArea(int[]? gameRect, (double x, double y) dpiScale) => gameRect == null
+        ? SystemParameters.WorkArea
+        : new Rect(new Point(gameRect[0] / dpiScale.x, gameRect[1] / dpiScale.y), new Point(gameRect[2] / dpiScale.x, gameRect[3] / dpiScale.y));
+
+    private static bool CoversGameHud(PanelDock dock, double width, Rect game)
+    {
+        var panel = new Rect(dock.FromRight ? dock.X - width : dock.X, dock.FromBottom ? dock.Y - CombatHeight : dock.Y, width, CombatHeight);
+        return GameHud.Any(part =>
+        {
+            var hud = new Rect(game.X + part.X * game.Width, game.Y + part.Y * game.Height, part.Width * game.Width, part.Height * game.Height);
+            hud.Intersect(panel);
+            return !hud.IsEmpty && hud.Width > 8 && hud.Height > 8;
+        });
+    }
 
     private static PanelDock SafeDock(string slot, int[]? gameRect, (double x, double y) dpiScale)
     {
-        var work = SystemParameters.WorkArea;
-        double left = work.Left, right = work.Right, bottom = work.Bottom;
-        if (gameRect != null)
-        {
-            left = gameRect[0] / dpiScale.x;
-            right = gameRect[2] / dpiScale.x;
-            bottom = gameRect[3] / dpiScale.y;
-        }
-        return slot == "perimeter"
-            ? new PanelDock(false, left + 18.0, true, bottom - 16.0)
-            : new PanelDock(true, right - 20.0, true, bottom - 16.0);
+        var game = GameArea(gameRect, dpiScale);
+        if (slot == "perimeter") return new PanelDock(false, game.Left + 18.0, true, game.Bottom - 16.0);
+        return new PanelDock(true, game.Right - 20.0, true, IsCombatSlot(slot) ? game.Top + CombatBottom * game.Height : game.Bottom - 16.0);
     }
 
     private void LoadDocks(JsonElement json)
@@ -151,11 +168,20 @@ public partial class MainWindow
         if (from == to) return;
         _docks[from] = _dock;
         if (_docks.TryGetValue(to, out var known))
+        {
             _dock = known;
-        else if (to == "perimeter" || from == "perimeter")
-            _dock = to != "perimeter" && _docks.TryGetValue("ghost", out var home)
-                ? home
-                : SafeDock(to, _state.GameRect, VisualTreeHelperDpiScale());
+            return;
+        }
+        var dpi = VisualTreeHelperDpiScale();
+        if (to == "perimeter") _dock = SafeDock(to, _state.GameRect, dpi);
+        else if (IsCombatSlot(to))
+        {
+            // Another style keeps the place of the previous one, and so does the place both panels shared before v2.10, unless it covers the game
+            bool style = IsCombatSlot(from) && from != "perimeter";
+            bool shared = _docks.TryGetValue(to[..^"-combat".Length], out var old) && !CoversGameHud(old, GetTargetWidth(true, _isDpsOnly, _activeStyle), GameArea(_state.GameRect, dpi));
+            _dock = style ? _dock : shared ? old : SafeDock(to, _state.GameRect, dpi);
+        }
+        else if (IsCombatSlot(from)) _dock = _docks.TryGetValue("ghost", out var home) ? home : SafeDock(to, _state.GameRect, dpi);
         // Otherwise a style used for the first time starts where the previous one was
     }
 

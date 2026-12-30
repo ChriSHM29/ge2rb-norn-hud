@@ -42,7 +42,7 @@ El primer 81 % no contaba localizar cosas en el juego; los demás sí.
 | Fiabilidad | 8,5 | 8,5 | Sin cambios |
 | Arquitectura de datos | 8 | 8 | Sin cambios |
 | Organización de la información | 8 | 9 | Next junta cuatro listas y ⌕ sustituye a SKILLS |
-| Pruebas | 8,5 | 8,5 | 84 controles con clics |
+| Pruebas | 8,5 | 8,5 | 94 controles con clics |
 | Código de la interfaz | 7,5 | 7,5 | Las funciones largas siguen igual |
 | **Total (promedio)** | **8,44** | **8,63** | |
 
@@ -105,7 +105,7 @@ En combate, con 7 enemigos simulados, el panel pasa de 495 a 259 px de alto y ya
 | Interfaz (C#, sin XAML) | 8.859 líneas |
 | Puente y cálculos (Python, sin pruebas) | 5.815 líneas |
 | Pruebas en el proyecto | 182 en 11 archivos, más `test_overlay.py`; todas pasan |
-| Controles con clics (`overlay/ui_tests`) | 84 en 23 s, sin el juego; todos pasan |
+| Controles con clics (`overlay/ui_tests`) | 94 en 23 s, sin el juego; todos pasan |
 | Funciones largas | 7 de Python de más de 80 líneas y 10 de C# de más de 90 |
 | Datos | 531 misiones, 84 Aragami, 555 skills, 3.167 crafts, 2.513 piezas |
 
@@ -123,6 +123,7 @@ En combate, con 7 enemigos simulados, el panel pasa de 495 a 259 px de alto y ya
 | 8 | Baja | SKILLS dice «21 for what you wear» y el botón «Show all 20»: uno cuenta God Arcs y el otro filas | Corregido en la fase 1 |
 | 9 | Baja | ⌕ acepta trozos de palabra: «mars» encuentra *Antiwear Marsh Top* | Corregido en la fase 1: esos resultados esperan detrás de un botón |
 | 10 | Baja | `OverlayHudView` y `BossHpBarView` (2.465 líneas) parecen restos de la edición WebView2 en esta rama | Confirmado: solo se abren con `?mode=overlay` y `?mode=hpbar`, que esta edición no usa. Falta decidir si se retiran |
+| 11 | Alta | El panel de combate compartía sitio con el del lobby y tapaba el reloj del juego. Visto por el jugador en una caza real, después de este review | Corregido en v2.10.0: cada uno tiene su sitio, y el de combate evita el HUD del juego |
 
 Corregidos en v2.9.1: el choque entre *Now* y *End game*, y la regla del tipo de arma de los God Arcs.
 

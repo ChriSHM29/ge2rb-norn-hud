@@ -47,6 +47,8 @@ def build(port: int) -> Path:
     # Its own port and its own "already running" mark, so it lives next to the user's overlay
     swap(source / "MainWindow.xaml.cs", "Port = 17420;", f"Port = {port};")
     swap(source / "App.xaml.cs", "NornHudGe2rbSingleInstance", f"NornUiChecks{port}")
+    # The shortcut keys belong to the user's overlay
+    swap(source / "MainWindow.Shell.cs", "if (inUse && _capturingKey == null) HoldKeys();", "if (false) HoldKeys();")
     done = subprocess.run(["dotnet", "build", "-c", "Release", "--nologo", "-v", "q"], cwd=source, capture_output=True, text=True, errors="replace")
     if done.returncode:
         print("\n".join(sorted({line for line in done.stdout.splitlines() if "error" in line})))

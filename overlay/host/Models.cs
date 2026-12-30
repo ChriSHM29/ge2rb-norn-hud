@@ -591,6 +591,7 @@ public sealed class DpsMember
     public long BladeDamage { get; set; }
     public double SharePct { get; set; }
     public double Dps { get; set; }
+    public double BurstDps { get; set; } // of the last 10 seconds, 0 out of combat
     public int Hits { get; set; }
     public double CritRatePct { get; set; }
     public long MaxHit { get; set; }

@@ -399,6 +399,37 @@ public partial class MainWindow
                 () => $"{BodyScroll.ExtentHeight} in {BodyScroll.ViewportHeight}");
             await Expect($"{style}: no text under 12", () => Inside<NornText>(BodyStack).All(t => t.FontSize >= 12), () => Inside<NornText>(BodyStack).Min(t => t.FontSize));
         }
+        int Numbers() => Inside<NornText>(BodyStack).Count(t => t.Text.Contains("crit 21%"));
+        await _client.PostConfigAsync(new { uiStyle = "ghost", dpsEnabled = true });
+        await Expect("with many enemies only you have more numbers", () => _state.DpsEnabled && Numbers() == 1 && Shows("max 1,617") && Shows("372 hits"), () => Numbers());
+        await Expect("in the free strip of the game", () => ActualHeight <= FreeStrip() + 2, () => $"{ActualHeight} in {FreeStrip()}");
+        await _client.PostConfigAsync(new { uiStyle = "tactical" });
+        await Expect("tactical, with many enemies: only you have them", () => _activeStyle == "tactical" && Numbers() == 1, () => Numbers());
+        await Expect("and nothing is cut", () => BodyScroll.ExtentHeight <= BodyScroll.ViewportHeight + 1, () => $"{BodyScroll.ExtentHeight} in {BodyScroll.ViewportHeight}");
+        await _client.PostConfigAsync(new { dpsOnly = true });
+        await Expect("with only the meter everyone has them", () => _isDpsOnly && Numbers() == 3, () => Numbers());
+        foreach (string style in new[] { "tactical", "perimeter" })
+        {
+            await _client.PostConfigAsync(new { uiStyle = style });
+            await Expect($"{style}: also", () => _activeStyle == style && Numbers() == 3, () => Numbers());
+        }
+        await _client.PostConfigAsync(new { compact = false, uiStyle = "ghost", dpsOnly = false, dpsEnabled = false });
+        await Until(() => !_isCompact && _activeStyle == "ghost");
+
+        // The lobby panel on top of where the game has its clock during a mission
+        bool Free() => !CoversGameHud(_dock, Width, GameArea(_state.GameRect, VisualTreeHelperDpiScale()));
+        _docks.Clear();
+        _dock = new PanelDock(true, 1900, false, 30);
+        PlaceFromDock();
+        bool covers = !Free();
+        await _client.PostConfigAsync(new { compact = true });
+        await Expect("the combat panel leaves the HUD of the game free", () => _isCompact && covers && Free(), () => _dock);
+        await _client.PostConfigAsync(new { compact = false });
+        await Expect("and the other one stays where you put it", () => !_isCompact && _dock == new PanelDock(true, 1900, false, 30), () => _dock);
+        _docks.Clear();
+        _dock = new PanelDock(false, 40, false, 500);
+        await _client.PostConfigAsync(new { compact = true });
+        await Expect("a place that covers nothing is kept", () => _isCompact && _dock == new PanelDock(false, 40, false, 500), () => _dock);
         await _client.PostConfigAsync(new { compact = false });
         await Until(() => !_isCompact);
     }

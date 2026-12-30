@@ -33,14 +33,18 @@ public partial class MainWindow
         }
 
         long maxDmg = Math.Max(1, members.Max(m => m.TotalDamage));
+        // Every row has its second line of numbers while the panel fits in the free strip of the game; if not, only yours
+        int targets = st.DpsOnly || _activeStyle == "perimeter" ? 0 : st.Briefing?.Targets.Count ?? 0;
+        double height = (isGhostStyle ? 65 : 107) + members.Count * (isGhostStyle ? 42 : 46) + targets * (targets > MaxFullTargets ? 21 : 50);
+        bool roomy = !compact || height * st.Scale <= FreeStrip();
 
         for (int idx = 0; idx < members.Count; idx++)
         {
             var m = members[idx];
             double barPct = combat.TotalDamage > 0 ? Math.Max(0.04, (double)m.TotalDamage / maxDmg) : 0;
             root.Children.Add(bareGhost
-                ? BuildGhostDpsRow(m, rowInnerW * barPct, isNarrow)
-                : BuildDpsRow(m, idx + 1, rowInnerW * barPct, detailed: !compact, tight, ghostText, isNarrow));
+                ? BuildGhostDpsRow(m, rowInnerW * barPct, roomy || m.IsLocal ? rowInnerW : 0, isNarrow)
+                : BuildDpsRow(m, idx + 1, rowInnerW * barPct, detailed: !compact, tight, ghostText, isNarrow, roomy || m.IsLocal ? rowInnerW - 14 : 0));
         }
 
         return root;
@@ -235,8 +239,30 @@ public partial class MainWindow
         };
     }
 
-    // Floating name and numbers over a 4px bar, without a box
-    private static StackPanel BuildGhostDpsRow(DpsMember m, double barWidth, bool isNarrow)
+    // What the last seconds and the hits look like, as much as fits in a line. The first ones matter the most
+    private static NornText CombatNumbers(DpsMember m, double width, bool ghostText)
+    {
+        int gun = m.TotalDamage > 0 ? (int)Math.Round((m.TotalDamage - m.BladeDamage) * 100.0 / m.TotalDamage) : 0;
+        var parts = new List<string>();
+        if (m.BurstDps >= 1) parts.Add($"now {NornPalette.FormatCompactNum(m.BurstDps)}/s");
+        parts.Add($"crit {m.CritRatePct:0}%");
+        parts.Add($"max {NornPalette.FormatCompactNum(m.MaxHit)}");
+        parts.Add($"{m.Hits} hits");
+        if (gun > 0) parts.Add($"gun {gun}%");
+        while (parts.Count > 1 && string.Join(" · ", parts).Length * 6.4 > width) parts.RemoveAt(parts.Count - 1);
+        return new NornText
+        {
+            Text = string.Join(" · ", parts),
+            FontFamily = NornPalette.FontUi,
+            FontSize = NornType.Fine,
+            Foreground = NornPalette.Slate200,
+            GhostOutline = ghostText,
+            Margin = new Thickness(0, 1, 0, 0),
+        };
+    }
+
+    // Floating name and numbers over a 4px bar, without a box. detailWidth is 0 without the second line
+    private static StackPanel BuildGhostDpsRow(DpsMember m, double barWidth, double detailWidth, bool isNarrow)
     {
         var gStack = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
         var line = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 2) };
@@ -295,11 +321,12 @@ public partial class MainWindow
             Background = NornPalette.FromHex(m.Color),
         };
         gStack.Children.Add(track);
+        if (detailWidth > 0 && m.Hits > 0) gStack.Children.Add(CombatNumbers(m, detailWidth, ghostText: true));
         return gStack;
     }
 
     // The share of damage fills the row behind the text, with a solid line under it
-    private static Border BuildDpsRow(DpsMember m, int rank, double barWidth, bool detailed, bool tight, bool ghostText, bool isNarrow)
+    private static Border BuildDpsRow(DpsMember m, int rank, double barWidth, bool detailed, bool tight, bool ghostText, bool isNarrow, double combatWidth = 0)
     {
         double small = detailed ? NornType.Small : NornType.Fine;
         var rowContainer = new Border
@@ -406,6 +433,7 @@ public partial class MainWindow
         rowStack.Children.Add(topLine);
 
         if (detailed && m.Hits > 0) rowStack.Children.Add(BuildDpsRowDetail(m, tight, ghostText, isNarrow));
+        else if (combatWidth > 0 && m.Hits > 0) rowStack.Children.Add(CombatNumbers(m, combatWidth, ghostText));
 
         rowGrid.Children.Add(rowStack);
         rowContainer.Child = rowGrid;

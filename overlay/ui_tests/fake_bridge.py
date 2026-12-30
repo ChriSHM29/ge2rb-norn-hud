@@ -69,6 +69,16 @@ def make_hunts(log: HuntLog):
         })  # fmt: skip
 
 
+def fighter(slot: int, name: str, damage: int, share: float, hits: int) -> dict:
+    return {"slot": slot, "name": name, "isLocal": slot == 0, "color": "#38BDF8", "totalDamage": damage, "bladeDamage": damage * 9 // 10,
+            "gunDamage": damage // 10, "sharePct": share, "dps": damage / 100, "burstDps": damage / 80, "hits": hits, "critRatePct": 21.0, "maxHit": 1617}  # fmt: skip
+
+
+FIGHT = {
+    "enabled": True, "status": "active", "detail": "", "inCombat": True, "isLastHunt": False, "lastHuntMission": "", "elapsedSec": 100.0,
+    "totalDamage": 100000, "partyDps": 1000.0, "recentHits": [],
+    "members": [fighter(1, "Ciel", 45000, 45.0, 210), fighter(0, "You", 35000, 35.0, 372), fighter(2, "Nana", 20000, 20.0, 120)],
+}  # fmt: skip
 stock, gear, arcs = make_save()
 failures = 0
 
@@ -130,7 +140,9 @@ def main():
     make_hunts(state.hunts)
     state.game_running, state.detection_source = True, "memory"
     state.active_mission_id = next(m["id"] for m in state.missions if m["name"] == "Scotch Opening")
+    state.game_rect = [0, 0, 1920, 1080]
     state.dps.set_enabled = lambda on: None  # never touches the game
+    state.dps.snapshot = lambda: FIGHT
     state.reader.read_storage = lambda: (dict(stock), list(gear))
     state.reader.read_arcs = lambda: list(arcs)
     state.poll_once = lambda force_rescan=False: state._poll_planner(True)

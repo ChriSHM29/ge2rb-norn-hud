@@ -39,7 +39,7 @@ This repository holds **two overlay architectures** built on the same Python tel
 - **Hunt History:** The `HUNTS` tab keeps the damage of your finished hunts on your computer, compares each one with your best in the same mission, draws your damage over time and shows which blade gives you more DPS. Hunts measured only in part are listed but never count as a record.
 - **Split Dual-Window Layout (Zero GE2RB HUD Collision):**
   - **Boss HP Strip** docks at **Bottom-Center** (clear of top-left Player HP/OP/Stamina bars) with live **HP%**, **25%/50%/75% ticks**, **Enrage alerts (`ENRAGED`)**, **Bond break durability %**, and **Status timers** (`VENOM`, `HOLD`, `BIND`, `DEF↓`, `JAMMED`).
-  - **NORN HUD** docks **Mid-Bottom Right** and collapses downward in Combat Micro-HUD (clear of top-right Clock, Burst Gauge, and Minimap), plus a 1-click **Reset position** in `⚙` → `Window`.
+  - **NORN HUD** has one place in the lobby and another in combat: by default the free strip on the right, under the lock and over the controls (clear of the Clock, Burst Gauge, and Minimap), plus a 1-click **Reset position** in `⚙` → `Window`.
 - **Relink-Logs-Style Per-Character DPS Meter:** Tracks Player 1, Co-op teammates, and NPCs (Total Damage, Share %, DPS, Blade/Gun %, Crit %, Max Hit) with living-HP-drop credit filtering (eliminates dead-corpse & overkill phantom damage) and frozen **`LAST HUNT`** lobby review.
 - **0%–95% Ghost Glass Opacity:** Crisp 4-way 1px black text outlines kick in automatically below `30%` opacity so floating text remains sharp over bright Aragami VFX.
 - **Modules:** `⚙` → `Modules` turns each part on or off: Boss HP bar, combat flashes, DPS meter, Next, craft notice, Builds and Hunts
