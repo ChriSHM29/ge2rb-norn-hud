@@ -3,7 +3,7 @@
 Documento de referencia: estado del overlay, notas y qué falta. En cada review se actualizan las tablas y se añade una fila al historial.
 
 - **Fecha:** 2026-12-29, al cerrar la fase 2 del plan
-- **Versión:** v2.10.0: v2.9.1 más el buscador único (`90788e8`) y las fases 1 (`3e00cef`) y 2 (`8fb0f4b`) del plan
+- **Versión:** v2.11.0: v2.10.0 más el medidor que lee la vida que quita el juego (`90ee6ad`), el observador que no se descarga y el registro de combate
 - **Partida usada:** copia del guardado real, 679 God Arcs abandonados, cuerpo a cuerpo con Variant Scythe y Sniper
 - **Configuración:** Ghost, 720 px de ancho, fondo 0 %, escala 0,95
 
@@ -124,8 +124,8 @@ En combate, con 7 enemigos simulados, el panel pasa de 495 a 259 px de alto y ya
 | 9 | Baja | ⌕ acepta trozos de palabra: «mars» encuentra *Antiwear Marsh Top* | Corregido en la fase 1: esos resultados esperan detrás de un botón |
 | 10 | Baja | `OverlayHudView` y `BossHpBarView` (2.465 líneas) parecen restos de la edición WebView2 en esta rama | Confirmado: solo se abren con `?mode=overlay` y `?mode=hpbar`, que esta edición no usa. Falta decidir si se retiran |
 | 11 | Alta | El panel de combate compartía sitio con el del lobby y tapaba el reloj del juego. Visto por el jugador en una caza real, después de este review | Corregido en v2.10.0: cada uno tiene su sitio, y el de combate evita el HUD del juego |
-| 12 | Alta | El medidor de DPS perdía el 7 % del daño del grupo en seis cazas grabadas con un compañero online, y hasta el 17 % en una: no contaba el veneno ni los golpes online que quitan más de lo que anuncian. El reloj retrocedía tras 15 s sin pegar | Corregido en local, sin publicar. Solo o como anfitrión se cuenta la vida que el propio juego dice que quita cada golpe; de invitado, el daño propio que calcula su juego y el total del grupo, sin nada de los demás. Ya no se deduce nada. Comprobado en cinco partidas reales con NPC, 270.856 de vida en total, sin diferencias, y el veneno en la última (5 envenenamientos, 60 tics, todos de quien los puso). Faltan el online y el modo invitado |
-| 13 | Alta | El observador del medidor se descargaba del juego 80 ms después de apagarlo o de cerrar NORN: un golpe detenido dentro volvía a código que ya no estaba y el juego se cerraba. Reproducido 3 de 3 congelando un golpe, fuera del juego | Corregido en local, sin publicar: ya no se descarga, solo repone las llamadas. 100 de 100 en la misma prueba |
+| 12 | Alta | El medidor de DPS perdía el 7 % del daño del grupo en seis cazas grabadas con un compañero online, y hasta el 17 % en una: no contaba el veneno ni los golpes online que quitan más de lo que anuncian. El reloj retrocedía tras 15 s sin pegar | Corregido en v2.11.0. Solo o como anfitrión se cuenta la vida que el propio juego dice que quita cada golpe; de invitado, el daño propio que calcula su juego y el total del grupo, sin nada de los demás. Ya no se deduce nada. Comprobado en cinco partidas reales con NPC, 270.856 de vida en total, sin diferencias, y el veneno en la última (5 envenenamientos, 60 tics, todos de quien los puso). Faltan el online y el modo invitado |
+| 13 | Alta | El observador del medidor se descargaba del juego 80 ms después de apagarlo o de cerrar NORN: un golpe detenido dentro volvía a código que ya no estaba y el juego se cerraba. Reproducido 3 de 3 congelando un golpe, fuera del juego | Corregido en v2.11.0: ya no se descarga, solo repone las llamadas. 100 de 100 en la misma prueba |
 
 Corregidos en v2.9.1: el choque entre *Now* y *End game*, y la regla del tipo de arma de los God Arcs.
 
