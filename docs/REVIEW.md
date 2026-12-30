@@ -3,7 +3,7 @@
 Documento de referencia: estado del overlay, notas y qué falta. En cada review se actualizan las tablas y se añade una fila al historial.
 
 - **Fecha:** 2026-12-29, al cerrar la fase 2 del plan
-- **Versión:** v2.9.1 publicada, más el buscador único (`90788e8`) y las fases 1 (`3e00cef`) y 2 del plan, en local
+- **Versión:** v2.10.0: v2.9.1 más el buscador único (`90788e8`) y las fases 1 (`3e00cef`) y 2 (`8fb0f4b`) del plan
 - **Partida usada:** copia del guardado real, 679 God Arcs abandonados, cuerpo a cuerpo con Variant Scythe y Sniper
 - **Configuración:** Ghost, 720 px de ancho, fondo 0 %, escala 0,95
 
@@ -18,7 +18,7 @@ Las cifras de «Medidas» se midieron ese día; CPU y memoria son de la v2.9.0. 
 | 2026-12-29 | v2.9.0 + God Arcs con su puesto (salió en v2.9.1) | 8,0 | 8,2 | 86 % |
 | 2026-12-29 | v2.9.1 + buscador único | 8,3 | 8,3 | 88 % |
 | 2026-12-29 | Lo anterior + fase 1 del plan | 8,3 | 8,4 | 89 % |
-| 2026-12-29 | Lo anterior + fase 2 del plan | **8,4** | **8,6** | **91 %** |
+| 2026-12-29 | Lo anterior + fase 2 del plan (salió en v2.10.0) | **8,4** | **8,6** | **91 %** |
 
 El primer 81 % no contaba localizar cosas en el juego; los demás sí.
 
