@@ -18,6 +18,7 @@ BLADE_CLASSES = ["Short Blade", "Long Blade", "Buster Blade", "Boost Hammer", "C
 GUN_CLASSES = ["Sniper", "Assault", "Blast", "Shotgun"]
 SHIELD_CLASSES = ["Buckler", "Shield", "Tower Shield"]
 GEAR_KINDS = {14: "Blade", 15: "Gun", 16: "Shield", 17: "Unit"}
+ARC_LISTS = {14: "Melee Weapon", 15: "Gun", 16: "Shield"}  # how the game calls each list of Abandoned God Arcs
 
 
 class CraftPlanner:
@@ -360,23 +361,41 @@ class CraftPlanner:
     def gear_class(self, g: dict) -> str:
         return self._class_name(GEAR_KINDS[g["category"]], g["sub"])
 
+    @staticmethod
+    def arc_places(arcs: list[dict]) -> dict[tuple, dict]:
+        """
+        Where the game shows each Abandoned God Arc in Install Skill, sorted By Acquisition: the newest first, with
+        every class of blade, gun or shield in the same list. Of several equal ones, the first.
+        """
+        out: dict[tuple, dict] = {}
+        for category, name in ARC_LISTS.items():
+            same = sorted((a for a in arcs if a["category"] == category), key=lambda a: -a.get("order", 0))
+            for k, a in enumerate(same, 1):
+                out.setdefault((category, a["sub"], a["skill"], a["level"]), {"list": name, "place": k, "placeTotal": len(same)})
+        return out
+
     def arcs_with(self, wanted: list[int], arcs: list[dict], gear: list[dict], kind: str = "", cls: str = "") -> list[dict]:
-        """Abandoned God Arcs with any of the wanted skills: the ones for the gear you wear first, then by level."""
-        worn = {self.gear_class(g): g["name"] for g in gear if g["equipped"] and g["category"] != 17}
+        """Abandoned God Arcs with any of the wanted skills, by level. A class says which ones go into it: all of its category."""
+        worn = {g["category"]: g["name"] for g in gear if g["equipped"] and g["category"] != 17}
+        for k, classes in ((14, BLADE_CLASSES), (15, GUN_CLASSES), (16, SHIELD_CLASSES)):
+            kind = kind or (GEAR_KINDS[k] if cls in classes else "")
         rows: dict[tuple, dict] = {}
+        places = self.arc_places(arcs)
         for a in arcs:
-            name = self.gear_class(a)
-            if a["skill"] not in self.skills or (kind and GEAR_KINDS[a["category"]] != kind) or (cls and name != cls):
+            if a["skill"] not in self.skills or (kind and GEAR_KINDS[a["category"]] != kind):
                 continue
             has = sum(1 for w in wanted if self.skill_level(w, [(a["skill"], a["level"])]) > 0)
             if not has:
                 continue
+            place = places[a["category"], a["sub"], a["skill"], a["level"]]
             row = rows.setdefault(
-                (name, a["skill"], a["level"]),
-                {**self._skill_info(a["skill"]), "level": a["level"], "kind": name, "worn": worn.get(name, ""), "count": 0, "has": has},
+                (a["category"], a["skill"], a["level"]),
+                {**self._skill_info(a["skill"]), "level": a["level"], "worn": worn.get(a["category"], ""), "count": 0, "has": has, "place": 0},
             )
             row["count"] += 1
-        return sorted(rows.values(), key=lambda r: (-r["has"], not r["worn"], -r["level"], r["kind"], r["name"]))
+            if not row["place"] or place["place"] < row["place"]:  # of several equal ones, the first in the list
+                row.update(place, kind=self.gear_class(a))
+        return sorted(rows.values(), key=lambda r: (-r["has"], not r["worn"], -r["level"], r["list"], r["name"]))
 
     @staticmethod
     def elements(category: int, stats: list[int]) -> list[str]:

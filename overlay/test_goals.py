@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_advisor import BUILDS, EXTRAS, STYLE_EXTRAS, BuildAdvisor
-from craft_planner import BLADE_CLASSES, CraftPlanner
+from craft_planner import CraftPlanner
 from goals import Goals
 
 planner = CraftPlanner(Path(__file__).resolve().parent.parent / "src" / "data" / "planner.json")
@@ -77,11 +77,17 @@ class SkillGoalTests(unittest.TestCase):
         first = left("Medic", 5)
         self.assertEqual(look(first), [])  # you already had it
         self.assertEqual(look(first, left("Medic", 3)), [])
-        self.assertEqual(look(first, left("Medic", 9)), [("SKILL FOUND", "Medic Lv9", "Abandoned God Arc · Short Blade")])
+        self.assertEqual(look(first, left("Medic", 9, sub=2)), [("SKILL FOUND", "Medic Lv9", "Abandoned God Arc · Melee Weapon")])
         self.goals = Goals(planner, json.loads(json.dumps(self.goals.dump())))
         self.assertEqual(look(), [])  # a save that is loading does not forget them
         self.assertEqual(look(first, left("Medic", 9)), [])
-        self.assertEqual(look(first, left("Medic", 9), left("Medic", 1, 16, 2))[0][2], "Abandoned God Arc · Tower Shield")
+        self.assertEqual(look(first, left("Medic", 9), left("Medic", 1, 16, 2))[0][2], "Abandoned God Arc · Shield")
+
+    def test_what_older_versions_kept_by_class_is_not_news(self):
+        saved = {"skills": [{"id": MEDIC, "on": [], "found": {"Short Blade": 4, "Long Blade": 9, "Shield": 3}}]}
+        goals = Goals(planner, saved)
+        self.assertEqual(goals.found[MEDIC], {"Melee Weapon": 9, "Shield": 3})
+        self.assertEqual(goals.check(Counter(), [], arcs=[left("Medic", 9, sub=1), left("Medic", 3, 16, 0)]), [])
 
     def test_view(self):
         gear = [arc(1, "Healer", ("Medic", 7)), arc(2, "Nurse", ("Medic", 9))]
@@ -96,11 +102,13 @@ class AbandonedArcTests(unittest.TestCase):
         out = self.advisor.recommend(build, gear, Counter(), arcs=list(arcs))
         return {s["name"]: s["arc"] for s in out["skills"]}, out["final"]["installs"]
 
-    def test_fits_only_gear_of_its_class(self):
+    def test_fits_any_gear_of_its_category_and_no_other(self):
+        """Tried in the game: a Long Blade one goes into a Variant Scythe."""
         knife = arc(1, "Knife", ("Melee ATK", 10))
-        got, _ = self.arcs([knife], left("Combo Master", 6), left("Athlete", 9, sub=1), left("Combo Master", 8, sub=1))
-        self.assertEqual((got["Combo Master"]["piece"], got["Combo Master"]["level"], got["Combo Master"]["over"]), ("Knife", 6, ""))
-        self.assertEqual((got["Athlete"]["piece"], got["Athlete"]["kind"]), ("", "Long Blade"))
+        got, _ = self.arcs([knife], left("Combo Master", 6), left("Athlete", 9, 15), left("Combo Master", 8, sub=1))
+        self.assertEqual((got["Combo Master"]["piece"], got["Combo Master"]["level"], got["Combo Master"]["over"]), ("Knife", 8, ""))
+        self.assertEqual((got["Combo Master"]["kind"], got["Combo Master"]["list"]), ("Long Blade", "Melee Weapon"))
+        self.assertEqual((got["Athlete"]["piece"], got["Athlete"]["list"]), ("", "Gun"))
         self.assertIsNone(got["Stamina"])
         self.assertIsNone(got["Melee ATK"])  # already at Lv10
 
@@ -131,16 +139,34 @@ class AbandonedArcTests(unittest.TestCase):
         knife = arc(1, "Knife")
         install = next(i for i in self.arcs([knife])[1] if i["slot"] == "BLADE")
         self.assertIsNone(install["arc"])
-        cls = self.advisor.recommend("melee", [knife], Counter())["final"]["slots"][0]["part"]["kind"]
-        mine = left(install["name"], 9, sub=BLADE_CLASSES.index(cls))
+        mine = left(install["name"], 9, sub=3)
         same = next(i for i in self.arcs([knife], mine)[1] if i["id"] == install["id"])
         self.assertEqual((same["arc"]["level"], same["arc"]["piece"]), (9, ""))
 
-    def test_search_puts_the_gear_you_wear_first(self):
+    def test_the_only_one_wanted_by_both_sets_is_marked_in_both(self):
+        """Installing uses it up. Seen with a single Burst: Combo Master in a real save."""
+        knife = arc(1, "Knife")
+
+        def both(*mine, gear=knife):
+            out = self.advisor.recommend("melee", [gear], Counter(), arcs=list(mine))
+            now = next((s["arc"] for s in out["installs"] if s["arc"]["name"] == name), None)
+            return now, next(i for i in out["final"]["installs"] if i["name"] == name)["arc"], out["final"]["slots"][0]["part"]
+
+        name = next(i["name"] for i in self.arcs([knife])[1] if i["slot"] == "BLADE" and i["name"] in ("Burst: Combo Master", "Burst: Upgrade Blood Arts", "Melee Attack Speed"))
+        now, later, part = both(left(name, 9), left(name, 5))
+        self.assertEqual((now["piece"], now["wantedFor"], now["wantedRank"]), ("Knife", part["name"], part["rank"]))
+        self.assertEqual(later["usedOn"], "Knife")
+        now, later, _ = both(left(name, 9), left(name, 9, sub=1))  # one for each set
+        self.assertFalse("wantedFor" in now or "usedOn" in later)
+        now, later, _ = both(left(name, 9, 16))  # a shield one is of no use to the blade
+        self.assertIsNone(later)
+
+    def test_search_joins_the_classes_of_a_category(self):
         gear = [{**arc(1, "Knife"), "equipped": True}]
         rows = planner.arcs_with([MEDIC], [left("Medic", 9, sub=2), left("Medic", 4), left("Medic", 4), left("HP", 9)], gear)
-        self.assertEqual([(r["kind"], r["level"], r["count"], r["worn"]) for r in rows], [("Short Blade", 4, 2, "Knife"), ("Buster Blade", 9, 1, "")])
-        self.assertEqual(len(planner.arcs_with([MEDIC], [left("Medic", 9, sub=2), left("Medic", 4)], gear, cls="Buster Blade")), 1)
+        self.assertEqual([(r["kind"], r["level"], r["count"], r["worn"]) for r in rows], [("Buster Blade", 9, 1, "Knife"), ("Short Blade", 4, 2, "Knife")])
+        both = [left("Medic", 9, sub=2), left("Medic", 4, 16)]
+        self.assertEqual([r["list"] for r in planner.arcs_with([MEDIC], both, gear, cls="Long Blade")], ["Melee Weapon"])
 
 
 class GearGoalTests(unittest.TestCase):

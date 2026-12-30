@@ -346,20 +346,24 @@ class BuildAdvisor:
 
     def _add_arcs(self, skills: list[dict], view: dict, now: list, final: list, weights: dict[int, float], arcs: list) -> list[dict]:
         """
-        Adds the Abandoned God Arc you own that gives each skill below Lv10. One goes only into gear of its own class,
-        so those come first, each where it helps the set most; for a missing skill, otherwise the best of another class.
+        Adds the Abandoned God Arc you own that gives each skill below Lv10, where it helps the set most.
+        One goes into any blade, gun or shield, as long as it is of that same category.
         Returns the ones to install now, the most useful first, with what each one adds to the key skills.
         """
         planner = self.planner
-        best: dict[tuple, dict] = {}  # class and skill -> the one with the highest level
+        best: dict[tuple, dict] = {}  # category and skill -> the one with the highest level, and of those the newest
         for a in arcs:
-            key = (planner.gear_class(a), a["skill"])
-            if a["skill"] in planner.skills and (key not in best or a["level"] > best[key]["level"]):
+            key, rank = (a["category"], a["skill"]), (a["level"], a.get("order", 0))
+            if a["skill"] in planner.skills and (key not in best or rank > (best[key]["level"], best[key].get("order", 0))):
                 best[key] = a
         gives = {key: planner.effects([(a["skill"], a["level"])]) for key, a in best.items()}
+        places = planner.arc_places(arcs)
+        copies = Counter((a["category"], a["skill"], a["level"]) for a in arcs)
 
         def about(key: tuple, **more) -> dict:
-            return {"name": planner.skills[key[1]][0], "level": best[key]["level"], "kind": key[0], "piece": "", "over": "", **more}
+            a = best[key]
+            return {"name": planner.skills[a["skill"]][0], "level": a["level"], "kind": planner.gear_class(a), "piece": "", "over": "",
+                    **places[a["category"], a["sub"], a["skill"], a["level"]], **more}  # fmt: skip
 
         def value(levels: Counter) -> float:
             return sum(w * max(-10, min(10, levels[e])) / 10 for e, w in weights.items())
@@ -383,7 +387,7 @@ class BuildAdvisor:
             options = []
             for key in giving if not already else []:
                 for i, own in slots.items():
-                    if planner.gear_class(now[i]) != key[0]:
+                    if now[i]["category"] != key[0]:
                         continue
                     for k, (_, taken) in enumerate(own) if not free[i] else [(-1, ("", Counter()))]:
                         after = Counter({e: total[e] - taken[e] + gives[key][e] for e in weights})
@@ -400,15 +404,20 @@ class BuildAdvisor:
                 skill["arc"] = chosen[key] = about(key, piece=now[i]["name"], over=over)
                 steps.append((rank[0], change, skill["id"], SLOTS[i][0], skill["arc"]))
             elif giving and skill["now"] <= 0:
-                worn = {planner.gear_class(p) for p in now[:3] if p}
+                worn = {p["category"] for p in now[:3] if p}
                 other = [key for key in giving if key[0] not in worn]
                 if other:
                     skill["arc"] = about(max(other, key=lambda key: (gives[key][effect], -len(gives[key]), -key[1])))
 
         for install in view["installs"]:
             i = next(k for k, (slot, _) in enumerate(SLOTS) if slot == install["slot"])
-            key = (planner.gear_class(final[i]), install["id"])
+            key = (final[i]["category"], install["id"])
             install["arc"] = about(key, piece="" if view["slots"][i]["steps"] else final[i]["name"]) if key in best else None
+            # Installing uses up the God Arc, so both sets cannot have the only one of its level
+            use = chosen.get(key)
+            if use and not install["done"] and use["piece"] != final[i]["name"] and copies[(*key, use["level"])] == 1:
+                use.update(wantedFor=final[i]["name"], wantedRank=final[i]["rank"])
+                install["arc"]["usedOn"] = use["piece"]
 
         def shown(level: float) -> int:
             return round(max(-10, min(10, level)))

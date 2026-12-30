@@ -151,7 +151,7 @@ public partial class MainWindow
     private Border BuildSkillGoal(SkillGoal skill, bool ghostText)
     {
         bool better = skill.Arc is { } a && a.Level > skill.Level, install = better && skill.Arc!.Worn != "";
-        string note = install ? $"Install Lv{skill.Arc!.Level}" : skill.Level > 0 ? $"Lv{skill.Level} ✓" : better ? $"Lv{skill.Arc!.Level}, for {skill.Arc.Kind}" : "Missing";
+        string note = install ? $"Install Lv{skill.Arc!.Level}" : skill.Level > 0 ? $"Lv{skill.Level} ✓" : better ? $"You have Lv{skill.Arc!.Level}" : "Missing";
         var row = BuildLine(skill.Name, _state.ShowSkills ? $"{note} ›" : note, NornPalette.White, install || skill.Level > 0 ? NornPalette.Emerald300 : NornPalette.Slate200, null, null, null, ghostText);
         row.ToolTip = skill.Text + (skill.Level > 0 ? $"\nOn {skill.Best}{(skill.Count > 1 ? $" and {skill.Count - 1} more" : "")}" : "") + (_state.ShowSkills ? "\nSee where to get it" : "");
         return _state.ShowSkills ? Clickable(row, () => OpenSkill(skill.Id)) : row;

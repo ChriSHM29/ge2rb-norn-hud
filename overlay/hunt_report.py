@@ -10,7 +10,7 @@ from collections import Counter
 from typing import Any
 
 from build_advisor import BuildAdvisor
-from craft_planner import CraftPlanner
+from craft_planner import ARC_LISTS, CraftPlanner
 from next_steps import craft_now, missing
 
 WAIT_SEC = 180  # without rewards after this, there were none
@@ -120,6 +120,10 @@ class HuntReport:
         """New Abandoned God Arcs that improve the set, over any other the player has."""
         if not found or not gear:
             return []
-        new = {(self.planner.gear_class({"category": c, "sub": s}), self.planner.skills[skill][0], level) for c, s, skill, level in found if skill in self.planner.skills}
+        names = self.planner.skills
+        had: dict[tuple, int] = {}
+        for c, _, skill, level in self._arcs:
+            had[c, skill] = max(level, had.get((c, skill), 0))
+        new = {(ARC_LISTS[c], names[k][0], level) for c, _, k, level in found if k in names and level > had.get((c, k), 0)}
         installs = self.builds.recommend(style, gear, stock, "auto", "auto", arcs=arcs)["installs"]
-        return [i for i in installs if (i["arc"]["kind"], i["arc"]["name"], i["arc"]["level"]) in new][:MAX_SKILLS]
+        return [i for i in installs if (i["arc"]["list"], i["arc"]["name"], i["arc"]["level"]) in new][:MAX_SKILLS]

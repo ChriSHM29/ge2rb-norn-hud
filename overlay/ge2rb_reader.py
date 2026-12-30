@@ -63,6 +63,7 @@ GEAR_CATEGORIES = (14, 15, 16, 17)
 GEAR_SKILLS_OFFSET = 0x6E
 # Abandoned God Arcs: a second list of the same 0x94 byte slots, 6000 slots after the storage. Category 22-24 is
 # blade, gun or shield, +0x03 the class, and each holds one skill at +0x6E. Their +0x20 name is that of the skill.
+# The class is only its icon: a skill goes into any gear of the category (tried in the game, a Long Blade one on a scythe).
 ARCS_OFFSET = STORAGE_OFFSET + 6000 * STORAGE_STRIDE
 ARCS_SLOTS = 1000
 ARC_CATEGORIES = {22: 14, 23: 15, 24: 16}  # -> category of the gear that can take the skill
@@ -889,7 +890,8 @@ class Ge2rbTelemetryReader:
                 break
             skill, level = struct.unpack_from("<HB", raw, at + GEAR_SKILLS_OFFSET)
             if skill and 1 <= level <= 10:
-                arcs.append({"category": ARC_CATEGORIES[category], "sub": sub, "skill": skill, "level": level})
+                order = struct.unpack_from("<H", raw, at + 8)[0]  # grows with each one obtained
+                arcs.append({"category": ARC_CATEGORIES[category], "sub": sub, "skill": skill, "level": level, "order": order})
         return arcs
 
     def read_equipped_gear(self) -> dict:

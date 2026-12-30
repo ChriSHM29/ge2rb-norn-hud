@@ -7,10 +7,12 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
-from craft_planner import CraftPlanner
+from craft_planner import ARC_LISTS, BLADE_CLASSES, GUN_CLASSES, SHIELD_CLASSES, CraftPlanner
 from next_steps import craft_now, next_hunts
 
 LIMIT = 30
+# Until v2.9 what was found was kept by class
+OLD_LISTS = {c: ARC_LISTS[k] for k, classes in ((14, BLADE_CLASSES), (15, GUN_CLASSES), (16, SHIELD_CLASSES)) for c in classes}
 
 
 class Goals:
@@ -21,7 +23,7 @@ class Goals:
         self.gear: dict[int, int | None] = {}
         # id -> [[storage slot, item id, level], ...] with the skill last time, None until the storage is read
         self.skills: dict[int, list | None] = {}
-        # id -> {gear class: best level on an Abandoned God Arc} last time
+        # id -> {list of the game: best level on an Abandoned God Arc} last time
         self.found: dict[int, dict] = {}
         # Missions the player does not want suggested, such as the ones not unlocked yet
         self.skip: list[str] = [m for m in saved.get("skip") or [] if isinstance(m, str)] if isinstance(saved.get("skip"), list) else []
@@ -34,7 +36,12 @@ class Goals:
                 whole = isinstance(on, list) and all(isinstance(x, list) and len(x) == 3 for x in on)
                 self.skills[s["id"]] = on if whole else None
                 if isinstance(s.get("found"), dict):
-                    self.found[s["id"]] = {str(k): v for k, v in s["found"].items() if isinstance(v, int)}
+                    found = self.found[s["id"]] = {}
+                    # "Shield" is a class and a list: a list needs no change and a class goes to the same one
+                    for k, v in s["found"].items():
+                        if isinstance(v, int):
+                            name = OLD_LISTS.get(k, k)
+                            found[name] = max(v, found.get(name, 0))
 
     @staticmethod
     def _rows(value: Any) -> list[dict]:
@@ -92,12 +99,12 @@ class Goals:
         return out
 
     def _on_arcs(self, skill: int, arcs: list[dict]) -> dict[str, int]:
-        """Gear class -> best level of the skill on your Abandoned God Arcs."""
+        """List of the game -> best level of the skill on your Abandoned God Arcs."""
         best: dict[str, int] = {}
         for a in arcs:
             level = self.planner.skill_level(skill, [(a["skill"], a["level"])])
             if level > 0:
-                kind = self.planner.gear_class(a)
+                kind = ARC_LISTS[a["category"]]
                 best[kind] = max(level, best.get(kind, 0))
         return best
 
@@ -122,7 +129,7 @@ class Goals:
                 continue
             had, have = self.found.get(skill), self._on_arcs(skill, arcs)
             better = {k: lv for k, lv in have.items() if had is not None and lv > had.get(k, 0)}
-            if better:  # one worse than what you had for that class is not news
+            if better:  # one worse than what you had is not news
                 kind = max(better, key=lambda k: better[k])
                 name = f"{self.planner.skills[skill][0]} Lv{better[kind]}"
                 alerts.append({"title": "SKILL FOUND", "name": name, "kind": f"Abandoned God Arc · {kind}"})

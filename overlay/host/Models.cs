@@ -384,6 +384,12 @@ public sealed class SkillArc
     public string Over { get; set; } = ""; // skill it replaces, "" for a free slot
     public string Worn { get; set; } = "";
     public int Count { get; set; }
+    public string List { get; set; } = ""; // list of the game's Install Skill menu and place in it, By Acquisition
+    public int Place { get; set; }
+    public int PlaceTotal { get; set; }
+    public string WantedFor { get; set; } = ""; // it is the only one of its level and the end-game set wants it for this piece
+    public int WantedRank { get; set; }
+    public string UsedOn { get; set; } = ""; // the same, seen from the end-game set: the piece where the set you wear uses it
 }
 
 public sealed class BuildSkill

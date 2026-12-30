@@ -78,7 +78,7 @@ class ReportTests(unittest.TestCase):
 
     def test_new_skills_only_when_they_improve_the_set(self):
         self.start()
-        self.arcs += [left("Combo Master", 8), left("Athlete", 9, sub=1), left("Stamina", 1)]
+        self.arcs += [left("Combo Master", 8), left("Stamina", 1), left("Medic", 9)]
         self.look()
         view = self.report.view
         self.assertEqual([(s["arc"]["name"], s["arc"]["piece"]) for s in view["skills"]], [("Combo Master", "Knife")])

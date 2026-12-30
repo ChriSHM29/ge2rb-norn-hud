@@ -38,7 +38,7 @@ public partial class MainWindow
             foreach (var install in report.Skills)
             {
                 var arc = install.Arc!;
-                BodyStack.Children.Add(BuildPlace($"{arc.Name} Lv{arc.Level}", arc.Kind, arc.Over == "" ? $"Fits your {arc.Piece}, free slot" : $"Fits your {arc.Piece}, over {arc.Over}",
+                BodyStack.Children.Add(BuildPlace($"{arc.Name} Lv{arc.Level}", "", (arc.Over == "" ? $"Fits your {arc.Piece}, free slot. {ArcWhere(arc)}" : $"Fits your {arc.Piece}, over {arc.Over}. {ArcWhere(arc)}") + (ArcClash(arc) is { Length: > 0 } clash ? $"\n{clash}" : ""),
                     new(), true, st.ShowSkills ? () => OpenSkill(install.SkillId) : null, "Better than what you had for your set", ghostText));
             }
         }

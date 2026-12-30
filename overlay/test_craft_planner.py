@@ -230,6 +230,7 @@ class ArcStorageTests(unittest.TestCase):
     def read(self, *slots):
         raw = bytearray(gr.STORAGE_STRIDE * gr.ARCS_SLOTS)
         for k, (item, cat, sub, skill, level) in enumerate(slots):
+            struct.pack_into("<H", raw, k * gr.STORAGE_STRIDE + 8, 500 + k)
             struct.pack_into("<HBBH", raw, k * gr.STORAGE_STRIDE, item, cat, sub, 1)
             struct.pack_into("<HB", raw, k * gr.STORAGE_STRIDE + gr.GEAR_SKILLS_OFFSET, skill, level)
         r = gr.Ge2rbTelemetryReader([], [], Path("x"))
@@ -243,6 +244,17 @@ class ArcStorageTests(unittest.TestCase):
     def test_reads_the_list_and_skips_used_ones(self):
         slots = [(1, 22, 5, 50, 9), (0xFFFF, 0, 5, 50, 10), (1, 24, 0, 14, 7)]
         self.assertEqual(self.read(*slots), [(14, 5, 50, 9), (16, 0, 14, 7)])
+
+    def test_place_in_the_list_of_the_game(self):
+        """As in the game: the newest first, and every class of blade together."""
+        def one(category, sub, skill, order):
+            return {"category": category, "sub": sub, "skill": skill, "level": 7, "order": order}
+
+        arcs = [one(14, 5, 50, 759), one(14, 2, 14, 763), one(16, 0, 50, 762), one(14, 5, 60, 765), one(14, 5, 50, 700)]
+        places = planner.arc_places(arcs)
+        self.assertEqual([places[14, sub, skill, 7]["place"] for sub, skill in ((5, 60), (2, 14), (5, 50))], [1, 2, 3])
+        self.assertEqual(places[14, 5, 50, 7], {"list": "Melee Weapon", "place": 3, "placeTotal": 4})
+        self.assertEqual(places[16, 0, 50, 7]["placeTotal"], 1)
 
     def test_stops_at_anything_else(self):
         self.assertEqual(self.read((1, 23, 0, 50, 9), (0, 0, 0, 0, 0), (1, 22, 0, 50, 9)), [(15, 0, 50, 9)])

@@ -175,7 +175,7 @@ public partial class MainWindow
             int fit = r.Arcs.Where(a => a.Worn != "").Sum(a => a.Count);
             AddBuildTitle("Abandoned God Arcs", fit > 0 ? $"{fit} for what you wear" : "none for what you wear", ghostText);
             AddList("arcs", r.Arcs, MaxPlaces, a => BuildSkillArc(a, ghostText), ghostText);
-            BodyStack.Children.Add(PlannerText("To use one, in the game: Craft, Install Skill", NornPalette.Muted(ghostText), ghostText, wrap: true));
+            BodyStack.Children.Add(PlannerText(InGame, NornPalette.Muted(ghostText), ghostText, wrap: true));
         }
         if (r.Gear.Count > 0)
         {
@@ -224,11 +224,11 @@ public partial class MainWindow
         return open == null ? row : Clickable(row, open);
     }
 
-    // An Abandoned God Arc with the wanted skill. It only fits gear of its own class
+    // An Abandoned God Arc with the wanted skill. It fits any gear of its category; the class is only its icon
     private Border BuildSkillArc(SkillArc arc, bool ghostText) => BuildPlace(
-        arc.Name, $"{(arc.Count > 1 ? $"{arc.Count} × " : "")}Lv{arc.Level}", arc.Worn == "" ? $"For {arc.Kind}" : $"For {arc.Kind}, fits your {arc.Worn}",
+        arc.Name, $"{(arc.Count > 1 ? $"{arc.Count} × " : "")}Lv{arc.Level}", (arc.Worn == "" ? $"For any {(arc.List == "Melee Weapon" ? "blade" : arc.List.ToLowerInvariant())}" : $"Fits your {arc.Worn}") + (arc.Place == 0 ? "" : $"\n{ArcWhere(arc)}"),
         arc.Lowers, arc.Worn != "", null,
-        (arc.Contains.Count > 0 ? $"Includes {string.Join(", ", arc.Contains)}\n" : "") + $"In the game: Craft, Install Skill, a {arc.Kind}, and pick {arc.Name}", ghostText);
+        (arc.Contains.Count > 0 ? $"Includes {string.Join(", ", arc.Contains)}\n" : "") + $"{InGame}, and pick {arc.Name}", ghostText);
 
     // Craftable gear that comes with the wanted skills
     private Border BuildSkillSource(SkillSource source, bool ghostText)

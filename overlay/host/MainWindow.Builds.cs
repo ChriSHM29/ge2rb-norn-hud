@@ -143,6 +143,12 @@ public partial class MainWindow
         }
         bool all = _openParts.Contains("steps");
         for (int n = 0; n < steps.Count && (all || n < MaxSteps); n++) BodyStack.Children.Add(steps[n](n + 1));
+        if (r.Installs.Count > 0)
+        {
+            var help = PlannerText(InGame, NornPalette.Muted(ghostText), ghostText, wrap: true);
+            help.Margin = new Thickness(0, 0, 0, 5);
+            BodyStack.Children.Add(help);
+        }
         if (steps.Count > MaxSteps)
             BodyStack.Children.Add(BuildButton(all ? "Show less" : $"Show {steps.Count - MaxSteps} more", false, "Every upgrade within reach, the most useful first", ghostText, () => ToggleOpen("steps")));
     }
@@ -154,10 +160,11 @@ public partial class MainWindow
         string where = arc.Over == "" ? $"{arc.Piece}, free slot" : $"{arc.Piece}, over {arc.Over}";
         var also = install.Adds.Where(a => a.Level > 0).Skip(1).Select(a => $"{a.Name} +{a.Level}").ToList();
         if (also.Count > 0) where += $"\nAlso {string.Join(", ", also)}";
-        string tip = $"{string.Join(", ", install.Adds.Select(a => $"{a.Name} {a.Level:+0;−0}"))}\nYou have it on an Abandoned God Arc: {arc.Kind}, Lv{arc.Level}\nIn the game: Craft, Install Skill"
-            + (replaced ? "\nAnother craft in this list replaces this piece" : "");
+        if (ArcWhere(arc) is { Length: > 0 } find) where += $"\n{find}";
+        string tip = $"{string.Join(", ", install.Adds.Select(a => $"{a.Name} {a.Level:+0;−0}"))}\nYou have it on an Abandoned God Arc, Lv{arc.Level}"
+            + (replaced ? "\nAnother craft in this list replaces this piece" : "") + (ArcClash(arc) == "" ? "" : $"\n{ClashTip}");
         return BuildStep(number, $"Install {arc.Name}", where, loses.Count > 0 ? "Loses " + string.Join(", ", loses) : "",
-            install.Adds.FirstOrDefault(a => a.Level > 0), true, _state.ShowSkills ? () => OpenSkill(install.SkillId) : null, tip, ghostText);
+            install.Adds.FirstOrDefault(a => a.Level > 0), true, _state.ShowSkills ? () => OpenSkill(install.SkillId) : null, tip, ghostText, ArcClash(arc));
     }
 
     private Border BuildCraftStep(int number, BuildSlot slot, bool ghostText)
@@ -171,7 +178,7 @@ public partial class MainWindow
     }
 
     // Number, what to do, where, and the skill it adds the most. Green can be done right now
-    private Border BuildStep(int number, string title, string where, string warning, BuildHelp? gain, bool ready, Action? open, string? tip, bool ghostText)
+    private Border BuildStep(int number, string title, string where, string warning, BuildHelp? gain, bool ready, Action? open, string? tip, bool ghostText, string clash = "")
     {
         var row = new DockPanel();
         var badge = new Border
@@ -209,6 +216,7 @@ public partial class MainWindow
         text.Children.Add(head);
         text.Children.Add(PlannerText(where, NornPalette.Slate300, ghostText, wrap: true));
         if (warning != "") text.Children.Add(PlannerText(warning, NornPalette.Rose300, ghostText, wrap: true));
+        if (clash != "") text.Children.Add(PlannerText(clash, NornPalette.CritGold, ghostText, wrap: true));
         row.Children.Add(text);
         var card = PlannerRow(row, ghostText, open, tip);
         card.CornerRadius = new CornerRadius(6);
@@ -348,8 +356,11 @@ public partial class MainWindow
         if (skill.Lowers.Count > 0) Add("Lowers " + string.Join(", ", skill.Lowers), NornPalette.Rose300);
         if (skill.Replaces != "") Add($"Over {skill.Replaces}", NornPalette.Slate300);
         if (skill.Arc is { } arc && !skill.Done)
-            Add(ArcText(arc, skill.Name) + (arc.Piece == "" ? ". Keep it for this piece" : ". Install it now"), NornPalette.Emerald300);
-        string tip = $"Aim for Lv10{(skill.OnGear ? "" : ". Only Abandoned God Arcs have it")}{(_state.ShowSkills ? "\nSee which of your God Arcs have it" : "")}";
+        {
+            Add(ArcText(arc, skill.Name) + (arc.Piece != "" ? $". Install it now: {ArcWhere(arc)}" : arc.UsedOn != "" ? "" : ". Keep it for this piece"), NornPalette.Emerald300);
+            if (arc.UsedOn != "") Add(ArcClash(arc), NornPalette.CritGold);
+        }
+        string tip = $"Aim for Lv10{(skill.OnGear ? "" : ". Only Abandoned God Arcs have it")}{(_state.ShowSkills ? "\nSee which of your God Arcs have it" : "")}{(skill.Arc is { UsedOn: not "" } ? $"\n{ClashTip}" : "")}";
         var row = PlannerRow(sp, ghostText, _state.ShowSkills ? () => OpenSkill(skill.Id) : null, $"{skill.Text}\n{tip}");
         row.Padding = new Thickness(9, 4, 9, 5);
         return row;
@@ -405,7 +416,8 @@ public partial class MainWindow
         sp.Children.Add(LevelBar(from, to));
         if (arc == null) return sp;
         sp.Children.Add(PlannerText(ArcText(arc, skill.Name), NornPalette.Emerald300, ghostText, NornType.Small, true, wrap: true));
-        sp.Children.Add(PlannerText(ArcPlace(arc), NornPalette.Slate100, ghostText, NornType.Small, wrap: true));
+        sp.Children.Add(PlannerText($"{ArcPlace(arc)}. {ArcWhere(arc)}", NornPalette.Slate100, ghostText, NornType.Small, wrap: true));
+        if (ArcClash(arc) is { Length: > 0 } clash) sp.Children.Add(PlannerText(clash, NornPalette.CritGold, ghostText, NornType.Small, wrap: true));
         return sp;
     }
 

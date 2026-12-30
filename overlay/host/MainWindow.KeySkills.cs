@@ -32,7 +32,7 @@ public partial class MainWindow
         if (missing.Count > 0) AddBuildTitle("Still missing", ready > 0 ? $"{ready} of {missing.Count} ready to install" : Of(missing.Count), ghostText);
         if (ready > 0)
         {
-            var help = PlannerText("In green, the ones on your Abandoned God Arcs. In the game: Craft, Install Skill", NornPalette.Slate200, ghostText, wrap: true);
+            var help = PlannerText($"In green, the ones on your Abandoned God Arcs. {InGame}", NornPalette.Slate200, ghostText, wrap: true);
             help.Margin = new Thickness(0, 0, 0, 6);
             BodyStack.Children.Add(help);
         }
@@ -50,7 +50,18 @@ public partial class MainWindow
     }
 
     private static string ArcText(SkillArc arc, string skill) =>
-        $"You have it{(arc.Name == skill ? "" : $" inside {arc.Name}")}: Lv{arc.Level}, for {arc.Kind}";
+        $"You have it{(arc.Name == skill ? "" : $" inside {arc.Name}")}: Lv{arc.Level}";
+
+    private const string InGame = "In the game: Craft, Install Skill, sorted By Acquisition";
+
+    private static string ArcWhere(SkillArc arc) => arc.Place == 0 ? "" : $"{arc.List} list, {arc.Place} of {arc.PlaceTotal} ({arc.Kind})";
+
+    // Installing uses up the God Arc: the same one cannot go to the set you wear and to the end-game set
+    private static string ArcClash(SkillArc arc) =>
+        arc.WantedFor != "" ? $"Your only Lv{arc.Level}. End game wants it for {arc.WantedFor}, rank {arc.WantedRank}"
+        : arc.UsedOn != "" ? $"Your only Lv{arc.Level}. Now uses it on {arc.UsedOn}" : "";
+
+    private const string ClashTip = "Installing uses up the God Arc. Install it now if you will keep using the piece you wear, or keep it if you will craft the other one soon";
 
     private static string ArcPlace(SkillArc arc) => arc.Over == "" ? $"Install it on {arc.Piece}, in a free slot" : $"Install it on {arc.Piece}, over {arc.Over}";
 
@@ -94,11 +105,13 @@ public partial class MainWindow
         {
             Line(ArcText(arc!, skill.Name), NornPalette.Emerald300, true);
             Line(ArcPlace(arc!), NornPalette.Slate100);
+            Line(ArcWhere(arc!), NornPalette.Sky200);
+            if (ArcClash(arc!) is { Length: > 0 } clash) Line(clash, NornPalette.CritGold);
         }
         else
         {
             Line(how, NornPalette.Slate200);
-            if (arc != null) Line($"{(arc.Name == skill.Name ? "Yours" : $"Your {arc.Name}")} (Lv{arc.Level}) is for {arc.Kind}, not for this set", NornPalette.Slate200);
+            if (arc != null) Line($"{(arc.Name == skill.Name ? "Yours" : $"Your {arc.Name}")} (Lv{arc.Level}) goes on a {(arc.List == "Melee Weapon" ? "blade" : arc.List.ToLowerInvariant())}, and this set has none", NornPalette.Slate200);
         }
         // "Burst: Combo Master" and "Combo Master" are easy to mix up
         string plain = skill.Name.StartsWith("Burst: ") ? skill.Name[7..] : "";
