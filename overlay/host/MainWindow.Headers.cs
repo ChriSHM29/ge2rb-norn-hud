@@ -312,9 +312,14 @@ public partial class MainWindow
                 _searchOpen = !_searchOpen;
                 _settingsOpen = false;
                 RenderAll();
-                if (_searchOpen) Dispatcher.BeginInvoke(() => SearchBox.Focus());
+                BodyScroll.ScrollToTop();
+                if (_searchOpen) Dispatcher.BeginInvoke(() =>
+                {
+                    SearchBox.Focus();
+                    SearchBox.SelectAll();
+                });
             },
-            "Search missions or Aragami",
+            "Find gear, skills, materials, missions or Aragami",
             fontSize: NornType.Body,
             padding: HeaderPad);
         searchBtn.Margin = new Thickness(0, 0, 4, 0);

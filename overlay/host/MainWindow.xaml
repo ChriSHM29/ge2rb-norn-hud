@@ -77,7 +77,7 @@
                         BorderThickness="0,0,0,1"
                         Padding="10,5"/>
 
-                <!-- 2. Collapsible Mission / Aragami Search Drawer (Prep only) -->
+                <!-- 2. Search box over everything; its results take the place of the tabs (Prep only) -->
                 <Border x:Name="SearchDrawer"
                         DockPanel.Dock="Top"
                         Visibility="Collapsed"
@@ -85,14 +85,11 @@
                         BorderBrush="#1AFFFFFF"
                         BorderThickness="0,0,0,1"
                         Padding="10,8">
-                    <StackPanel>
-                        <TextBox x:Name="SearchBox"
-                                 Style="{StaticResource NornSearchStyle}"
-                                 Tag="Search a mission or Aragami…"
-                                 TextChanged="SearchBox_TextChanged"
-                                 KeyDown="SearchBox_KeyDown"/>
-                        <StackPanel x:Name="SearchResultsPanel" Margin="0,6,0,0"/>
-                    </StackPanel>
+                    <TextBox x:Name="SearchBox"
+                             Style="{StaticResource NornSearchStyle}"
+                             Tag="Gear, skill, material or mission…"
+                             TextChanged="SearchBox_TextChanged"
+                             KeyDown="SearchBox_KeyDown"/>
                 </Border>
 
                 <!-- 3. MISSION | PLANNER | SKILLS | BUILDS | HUNTS tabs and their search boxes (Prep only) -->

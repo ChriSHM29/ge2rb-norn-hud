@@ -225,9 +225,9 @@ public partial class MainWindow
     }
 
     // An Abandoned God Arc with the wanted skill. It fits any gear of its category; the class is only its icon
-    private Border BuildSkillArc(SkillArc arc, bool ghostText) => BuildPlace(
+    private Border BuildSkillArc(SkillArc arc, bool ghostText, Action? open = null) => BuildPlace(
         arc.Name, $"{(arc.Count > 1 ? $"{arc.Count} × " : "")}Lv{arc.Level}", (arc.Worn == "" ? $"For any {(arc.List == "Melee Weapon" ? "blade" : arc.List.ToLowerInvariant())}" : $"Fits your {arc.Worn}") + (arc.Place == 0 ? "" : $"\n{ArcWhere(arc)}"),
-        arc.Lowers, arc.Worn != "", null,
+        arc.Lowers, arc.Worn != "", open,
         (arc.Contains.Count > 0 ? $"Includes {string.Join(", ", arc.Contains)}\n" : "") + $"{InGame}, and pick {arc.Name}", ghostText);
 
     // Craftable gear that comes with the wanted skills
@@ -248,17 +248,23 @@ public partial class MainWindow
         StackPanel? details = null;
         if (_openParts.Contains(key))
         {
-            details = new StackPanel { Margin = new Thickness(0, 0, 0, 3) };
-            details.Children.Add(FactChips(gear.Rank, gear.Place, gear.PlaceTotal, gear.Kind, gear.Elements, ghostText));
-            foreach (var skill in gear.Skills.OrderByDescending(s => s.Match))
-            {
-                details.Children.Add(BuildSkillLine(skill, ghostText));
-                AddSkillContents(details, skill, 19, ghostText);
-            }
+            details = GearDetails(gear, ghostText);
             if (gear.Missing.Count > 0) details.Children.Add(PlannerText($"Missing {string.Join(", ", gear.Missing)}", NornPalette.Slate200, ghostText, wrap: true));
         }
         return BuildLine(gear.Name, gear.Equipped ? $"{note} · equipped" : note, NornPalette.White, gear.Equipped ? NornPalette.Emerald300 : NornPalette.Muted(ghostText),
             details, () => ToggleOpen(key), "Its skills and where it is in the game", ghostText);
+    }
+
+    private StackPanel GearDetails(SkillGear gear, bool ghostText)
+    {
+        var details = new StackPanel { Margin = new Thickness(0, 0, 0, 3) };
+        details.Children.Add(FactChips(gear.Rank, gear.Place, gear.PlaceTotal, gear.Kind, gear.Elements, ghostText));
+        foreach (var skill in gear.Skills.OrderByDescending(s => s.Match))
+        {
+            details.Children.Add(BuildSkillLine(skill, ghostText));
+            AddSkillContents(details, skill, 19, ghostText);
+        }
+        return details;
     }
 
     private DockPanel BuildSkillLine(GearSkill skill, bool ghostText)

@@ -338,7 +338,7 @@ public sealed class GearSkill
     public bool Match { get; set; }
 }
 
-public sealed class SkillGear
+public class SkillGear
 {
     public string Name { get; set; } = "";
     public string Kind { get; set; } = "";
@@ -375,6 +375,7 @@ public sealed class SkillOrigin
 // An Abandoned God Arc you own with a skill
 public sealed class SkillArc
 {
+    public int Id { get; set; } // of the skill, when it comes from a search
     public string Name { get; set; } = ""; // the skill it holds: the one wanted or a compound that includes it
     public List<string> Contains { get; set; } = new();
     public List<string> Lowers { get; set; } = new();
@@ -723,17 +724,60 @@ public sealed class BriefingTarget
     public List<string> Bonds { get; set; } = new();
 }
 
-public sealed class MissionSearchHit
+/// <summary>Everything that matches the search box, what you own and need first.</summary>
+public sealed class FindResponse
 {
-    public string Id { get; set; } = "";
-    public string RankLabel { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Field { get; set; } = "";
+    public string Query { get; set; } = "";
+    public bool Synced { get; set; }
+    public bool Known { get; set; } // whether it has read what you own, now or before the game was closed
+    public List<SkillArc> Arcs { get; set; } = new();
+    public List<FoundGear> Gear { get; set; } = new();
+    public List<GearSkill> Skills { get; set; } = new(); // on none of your God Arcs
+    public List<FoundMaterial> Materials { get; set; } = new();
+    public int MaterialsYours { get; set; }
+    public List<FoundCraft> Craft { get; set; } = new();
+    public List<FoundMission> Missions { get; set; } = new();
+    public Dictionary<string, int> Totals { get; set; } = new(); // of each group, also what does not fit in its list
 }
 
-public sealed class SearchResponse
+public sealed class FoundGear : SkillGear
 {
-    public List<MissionSearchHit> Results { get; set; } = new();
+    public bool BySkill { get; set; }
+    public string Why { get; set; } = "";
+}
+
+public sealed class FoundMaterial
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int Have { get; set; }
+    public int Need { get; set; } // for every craft on the way to the goals
+    public List<string> Goals { get; set; } = new();
+    public int Uses { get; set; }
+    public List<string> Other { get; set; } = new();
+    public List<FoundMission> Missions { get; set; } = new();
+}
+
+public sealed class FoundCraft
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public int Rank { get; set; }
+    public int NextId { get; set; }
+    public bool Goal { get; set; }
+    public bool Ready { get; set; }
+    public string Note { get; set; } = "";
+}
+
+public sealed class FoundMission
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Rank { get; set; }
+    public string Field { get; set; } = "";
+    public string Who { get; set; } = ""; // Aragami in it that match
+    public int Rate { get; set; }
 }
 
 public sealed class WsEnvelope

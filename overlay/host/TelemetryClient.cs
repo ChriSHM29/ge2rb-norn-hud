@@ -264,18 +264,16 @@ public sealed class TelemetryClient : IDisposable
         }
     }
 
-    public async Task<List<MissionSearchHit>> SearchMissionsAsync(string query)
+    public async Task<FindResponse?> FindAsync(string query)
     {
         try
         {
-            var q = Uri.EscapeDataString(query);
-            var json = await _http.GetStringAsync($"{_httpBase}/api/search-missions?q={q}");
-            var parsed = JsonSerializer.Deserialize<SearchResponse>(json, JsonOpts);
-            return parsed?.Results ?? new List<MissionSearchHit>();
+            var json = await _http.GetStringAsync($"{_httpBase}/api/find?q={Uri.EscapeDataString(query)}");
+            return JsonSerializer.Deserialize<FindResponse>(json, JsonOpts);
         }
         catch
         {
-            return new List<MissionSearchHit>();
+            return null;
         }
     }
 

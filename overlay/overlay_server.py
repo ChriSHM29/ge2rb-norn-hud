@@ -52,6 +52,7 @@ else:
 from build_advisor import BuildAdvisor  # noqa: E402
 from config_store import ConfigStore  # noqa: E402
 from craft_planner import CraftPlanner  # noqa: E402
+from finder import Finder  # noqa: E402
 from goals import Goals  # noqa: E402
 from gear_art import GearArt  # noqa: E402
 from hunt_log import HuntLog, build_hunt  # noqa: E402
@@ -133,6 +134,7 @@ class OverlayBridgeState:
         self.blood_arts_by_id = {b["id"]: b for b in self.blood_arts}
         self.planner = CraftPlanner(DATA_DIR / "planner.json", GearArt(self.aragami, self.missions, PUBLIC_DIR))
         self.builds = BuildAdvisor(self.planner)
+        self.finder = Finder(self.planner, self.missions, self.aragami_by_id)
         self.stock: Counter = Counter()
         self.stock_synced: bool = False
         self.gear: list[dict] = []
@@ -854,30 +856,12 @@ async def api_hunt_delete(request: Request):
     return JSONResponse({"ok": True})
 
 
-async def api_search_missions(request: Request):
-    q = (request.query_params.get("q") or "").strip().lower()
-    if len(q) < 2:
-        return JSONResponse({"results": []})
-    hits = []
-    for m in state.missions:
-        hit_title = q in m["name"].lower()
-        hit_enemy = any(
-            q in (state.aragami_by_id.get(tid, {}).get("name", "").lower())
-            for tid in (m.get("targetIds") or [])
-        )
-        if hit_title or hit_enemy:
-            r = m.get("rank")
-            hits.append(
-                {
-                    "id": m["id"],
-                    "rankLabel": f"R{r:02d}" if isinstance(r, int) else "R--",
-                    "name": m["name"],
-                    "field": m.get("field", ""),
-                }
-            )
-            if len(hits) >= 7:
-                break
-    return JSONResponse({"results": hits})
+async def api_find(request: Request):
+    await asyncio.to_thread(state._read_storage)
+    query = request.query_params.get("q") or ""
+    found = await asyncio.to_thread(state.finder.find, query, state.stock, state.gear, state.arcs, list(state.goals.gear))
+    # Without a save read since the overlay opened, it cannot tell what is yours
+    return JSONResponse({**found, "query": query, "synced": state.stock_synced, "known": bool(state.stock)})
 
 
 async def api_select_mission(request: Request):
@@ -976,7 +960,7 @@ routes = [
     Route("/api/hunts", api_hunts, methods=["GET"]),
     Route("/api/hunts/delete", api_hunt_delete, methods=["POST"]),
     Route("/api/planner/search", api_planner_search, methods=["GET"]),
-    Route("/api/search-missions", api_search_missions, methods=["GET"]),
+    Route("/api/find", api_find, methods=["GET"]),
     Route("/api/config", api_config, methods=["POST"]),
     Route("/api/select-mission", api_select_mission, methods=["POST"]),
     Route("/api/rescan", api_rescan, methods=["POST"]),

@@ -12,7 +12,7 @@ public partial class MainWindow
     // "final" is the piece it leads to, so the planner can show the whole line
     private void PlanCraft(int id, int? final = null)
     {
-        (_planOpen, _pickingCraft) = (true, false);
+        (_planOpen, _pickingCraft, _searchOpen) = (true, false, false);
         BodyScroll.ScrollToTop();
         _ = _client.PostConfigAsync(new { prepTab = "planner", plannerTarget = id, plannerFor = final });
     }

@@ -36,10 +36,12 @@ public partial class MainWindow
         _storageVersion = st.StorageVersion;
         if (st.PrepTab == "builds" && _build != null) _ = LoadBuildAsync();
         if (st.PrepTab == "skills" && _skillResult != null) _ = SearchSkillsAsync(keepPlace: true);
+        if (_searchOpen) _ = FindAsync(keepPlace: true);
     }
 
     private void OpenPrepTab(string prepTab)
     {
+        _searchOpen = false;
         if (prepTab == "planner" && _state.PrepTab == "planner") (_planOpen, _pickingCraft) = (false, false);
         BodyScroll.ScrollToTop();
         _ = _client.PostConfigAsync(new { prepTab });

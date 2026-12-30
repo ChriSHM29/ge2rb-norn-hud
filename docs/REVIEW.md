@@ -139,7 +139,7 @@ Los errores más graves vinieron de reglas que se dieron por ciertas sin probarl
 ## Qué sigue
 
 1. Igualar el recuento de SKILLS (hallazgo 7).
-2. Un buscador único en ⌕ para piezas, God Arcs y materiales.
+2. ~~Un buscador único en ⌕ para piezas, God Arcs y materiales.~~ Hecho después de este review, sin publicar.
 3. El puesto de canjes, crafts y materiales, con capturas del juego (hallazgo 4).
 4. Limitar *Next hunt* al rango del jugador (hallazgo 3).
 5. Pasar los controles con clics al proyecto y registrar los fallos de envío (hallazgos 5 y 6).

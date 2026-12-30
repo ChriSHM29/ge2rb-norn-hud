@@ -116,6 +116,13 @@ class AccessTests(Isolated):
     def test_a_domain_pointed_at_this_computer_is_refused(self):
         self.assertEqual(self.client("evil.example:17420").get("/api/state").status_code, 403)
 
+    def test_find_answers_every_group(self):
+        found = self.client().get("/api/find", params={"q": "hannibal"}).json()
+        self.assertEqual(found["query"], "hannibal")
+        self.assertEqual(set(found["totals"]), {"arcs", "gear", "skills", "materials", "craft", "missions"})
+        self.assertGreater(len(found["missions"]), 0)
+        self.assertFalse(found["known"])  # no save read: it must not say that you have none
+
     def test_own_windows_and_local_pages_work(self):
         self.assertEqual(self.client().get("/api/bridge").json()["app"], "norn-bridge")
         page = {"origin": "http://localhost:5173"}

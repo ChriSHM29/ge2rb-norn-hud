@@ -72,7 +72,7 @@ public partial class MainWindow : Window
     // Starts true: XAML sliders raise ValueChanged while InitializeComponent is still building the tree
     private bool _suppressUiEvents = true;
     private bool _geometryInitialized;
-    private List<MissionSearchHit> _searchResults = new();
+    private FindResponse? _found;
     private CancellationTokenSource? _searchCts;
     private readonly DispatcherTimer _sliderSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private bool _isResizing;
@@ -291,14 +291,14 @@ public partial class MainWindow : Window
             bool welcome = !settings && (!st.Welcomed || _welcomeOpen);
             // Only when it says something the briefing does not: other weapons, another state, or a clash it could not check
             bool gearLine = _gearOverrideOpen || !st.AutoEquip || st.StateMode != "Normal" || (st.Briefing?.Take == null && st.Briefing?.ResistedAlerts.Count > 0);
-            GearSection.Visibility = onMission && !settings && !welcome && gearLine ? Visibility.Visible : Visibility.Collapsed;
+            bool finding = _searchOpen && !settings && !welcome;
+            GearSection.Visibility = onMission && !settings && !welcome && !finding && gearLine ? Visibility.Visible : Visibility.Collapsed;
             FooterBorder.Visibility = isGhostStyle ? Visibility.Collapsed : Visibility.Visible;
             SettingsDrawer.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
-            SearchDrawer.Visibility = _searchOpen ? Visibility.Visible : Visibility.Collapsed;
+            SearchDrawer.Visibility = finding ? Visibility.Visible : Visibility.Collapsed;
 
             RenderPrepHeader(st, isGhostText);
             RenderUpdateBar(st, isGhostText, show: !welcome);
-            if (_searchOpen) RenderSearchResults(isGhostText);
             RenderPrepTabs(st, isGhostText);
             if (settings)
             {
@@ -310,6 +310,11 @@ public partial class MainWindow : Window
             {
                 PrepTabsBar.Visibility = Visibility.Collapsed;
                 RenderWelcome(st, isGhostText);
+            }
+            else if (finding)
+            {
+                PrepTabsBar.Visibility = Visibility.Collapsed;
+                RenderFind(isGhostText);
             }
             else if (st.PrepTab == "planner")
             {
