@@ -37,6 +37,8 @@ public sealed class TelemetryState
     public bool CraftAlerts { get; set; } = true;
     public bool ShowBuilds { get; set; } = true;
     public bool ShowHunts { get; set; } = true;
+    public bool CombatLog { get; set; }
+    public string CombatLogFolder { get; set; } = "";
     public bool OnlyOverGame { get; set; }
     public bool Welcomed { get; set; } = true;
     public bool CheckUpdates { get; set; }
@@ -117,6 +119,9 @@ public sealed class HuntRecord
     public double RivalDps { get; set; }
     public int? VsBest { get; set; }
     public bool Best { get; set; }
+    public long Other { get; set; } // poison
+    public long Rest { get; set; } // damage that your game did not know who took
+    public bool Guest { get; set; }
     public List<DpsMember> Members { get; set; } = new();
     public List<long> Curve { get; set; } = new();
     public List<long> RivalCurve { get; set; } = new();
@@ -589,11 +594,15 @@ public sealed class DpsMember
     public string Color { get; set; } = "#E63946";
     public long TotalDamage { get; set; }
     public long BladeDamage { get; set; }
+    public long PoisonDamage { get; set; } // of the poison that a hit of this player put
+    public long GunDamage { get; set; } // the game does not tell the weapon of every hit
     public double SharePct { get; set; }
     public double Dps { get; set; }
     public double BurstDps { get; set; } // of the last 10 seconds, 0 out of combat
     public int Hits { get; set; }
-    public double CritRatePct { get; set; }
+    public double? CritRatePct { get; set; } // null if it is not known of every hit
+    public bool WeaponKnown { get; set; } = true; // the game does not tell the weapon of every hit
+    public bool Known { get; set; } = true; // false for the others when you are a guest
     public long MaxHit { get; set; }
 }
 
@@ -606,6 +615,9 @@ public sealed class CombatDps
     public string LastHuntMission { get; set; } = "";
     public double ElapsedSec { get; set; }
     public long TotalDamage { get; set; }
+    public long OtherDamage { get; set; } // of the total, poison
+    public long RestDamage { get; set; } // of the total, what this game does not know who took
+    public bool Guest { get; set; }
     public double PartyDps { get; set; }
     public List<DpsMember> Members { get; set; } = new();
 }

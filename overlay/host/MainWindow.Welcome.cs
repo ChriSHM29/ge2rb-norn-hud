@@ -47,7 +47,7 @@ public partial class MainWindow
 
         AddBuildTitle("Your choice", "", ghostText);
         BodyStack.Children.Add(MakeSwitch("DPS meter and hunt history", st.DpsEnabled, v => new { dpsEnabled = v, showDps = v }, ghostText, null));
-        AddNote("Loads a small observer into the game's memory to read the damage, and removes it when you turn it off. "
+        AddNote("Loads a small observer into the game's memory to read the damage, and stops it when you turn it off. "
             + "Everything else only reads the game.", 0);
         BodyStack.Children.Add(MakeSwitch("Tell me about new versions", st.CheckUpdates, v => new { checkUpdates = v }, ghostText, null));
         AddNote("Asks GitHub once a day. It never downloads or installs anything.", 0);

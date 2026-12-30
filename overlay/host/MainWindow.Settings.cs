@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
@@ -75,9 +77,11 @@ public partial class MainWindow
         AddSwitch("Flash on enrage and ailments", st.CombatAlerts, v => new { combatAlerts = v }, ghostText,
             "", under: true, usable: st.ShowHpBar);
         AddSwitch("DPS meter", st.DpsEnabled, v => new { dpsEnabled = v, showDps = v }, ghostText,
-            "Loads a small observer into the game to read the damage. Off removes it");
+            "Loads a small observer into the game to read the damage. Off stops it");
         AddSwitch("Only DPS in combat", st.DpsOnly, v => new { dpsOnly = v }, ghostText,
             "The combat panel hides the targets", under: true, usable: st.DpsEnabled);
+        AddSwitch("Combat log", st.CombatLog, v => new { combatLog = v }, ghostText,
+            "A text file for each hunt: every hit, what it took and why", under: true, usable: st.DpsEnabled);
         AddSwitch("Hunts", st.ShowHunts, v => new { showHunts = v }, ghostText,
             "Saves the damage of your hunts on this computer. Needs the DPS meter");
         AddSwitch("Next", st.ShowPlanner, v => new { showPlanner = v }, ghostText,
@@ -90,6 +94,9 @@ public partial class MainWindow
         AddSettingsButton(st.Pinned ? "Unpin mission" : "Pin mission", st.Pinned, ghostText,
             () => _ = _client.PostConfigAsync(new { pinned = !st.Pinned }),
             "Keep this mission on screen even if you accept another one");
+        if (st.CombatLog && Directory.Exists(st.CombatLogFolder))
+            AddSettingsButton("Open combat logs", false, ghostText, () => Process.Start(new ProcessStartInfo(st.CombatLogFolder) { UseShellExecute = true }),
+                "The folder with the text files of your last hunts");
         AddSettingsButton("Rescan mission", false, ghostText, () => _ = _client.RescanAsync(true),
             $"Read the mission again (Shift+{KeyFor("combat")})");
     }

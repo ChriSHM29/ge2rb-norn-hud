@@ -71,14 +71,20 @@ def make_hunts(log: HuntLog):
 
 def fighter(slot: int, name: str, damage: int, share: float, hits: int) -> dict:
     return {"slot": slot, "name": name, "isLocal": slot == 0, "color": "#38BDF8", "totalDamage": damage, "bladeDamage": damage * 9 // 10,
-            "gunDamage": damage // 10, "sharePct": share, "dps": damage / 100, "burstDps": damage / 80, "hits": hits, "critRatePct": 21.0, "maxHit": 1617}  # fmt: skip
+            "gunDamage": damage // 10, "poisonDamage": 1200 if slot == 1 else 0, "sharePct": share, "dps": damage / 100, "burstDps": damage / 80, "hits": hits, "critRatePct": 21.0, "maxHit": 1617}  # fmt: skip
 
 
 FIGHT = {
     "enabled": True, "status": "active", "detail": "", "inCombat": True, "isLastHunt": False, "lastHuntMission": "", "elapsedSec": 100.0,
-    "totalDamage": 100000, "partyDps": 1000.0, "recentHits": [],
-    "members": [fighter(1, "Ciel", 45000, 45.0, 210), fighter(0, "You", 35000, 35.0, 372), fighter(2, "Nana", 20000, 20.0, 120)],
+    "totalDamage": 105000, "otherDamage": 5000, "restDamage": 0, "guest": False, "partyDps": 1050.0, "recentHits": [],
+    "members": [fighter(1, "Ciel", 45000, 42.9, 210), fighter(0, "You", 35000, 33.3, 372), fighter(2, "Nana", 20000, 19.0, 120)],
 }  # fmt: skip
+# The same hunt in the room of another: only your own damage and the total are known
+GUEST_FIGHT = {
+    **FIGHT, "otherDamage": 0, "restDamage": 70000, "guest": True,
+    "members": [fighter(0, "You", 35000, 33.3, 372), *({**fighter(n, name, 0, 0.0, 0), "known": False} for n, name in ((1, "Ciel"), (2, "Nana")))],
+}  # fmt: skip
+fight = FIGHT
 stock, gear, arcs = make_save()
 failures = 0
 
@@ -123,6 +129,12 @@ async def refuse(request):
     return server.JSONResponse({})
 
 
+async def guest(request):
+    global fight
+    fight = GUEST_FIGHT if (await request.json())["on"] else FIGHT
+    return server.JSONResponse({})
+
+
 async def config(request):
     global failures
     if failures > 0:
@@ -137,17 +149,18 @@ def main():
     state.config = {**server.DEFAULT_CONFIG, "welcomed": True, "checkUpdates": False, "dpsEnabled": False}
     state.goals = server.Goals(planner)
     state.hunts = HuntLog(FOLDER / "hunt_history.json")
+    state.combat_log.folder = FOLDER
     make_hunts(state.hunts)
     state.game_running, state.detection_source = True, "memory"
     state.active_mission_id = next(m["id"] for m in state.missions if m["name"] == "Scotch Opening")
     state.game_rect = [0, 0, 1920, 1080]
     state.dps.set_enabled = lambda on: None  # never touches the game
-    state.dps.snapshot = lambda: FIGHT
+    state.dps.snapshot = lambda: fight
     state.reader.read_storage = lambda: (dict(stock), list(gear))
     state.reader.read_arcs = lambda: list(arcs)
     state.poll_once = lambda force_rescan=False: state._poll_planner(True)
     state._read_storage()
-    for path, answer in (("/test/give", give), ("/test/install", install), ("/test/arc", find_arc), ("/test/report", report), ("/test/refuse", refuse), ("/api/config", config)):
+    for path, answer in (("/test/give", give), ("/test/install", install), ("/test/arc", find_arc), ("/test/report", report), ("/test/refuse", refuse), ("/test/guest", guest), ("/api/config", config)):
         server.app.router.routes.insert(0, Route(path, answer, methods=["POST"]))
     sys.argv = [sys.argv[0], str(PORT)]
     server.main()

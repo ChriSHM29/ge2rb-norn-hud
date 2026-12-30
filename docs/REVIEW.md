@@ -124,6 +124,8 @@ En combate, con 7 enemigos simulados, el panel pasa de 495 a 259 px de alto y ya
 | 9 | Baja | ⌕ acepta trozos de palabra: «mars» encuentra *Antiwear Marsh Top* | Corregido en la fase 1: esos resultados esperan detrás de un botón |
 | 10 | Baja | `OverlayHudView` y `BossHpBarView` (2.465 líneas) parecen restos de la edición WebView2 en esta rama | Confirmado: solo se abren con `?mode=overlay` y `?mode=hpbar`, que esta edición no usa. Falta decidir si se retiran |
 | 11 | Alta | El panel de combate compartía sitio con el del lobby y tapaba el reloj del juego. Visto por el jugador en una caza real, después de este review | Corregido en v2.10.0: cada uno tiene su sitio, y el de combate evita el HUD del juego |
+| 12 | Alta | El medidor de DPS perdía el 7 % del daño del grupo en seis cazas grabadas con un compañero online, y hasta el 17 % en una: no contaba el veneno ni los golpes online que quitan más de lo que anuncian. El reloj retrocedía tras 15 s sin pegar | Corregido en local, sin publicar. Solo o como anfitrión se cuenta la vida que el propio juego dice que quita cada golpe; de invitado, el daño propio que calcula su juego y el total del grupo, sin nada de los demás. Ya no se deduce nada. Comprobado en cinco partidas reales con NPC, 270.856 de vida en total, sin diferencias, y el veneno en la última (5 envenenamientos, 60 tics, todos de quien los puso). Faltan el online y el modo invitado |
+| 13 | Alta | El observador del medidor se descargaba del juego 80 ms después de apagarlo o de cerrar NORN: un golpe detenido dentro volvía a código que ya no estaba y el juego se cerraba. Reproducido 3 de 3 congelando un golpe, fuera del juego | Corregido en local, sin publicar: ya no se descarga, solo repone las llamadas. 100 de 100 en la misma prueba |
 
 Corregidos en v2.9.1: el choque entre *Now* y *End game*, y la regla del tipo de arma de los God Arcs.
 
@@ -139,6 +141,8 @@ Los errores más graves vinieron de reglas que se dieron por ciertas sin probarl
 | Melee Weapon, Gun y Shield mezclan todos los tipos de su grupo | Las mismas capturas |
 | Un God Arc de Long Blade se puede usar en una Variant Scythe | Probado por el jugador; en armas de fuego y escudos se supone igual |
 | Las recompensas llegan 1 s y 6 s después de salir del campo | Una caza real de Thin Ice |
+| Tus golpes y los de los personajes del juego quitan lo que anuncian, o nada sobre un cadáver. Los de un compañero online pueden quitar más o menos | Seis cazas grabadas a 60 lecturas por segundo, siendo el anfitrión |
+| El veneno y las trampas quitan vida sin que el juego avise de ningún golpe | Las mismas cazas |
 
 ### Sin comprobar
 
@@ -152,7 +156,11 @@ Los errores más graves vinieron de reglas que se dieron por ciertas sin probarl
 ### Lo que no se toca
 
 - **El objetivo:** decirte en segundos qué llevar, dónde pegar y qué hacer después, encima del juego.
-- La lectura del juego es de solo lectura; solo el medidor de DPS carga algo en él, y se puede apagar.
+- La lectura del juego es de solo lectura; solo el medidor de DPS carga algo en él, y se puede apagar. Lo cargado se queda inactivo hasta cerrar el juego: no debe descargarse nunca.
+- El juego baja la vida de los enemigos en dos sitios: los golpes (`0x1F49375`, solo donde se aloja la partida, con el jugador) y el veneno (`0x1E7EFB1`, sin autor). Ghidra lo confirma en las 1.102 funciones que usan esa zona; el código cifrado del juego no se puede leer. El golpe que pone el veneno se ve porque sube los fotogramas que le quedan (`enemigo+0x1D0`). Los avisos de golpe no dicen si llegó a un enemigo vivo, y algunos golpes no se avisan.
+- La ficha de cada golpe trae el nivel (`+0x52`, dos bits bajos; 298 de 298 igual que el aviso) y el movimiento del cuerpo (`+0x4C`): los golpes de arma blanca lo llevan y los disparos no, que llevan `+0x54`.
+- Mientras un enemigo aparece, el juego le devuelve al instante la vida que le quitan.
+- Un invitado manda sus golpes solo al anfitrión (`0x1F43958`) y recibe la vida que queda, no quién la quitó.
 - Ligero: hasta 2 % de un núcleo y unos 165 MB con el juego abierto.
 - La única petición a internet es el aviso de versión nueva.
 - Ninguna función desaparece sin que otra pantalla la cubra antes.

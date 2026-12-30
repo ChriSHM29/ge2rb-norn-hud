@@ -127,6 +127,7 @@ VA_ENEMY_MANAGER = 0x016A6E78
 GOD_SURVIVAL_PTR_OFFSET = 0x001B569C
 ENEMY_MGR_IMPL_OFFSET = 0x28
 ENEMY_VEC_BEGIN_OFFSET = 0x48
+ENEMY_MGR_GUEST_OFFSET = 0x116  # u8, 0 where the HP of the enemies is taken; a guest gets it from the host
 
 # Verified EnemyObject / EnemyClass / RegionState offsets (from GetEnemyMaxHitPoint, GetEnemyGroupHitPointRatio,
 # GetEnemyGroupRegionBreakRem, EnemyObject_to_EnemyInfo 0x01F4B2EC, RegionState::ctor 0x01F81AB1, DamageApply 0x01F43D02):
@@ -812,6 +813,7 @@ class Ge2rbTelemetryReader:
                 local_slot = 0
 
             names: dict[int, str] = {}
+            npcs: list[int] = []
             for slot in range(4):
                 # Same slot -> block mapping as the game's own lookup (0x01F8E17A)
                 block = 0 if slot == local_slot else (slot + 1 if slot < local_slot else slot)
@@ -822,10 +824,11 @@ class Ge2rbTelemetryReader:
                         # Capitalize lowercase GE2RB NPC codenames (e.g. "livie" -> "Livie") while preserving player casing
                         if name.islower():
                             name = name.capitalize()
+                            npcs.append(slot)
                         names[slot] = name
 
             local_total = max(0, self._read_i32(STATIC_BASE_DEFAULT + RVA_LOCAL_TOTAL_DMG))
-            return {"names": names, "localSlot": local_slot, "localTotalDmg": local_total}
+            return {"names": names, "npcs": npcs, "localSlot": local_slot, "localTotalDmg": local_total}
 
     def read_storage(self) -> Optional[tuple[dict[int, int], list[dict]]]:
         """
@@ -948,6 +951,35 @@ class Ge2rbTelemetryReader:
                 "shieldClass": shield_cls,
                 "shieldName": shield_name,
             }
+
+    def read_enemy_hp(self) -> Optional[tuple[bool, list[tuple[int, int]]]]:
+        """
+        Whether this game is the one that takes the HP (solo or hosting), and the id and HP of every enemy. None out of a
+        mission. In as few reads as possible: it runs about 40 times per second.
+        """
+        with self._lock:
+            if not self._handle or not self._pool_base:
+                return None
+            manager = self._read_u32(VA_ENEMY_MANAGER)
+            if not 0x10000 <= manager < 0x7FFF0000:
+                return None
+            impl = self._read_u32(manager + ENEMY_MGR_IMPL_OFFSET)
+            size = ENEMY_MGR_GUEST_OFFSET + 1 - ENEMY_VEC_BEGIN_OFFSET
+            head = self._read_bytes(impl + ENEMY_VEC_BEGIN_OFFSET, size) if 0x10000 <= impl < 0x7FFF0000 else None
+            if not head:
+                return False, []
+            hosting = head[-1] == 0
+            begin, end = struct.unpack_from("<II", head)
+            size = end - begin
+            if not (0x10000 <= begin <= end < 0x7FFF0000 and size % 4 == 0 and size <= 256):
+                return hosting, []
+            raw = self._read_bytes(begin, size) if size else None
+            out = []
+            for enemy in struct.unpack(f"<{size // 4}I", raw) if raw else ():
+                core = self._read_bytes(enemy + ENEMY_OBJ_UID, ENEMY_OBJ_HP - ENEMY_OBJ_UID + 4)
+                if core and 0x10000 <= struct.unpack_from("<I", core, ENEMY_OBJ_CLASS_PTR - ENEMY_OBJ_UID)[0] < 0x7FFF0000:
+                    out.append((struct.unpack_from("<I", core, 0)[0], max(0, struct.unpack_from("<i", core, ENEMY_OBJ_HP - ENEMY_OBJ_UID)[0])))
+            return hosting, out
 
     def read_combat_field_state(self, preferred_aragami_ids: Optional[set[str]] = None) -> dict:
         """

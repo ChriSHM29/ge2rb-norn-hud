@@ -85,7 +85,7 @@ Write-Host "=== [3/5] Staging runtime payload & compressing payload.zip ===" -Fo
 Copy-Item -Recurse -Force (Join-Path $PyDistDir "norn_bridge") (Join-Path $StageDir "bridge")
 
 New-Item -ItemType Directory -Force -Path (Join-Path $StageDir "observer") | Out-Null
-Copy-Item -Force (Join-Path $RepoRoot "overlay\observer\norn_dmg_observer32.dll") (Join-Path $StageDir "observer\")
+Copy-Item -Force (Join-Path $RepoRoot "overlay\observer\norn_hit_observer32.dll") (Join-Path $StageDir "observer\")
 Copy-Item -Force (Join-Path $RepoRoot "overlay\observer\norn_injector32.exe") (Join-Path $StageDir "observer\")
 Copy-Item -Force (Join-Path $RepoRoot "overlay\ocr_worker.ps1") (Join-Path $StageDir "ocr_worker.ps1")
 

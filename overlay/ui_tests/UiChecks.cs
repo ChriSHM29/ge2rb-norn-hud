@@ -408,11 +408,23 @@ public partial class MainWindow
         await Expect("and nothing is cut", () => BodyScroll.ExtentHeight <= BodyScroll.ViewportHeight + 1, () => $"{BodyScroll.ExtentHeight} in {BodyScroll.ViewportHeight}");
         await _client.PostConfigAsync(new { dpsOnly = true });
         await Expect("with only the meter everyone has them", () => _isDpsOnly && Numbers() == 3, () => Numbers());
+        await Expect("the poison of a player is with his numbers", () => Inside<NornText>(BodyStack).Any(t => t.Text.Contains("poison 1,200") || t.Text.Contains("poison 1.2k")), () => string.Join(" | ", Inside<NornText>(BodyStack).Select(t => t.Text).Where(t => t.Contains("crit"))));
+        await Expect("poison has its own line", () => Shows("Poison") && !Shows("Poison and traps") && Shows("5,000 · 5%"));
         foreach (string style in new[] { "tactical", "perimeter" })
         {
             await _client.PostConfigAsync(new { uiStyle = style });
             await Expect($"{style}: also", () => _activeStyle == style && Numbers() == 3, () => Numbers());
         }
+        // In the room of another, the damage of the others is not known, and that is what it says
+        int Unknown() => Inside<NornText>(BodyStack).Count(t => t.Text == "—");
+        await Test("guest", new { on = true });
+        foreach (string style in new[] { "ghost", "tactical", "perimeter" })
+        {
+            await _client.PostConfigAsync(new { uiStyle = style });
+            await Expect($"{style}: a guest only sees your damage and the rest", () => _activeStyle == style && Unknown() == 2 && Numbers() == 1
+                && Shows("Rest of the party") && Shows("70.0k · 67%") && !Shows("Poison") && !Inside<NornText>(BodyStack).Any(t => t.Text is "1" or "2" or "3"), () => $"{Unknown()} unknown, {Numbers()} with numbers: {string.Join(" | ", Inside<NornText>(BodyStack).Select(t => t.Text))}");
+        }
+        await Test("guest", new { on = false });
         await _client.PostConfigAsync(new { compact = false, uiStyle = "ghost", dpsOnly = false, dpsEnabled = false });
         await Until(() => !_isCompact && _activeStyle == "ghost");
 

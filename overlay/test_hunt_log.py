@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from starlette.testclient import TestClient
 
-from dps_tracker import WEAPON_BLADE
+from damage_match import Hit
 from hunt_log import MAX_HUNTS, HuntLog
 import overlay_server as server
 
@@ -104,7 +104,7 @@ class PollTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         with mock.patch.object(server, "CONFIG_PATH", Path(folder.name) / "overlay_config.json"):
             self.st = server.OverlayBridgeState()
-        self.now, self.seq, self.in_field, self.pid, self.hits = 1000.0, 0, False, 7, []
+        self.now, self.in_field, self.pid, self.hits = 1000.0, False, 7, []
         self.hp = [10_000, 5_000]
         self.mission = self.st.missions[50]
         st = self.st
@@ -121,11 +121,12 @@ class PollTests(unittest.TestCase):
                 "enemies": [{"uid": i, "hp": h, "maxHp": m} for i, (h, m) in enumerate(zip(self.hp, (10_000, 5_000)))]
                 if self.in_field else [],
             },
+            read_enemy_hp=lambda: (True, list(enumerate(self.hp))) if self.in_field else None,
             read_storage=lambda: None,
             read_arcs=lambda: None,
         )  # fmt: skip
         st.dps._mmap = mock.Mock()  # attached
-        st.dps.drain_raw_hits = lambda pid, game_ready=True: (self.hits, False)
+        st.dps.drain_ring = lambda pid, game_ready=True: (self.hits, [], False)
         clock = mock.Mock(time=lambda: self.now, monotonic=lambda: self.now)
         for target in ("dps_tracker.time",):
             patcher = mock.patch(target, clock)
@@ -141,9 +142,8 @@ class PollTests(unittest.TestCase):
         self.now += after
         self.hits = []
         for slot, dmg in damage:
-            self.seq += 1
-            self.hits.append((self.seq, dmg, slot, WEAPON_BLADE, 0, 0.1))
             enemy = 0 if self.hp[0] >= dmg else 1
+            self.hits.append((enemy, Hit(slot), self.hp[enemy], self.hp[enemy] - dmg, 0.0, False, dmg))
             self.hp[enemy] -= dmg
         self.st.poll_once()
 

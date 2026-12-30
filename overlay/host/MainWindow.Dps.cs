@@ -35,17 +35,18 @@ public partial class MainWindow
         long maxDmg = Math.Max(1, members.Max(m => m.TotalDamage));
         // Every row has its second line of numbers while the panel fits in the free strip of the game; if not, only yours
         int targets = st.DpsOnly || _activeStyle == "perimeter" ? 0 : st.Briefing?.Targets.Count ?? 0;
-        double height = (isGhostStyle ? 65 : 107) + members.Count * (isGhostStyle ? 42 : 46) + targets * (targets > MaxFullTargets ? 21 : 50);
+        double height = (isGhostStyle ? 65 : 107) + (combat.OtherDamage > 0 ? 18 : 0) + (combat.RestDamage > 0 ? 18 : 0) + members.Count * (isGhostStyle ? 42 : 46) + targets * (targets > MaxFullTargets ? 21 : 50);
         bool roomy = !compact || height * st.Scale <= FreeStrip();
 
         for (int idx = 0; idx < members.Count; idx++)
         {
             var m = members[idx];
-            double barPct = combat.TotalDamage > 0 ? Math.Max(0.04, (double)m.TotalDamage / maxDmg) : 0;
+            double barPct = combat.TotalDamage > 0 && m.Known ? Math.Max(0.04, (double)m.TotalDamage / maxDmg) : 0;
             root.Children.Add(bareGhost
                 ? BuildGhostDpsRow(m, rowInnerW * barPct, roomy || m.IsLocal ? rowInnerW : 0, isNarrow)
-                : BuildDpsRow(m, idx + 1, rowInnerW * barPct, detailed: !compact, tight, ghostText, isNarrow, roomy || m.IsLocal ? rowInnerW - 14 : 0));
+                : BuildDpsRow(m, combat.Guest ? 0 : idx + 1, rowInnerW * barPct, detailed: !compact, tight, ghostText, isNarrow, roomy || m.IsLocal ? rowInnerW - 14 : 0));
         }
+        AddOwnerlessDamage(root, combat.OtherDamage, combat.RestDamage, combat.TotalDamage, combat.Guest, roomy, ghostText);
 
         return root;
     }
@@ -92,6 +93,9 @@ public partial class MainWindow
         left.Children.Add(new NornText
         {
             Text = "DPS",
+            ToolTip = combat.TotalDamage == 0 ? null : combat.Guest
+                ? "You are a guest: your game knows your damage and the total of the party. Only the game of the host knows the others"
+                : "The game tells how much HP each hit takes",
             FontFamily = NornPalette.FontDisplay,
             FontSize = NornType.Body,
             FontWeight = FontWeights.Bold,
@@ -239,16 +243,46 @@ public partial class MainWindow
         };
     }
 
+    // What cannot be given to anybody. The rest of a guest is always there, as without it the total would not add up
+    private static void AddOwnerlessDamage(Panel into, long poison, long rest, long total, bool guest, bool roomy, bool ghostText)
+    {
+        if (roomy && poison * 200 > total)
+            into.Children.Add(BuildOwnerlessDamage("Poison", "Poison that did not come from a hit, so it only counts for the party", poison, total, ghostText));
+        if (guest && rest > 0)
+            into.Children.Add(BuildOwnerlessDamage("Rest of the party", "You are a guest, and only the game of the host knows who did it", rest, total, ghostText));
+        else if (roomy && rest * 200 > total)
+            into.Children.Add(BuildOwnerlessDamage("Unknown", "HP that the enemies lost without the game saying who took it", rest, total, ghostText));
+    }
+
+    private static DockPanel BuildOwnerlessDamage(string name, string tip, long damage, long total, bool ghostText)
+    {
+        var line = new DockPanel
+        {
+            Margin = new Thickness(0, 1, 0, 1),
+            ToolTip = tip,
+        };
+        NornText Text(string text) => new()
+        {
+            Text = text, FontFamily = NornPalette.FontUi, FontSize = NornType.Fine, Foreground = NornPalette.Slate200, GhostOutline = ghostText,
+        };
+        var value = Text($"{NornPalette.FormatCompactNum(damage)} · {damage * 100.0 / Math.Max(1, total):0}%");
+        DockPanel.SetDock(value, Dock.Right);
+        line.Children.Add(value);
+        line.Children.Add(Text(name));
+        return line;
+    }
+
     // What the last seconds and the hits look like, as much as fits in a line. The first ones matter the most
     private static NornText CombatNumbers(DpsMember m, double width, bool ghostText)
     {
-        int gun = m.TotalDamage > 0 ? (int)Math.Round((m.TotalDamage - m.BladeDamage) * 100.0 / m.TotalDamage) : 0;
+        int gun = m.TotalDamage > 0 ? (int)Math.Round(m.GunDamage * 100.0 / m.TotalDamage) : 0;
         var parts = new List<string>();
         if (m.BurstDps >= 1) parts.Add($"now {NornPalette.FormatCompactNum(m.BurstDps)}/s");
-        parts.Add($"crit {m.CritRatePct:0}%");
+        if (m.CritRatePct is { } crit) parts.Add($"crit {crit:0}%");
+        if (m.PoisonDamage > 0) parts.Add($"poison {NornPalette.FormatCompactNum(m.PoisonDamage)}");
         parts.Add($"max {NornPalette.FormatCompactNum(m.MaxHit)}");
         parts.Add($"{m.Hits} hits");
-        if (gun > 0) parts.Add($"gun {gun}%");
+        if (gun > 0 && m.WeaponKnown) parts.Add($"gun {gun}%");
         while (parts.Count > 1 && string.Join(" · ", parts).Length * 6.4 > width) parts.RemoveAt(parts.Count - 1);
         return new NornText
         {
@@ -269,7 +303,7 @@ public partial class MainWindow
         var nums = new StackPanel { Orientation = Orientation.Horizontal };
         nums.Children.Add(new NornText
         {
-            Text = isNarrow
+            Text = !m.Known ? "—" : isNarrow
                 ? $"{Math.Round(m.Dps)}/s"
                 : $"{NornPalette.FormatCompactNum(m.TotalDamage)} · {Math.Round(m.Dps)}/s",
             FontFamily = NornPalette.FontMono,
@@ -278,7 +312,7 @@ public partial class MainWindow
             Foreground = NornPalette.Slate100,
             GhostOutline = true,
         });
-        if (!isNarrow)
+        if (!isNarrow && m.Known)
         {
             nums.Children.Add(new NornText
             {
@@ -321,7 +355,7 @@ public partial class MainWindow
             Background = NornPalette.FromHex(m.Color),
         };
         gStack.Children.Add(track);
-        if (detailWidth > 0 && m.Hits > 0) gStack.Children.Add(CombatNumbers(m, detailWidth, ghostText: true));
+        if (detailWidth > 0 && m.Hits > 0 && m.Known) gStack.Children.Add(CombatNumbers(m, detailWidth, ghostText: true));
         return gStack;
     }
 
@@ -360,7 +394,7 @@ public partial class MainWindow
         var rightNums = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         rightNums.Children.Add(new NornText
         {
-            Text = NornPalette.FormatCompactNum(m.TotalDamage),
+            Text = m.Known ? NornPalette.FormatCompactNum(m.TotalDamage) : "—",
             FontFamily = NornPalette.FontMono,
             FontSize = NornType.Body,
             FontWeight = FontWeights.Bold,
@@ -370,7 +404,7 @@ public partial class MainWindow
         });
         rightNums.Children.Add(new NornText
         {
-            Text = $"{Math.Round(m.Dps)}/s",
+            Text = m.Known ? $"{Math.Round(m.Dps)}/s" : "",
             FontFamily = NornPalette.FontMono,
             FontSize = small,
             FontWeight = FontWeights.SemiBold,
@@ -383,7 +417,7 @@ public partial class MainWindow
         {
             rightNums.Children.Add(new NornText
             {
-                Text = $"{m.SharePct:0}%",
+                Text = m.Known ? $"{m.SharePct:0}%" : "",
                 FontFamily = NornPalette.FontMono,
                 FontSize = small,
                 Foreground = NornPalette.Slate300,
@@ -399,7 +433,7 @@ public partial class MainWindow
         var leftName = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         leftName.Children.Add(new NornText
         {
-            Text = rank.ToString(CultureInfo.InvariantCulture),
+            Text = rank > 0 ? rank.ToString(CultureInfo.InvariantCulture) : "", // a guest does not know who did more
             FontFamily = NornPalette.FontMono,
             FontSize = small,
             FontWeight = FontWeights.Bold,
@@ -432,8 +466,8 @@ public partial class MainWindow
         topLine.Children.Add(leftName);
         rowStack.Children.Add(topLine);
 
-        if (detailed && m.Hits > 0) rowStack.Children.Add(BuildDpsRowDetail(m, tight, ghostText, isNarrow));
-        else if (combatWidth > 0 && m.Hits > 0) rowStack.Children.Add(CombatNumbers(m, combatWidth, ghostText));
+        if (detailed && m.Hits > 0 && m.Known) rowStack.Children.Add(BuildDpsRowDetail(m, tight, ghostText, isNarrow));
+        else if (combatWidth > 0 && m.Hits > 0 && m.Known) rowStack.Children.Add(CombatNumbers(m, combatWidth, ghostText));
 
         rowGrid.Children.Add(rowStack);
         rowContainer.Child = rowGrid;
@@ -442,7 +476,7 @@ public partial class MainWindow
 
     private static DockPanel BuildDpsRowDetail(DpsMember m, bool tight, bool ghostText, bool isNarrow)
     {
-        int bladePct = m.TotalDamage > 0 ? (int)Math.Round(m.BladeDamage * 100.0 / m.TotalDamage) : 0;
+        int Pct(long damage) => m.TotalDamage > 0 ? (int)Math.Round(damage * 100.0 / m.TotalDamage) : 0;
         var sub = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 1, 0, 0) };
         if (!isNarrow)
         {
@@ -459,7 +493,12 @@ public partial class MainWindow
         }
         sub.Children.Add(new NornText
         {
-            Text = $"Blade {bladePct}%, gun {100 - bladePct}%, crit {m.CritRatePct:0}%",
+            Text = string.Join(", ", new[]
+            {
+                m.WeaponKnown ? $"Blade {Pct(m.BladeDamage)}%, gun {Pct(m.GunDamage)}%" : "",
+                m.PoisonDamage > 0 ? $"poison {Pct(m.PoisonDamage)}%" : "",
+                m.CritRatePct is { } crit ? $"crit {crit:0}%" : "",
+            }.Where(t => t != "")),
             FontFamily = NornPalette.FontUi,
             FontSize = NornType.Small,
             Foreground = NornPalette.Muted(ghostText),

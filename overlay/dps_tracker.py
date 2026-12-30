@@ -1,8 +1,8 @@
 r"""
 Relink-Logs-style Per-Character Live DPS & Damage Tracker for GE2RB.exe.
-- Connects to the crash-safe 32-bit observer DLL (`norn_dmg_observer32.dll`) over a lock-free
-  named shared-memory ring buffer (`Local\NornGe2rbDmgRing_<pid>`).
-- Zero gameplay or save modification; cleanly detaches and restores stock bytes on exit.
+- Connects to the 32-bit observer DLL (`norn_hit_observer32.dll`) over a lock-free named shared-memory ring buffer
+  (`Local\NornGe2rbHitRing_<pid>`). On exit it puts the calls of the game back and stays idle: unloading could close the game.
+- Zero gameplay or save modification.
 - Tracks per party slot (Player 1, Co-op teammates, and NPCs):
     Total Damage, Share %, Overall DPS, 10s Burst DPS, Blade vs Gun split, Crit/Weakpoint %, Max Hit.
 """
@@ -11,36 +11,41 @@ from __future__ import annotations
 from collections import deque
 import ctypes
 from dataclasses import dataclass, field
+import logging
 import mmap
 from pathlib import Path
 import struct
 import subprocess
+import threading
 import time
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Optional, Sequence
 
-RING_MAGIC = 0x4E524E32  # "NRN2"
+from combat_log import CombatLog
+from damage_match import WEAPON_BLADE, WEAPON_GUN, Credit, ExactDamage, GuestDamage, Hit, Loss, Sent
+
+log = logging.getLogger("norn.dps")
+
+RING_MAGIC = 0x334E524E  # "NRN3"
+RING_VERSION = 7
 RING_CAPACITY = 4096
 RING_HEADER_SIZE = 64
-EVENT_SIZE = 16
+EVENT_SIZE = 128
 RING_TOTAL_SIZE = RING_HEADER_SIZE + RING_CAPACITY * EVENT_SIZE
 
-RING_HDR_FMT = "<IIIiiiiI"
-EVENT_FMT = "<IIiBBBB"
+RING_HDR_FMT = "<IIIiiI"  # magic, version, capacity, events written, active, pid
+EVENT_FMT = "<IIBBBxIiiiHH"  # seq, tick, kind, slot, effect, enemy, damage, HP before and after, poison left before and after
+# From the card of the hit: the move of the body that made it, and its flags
+CARD_MOVE_FMT, CARD_MOVE_AT = "<H", 32 + 0x4C - 0x08
+CARD_FLAGS_AT, FLAG_SHOT = 32 + 0x58 - 0x08, 0x04
+CARD_AT, CARD_SIZE = 32, 84
 
-WEAPON_BLADE = 1
-WEAPON_GUN = 2
-
-# The game reports a hit slightly before the enemy loses HP, so each side waits this long for the other
-HP_MATCH_WINDOW_SEC = 0.65
-# Measured delay between both, and how far from it to look for the hits of a drop: first close, then wider
-HP_DELAY_SEC = 0.09
-HP_DELAY_SLACK_SEC = (0.02, 0.07)
-# How long a drop waits for the hits that add up to it before it is shared out in order
-EXACT_WAIT_SEC = 0.15
+KIND_HIT, KIND_POISON, KIND_SENT = 1, 2, 3
 
 CURVE_STEP_SEC = 5
 
-RawHit = tuple[int, int, int, int, int, float]  # seq, damage, slot, weapon, tier, seconds ago
+RawLoss = tuple[int, Optional[Hit], int, int, float, bool, int, int, int]  # as in Loss, with the seconds ago in the fifth place
+RawSent = tuple[int, Hit, int, float]  # enemy, hit, damage, seconds ago
+EnemyLook = Optional[tuple[bool, list[tuple[int, int]]]]  # whether the HP is taken here, and id and HP of each enemy
 
 # Local player in the overlay's accent blue; teammates avoid red, gold and green, which carry other meanings
 LOCAL_COLOR = "#38BDF8"
@@ -53,68 +58,27 @@ class MemberStats:
     total_damage: int = 0
     blade_damage: int = 0
     gun_damage: int = 0
+    poison_damage: int = 0  # of the poison that a hit of this player put
     hits: int = 0
+    armed_hits: int = 0  # with a known weapon
+    rated_hits: int = 0  # with a known tier
     crit_hits: int = 0  # hit_tier >= 2 (Effective / Crit Weakpoint flash)
     max_hit: int = 0
-    first_hit_ts: Optional[float] = None
-    last_hit_ts: Optional[float] = None
     recent_hits: deque = field(default_factory=deque)  # (wall_ts, damage)
     curve: list[int] = field(default_factory=list)  # damage in each CURVE_STEP_SEC of the hunt
 
 
-@dataclass
-class PendingHit:
-    """A reported hit still waiting for (the rest of) its HP drop."""
-
-    since: float
-    seq: int
-    remaining: int
-    slot: int
-    weapon: int
-    tier: int
-    counted: int = 0
-    feed: Optional[dict] = None
-
-
-@dataclass
-class HpDrop:
-    """HP that one living enemy lost between two polls."""
-
-    start: float
-    end: float
-    amount: int
-
-    def likely(self, hits: Iterable[PendingHit], slack: float) -> list[PendingHit]:
-        """Hits that had time to take HP before this poll, but not before the previous one."""
-        first = self.start - HP_DELAY_SEC - slack
-        last = self.end - HP_DELAY_SEC + slack
-        return [h for h in hits if first <= h.since <= last]
-
-
-def _hits_adding_up_to(amount: int, hits: list[PendingHit]) -> list[PendingHit]:
-    """The most hits whose damage is exactly `amount`; [] if none."""
-    best: dict[int, tuple[int, ...]] = {0: ()}
-    for i, hit in enumerate(hits):
-        if not hit.remaining:
-            continue
-        for total, used in list(best.items()):
-            total += hit.remaining
-            if total <= amount and len(best.get(total, ())) < len(used) + 1:
-                best[total] = (*used, i)
-    return [hits[i] for i in best.get(amount, ())]
-
-
 class Ge2rbDpsTracker:
-    def __init__(self, observer_dir: Path):
+    def __init__(self, observer_dir: Path, combat_log: Optional[CombatLog] = None):
+        self.log = combat_log or CombatLog(observer_dir)  # which writes nothing until it is enabled
         self.observer_dir = observer_dir
         self.injector_exe = observer_dir / "norn_injector32.exe"
-        self.observer_dll = observer_dir / "norn_dmg_observer32.dll"
+        self.observer_dll = observer_dir / "norn_hit_observer32.dll"
 
         self.enabled: bool = True
         self._attached_pid: Optional[int] = None
         self._mmap: Optional[mmap.mmap] = None
         self._last_seq: int = 0
-        self._prev_idle_sec: Optional[int] = None
         self._attach_status: str = "idle"  # "active" | "idle" | "disabled" | "error"
         self._attach_detail: str = "Waiting for GE2RB.exe"
         self._last_attach_attempt: float = 0.0
@@ -131,9 +95,19 @@ class Ge2rbDpsTracker:
         self.recent_feed: deque = deque(maxlen=10)
         self.is_last_hunt: bool = False
         self.last_hunt_mission: str = ""
-        self._hp_drops: list[HpDrop] = []
-        self._prev_poll: float = 0.0
-        self._pending_hits: deque[PendingHit] = deque()
+        self.other_damage: int = 0  # HP lost to poison that no hit put
+        self.rest_damage: int = 0  # HP lost that this game does not know who took
+        self._sure = ExactDamage(self.log.say)  # solo or hosting
+        self._mine = GuestDamage(self.log.say)
+        self._hosting: bool = False
+        self.guest: bool = False  # the game of the host took the HP, so this one only knows your hits
+        self._fight_sec: float = 0.0  # since the first damage, while some enemy was alive
+        self._enemy_hp: dict[int, int] = {}
+        self._alive: bool = False
+        self._last_look: float = 0.0
+        self._told: tuple = ()
+        # The HP is looked at from its own thread, many times between two polls
+        self._lock = threading.RLock()
         self._dirty: bool = True
 
     def set_enabled(self, enabled: bool):
@@ -149,26 +123,32 @@ class Ge2rbDpsTracker:
         self._dirty = True
 
     def reset_combat(self, reason: str = "manual"):
+        self.log.event(f"the meter starts from zero ({reason})")
         self.combat_start_ts = None
         self.combat_last_ts = None
         self.members.clear()
+        self.other_damage = 0
+        self.rest_damage = 0
+        self.guest = False
+        self._fight_sec = 0.0
         self.recent_feed.clear()
         self.is_last_hunt = False
         self.last_hunt_mission = ""
         if reason == "manual":
-            self._hp_drops.clear()
-            self._pending_hits.clear()
+            self._forget_waiting()
         self._dirty = True
         if reason != "manual":
             self._attach_detail = f"Live · New hunt ({reason})"
 
     def freeze_as_last_hunt(self, mission_label: str = ""):
         """Freeze the completed hunt's DPS parse so it remains readable in the Lobby until the next hunt starts."""
+        self._count(everything=True)
+        if self._sure.untold:
+            log.warning("The game took %d HP without telling", self._sure.untold)
         if sum(m.total_damage for m in self.members.values()) > 0:
             self.is_last_hunt = True
             if mission_label:
                 self.last_hunt_mission = mission_label
-            self._hp_drops.clear()
             self._dirty = True
 
     @property
@@ -180,12 +160,13 @@ class Ge2rbDpsTracker:
         return me.curve if me else []
 
     def _close_mmap(self):
-        if self._mmap is not None:
-            try:
-                self._mmap.close()
-            except Exception:
-                pass
-            self._mmap = None
+        with self._lock:
+            if self._mmap is not None:
+                try:
+                    self._mmap.close()
+                except Exception:
+                    pass
+                self._mmap = None
 
     def detach(self, pid_override: Optional[int] = None):
         pid = pid_override or self._attached_pid
@@ -245,7 +226,7 @@ class Ge2rbDpsTracker:
         # Already attached to this PID & ring alive
         if self._attached_pid == pid and self._mmap is not None:
             try:
-                magic, _ver, _cap, _wseq, active, _bok, _gok, rpid = struct.unpack_from(RING_HDR_FMT, self._mmap, 0)
+                magic, _ver, _cap, _wseq, active, rpid = struct.unpack_from(RING_HDR_FMT, self._mmap, 0)
                 if magic == RING_MAGIC and active == 1 and rpid == pid:
                     return True
             except Exception:
@@ -277,17 +258,21 @@ class Ge2rbDpsTracker:
                 creationflags=creationflags,
             )
             out = (res.stdout or "").strip()
+            if out == "ERR_OLD_OBSERVER":
+                self._attach_status = "error"
+                self._attach_detail = "Restart the game: it still has the meter of an older version"
+                return False
             if res.returncode != 0 or out not in ("ATTACHED", "ALREADY_ATTACHED"):
                 self._attach_status = "error"
                 self._attach_detail = f"Observer attach failed ({out or res.returncode})"
                 return False
 
-            mm = mmap.mmap(-1, RING_TOTAL_SIZE, tagname=f"Local\\NornGe2rbDmgRing_{pid}", access=mmap.ACCESS_READ)
-            magic, _ver, _cap, wseq, active, bok, gok, rpid = struct.unpack_from(RING_HDR_FMT, mm, 0)
-            if magic != RING_MAGIC or active != 1 or rpid != pid:
+            mm = mmap.mmap(-1, RING_TOTAL_SIZE, tagname=f"Local\\NornGe2rbHitRing_{pid}", access=mmap.ACCESS_READ)
+            magic, version, _cap, wseq, active, rpid = struct.unpack_from(RING_HDR_FMT, mm, 0)
+            if magic != RING_MAGIC or version != RING_VERSION or active != 1 or rpid != pid:
                 mm.close()
                 self._attach_status = "error"
-                self._attach_detail = "Observer ring header mismatch"
+                self._attach_detail = "The observer could not start. Restart the game"
                 return False
 
             self._mmap = mm
@@ -295,7 +280,7 @@ class Ge2rbDpsTracker:
             # Start consuming from current write cursor (or 0 if fresh attach)
             self._last_seq = max(0, wseq) if out == "ALREADY_ATTACHED" else 0
             self._attach_status = "active"
-            self._attach_detail = f"DPS LIVE (Blade:{'OK' if bok else '-'} · Gun:{'OK' if gok else '-'})"
+            self._attach_detail = "DPS LIVE"
             self._dirty = True
             return True
         except Exception as exc:
@@ -303,57 +288,105 @@ class Ge2rbDpsTracker:
             self._attach_detail = f"Observer error: {exc}"
             return False
 
-    def drain_raw_hits(self, pid: Optional[int], game_ready: bool = True) -> tuple[list[RawHit], bool]:
-        """
-        Reads & advances shared-memory ring cursor BEFORE reading EnemyObject HP so every drained
-        hit is guaranteed to already be reflected in live EnemyObject.hp (zero race condition).
-        """
-        if not self._ensure_attached(pid, game_ready=game_ready):
-            return [], False
+    def drain_ring(self, pid: Optional[int], game_ready: bool = True) -> tuple[list[RawLoss], list[RawSent], bool]:
+        """Attaches to the game if needed and takes what it told since the last time. True when it lost the observer."""
+        with self._lock:
+            if not self._ensure_attached(pid, game_ready=game_ready):
+                return [], [], False
+            told = self._read_ring()
+            return (*told, False) if told else ([], [], True)
 
-        assert self._mmap is not None
+    def _read_ring(self) -> Optional[tuple[list[RawLoss], list[RawSent]]]:
         try:
-            magic, _ver, _cap, wseq, active, _bok, _gok, _rpid = struct.unpack_from(RING_HDR_FMT, self._mmap, 0)
+            magic, _ver, _cap, wseq, active, _rpid = struct.unpack_from(RING_HDR_FMT, self._mmap, 0)
             if magic != RING_MAGIC or active != 1:
-                self._close_mmap()
-                self._attached_pid = None
-                return [], True
+                raise ValueError("the observer left")
         except Exception:
             self._close_mmap()
             self._attached_pid = None
-            return [], True
+            return None
 
-        batch: list[RawHit] = []
+        losses: list[RawLoss] = []
+        sent: list[RawSent] = []
         clock_ms = ctypes.windll.kernel32.GetTickCount()
         if wseq > self._last_seq:
             start_seq = max(self._last_seq + 1, wseq - RING_CAPACITY + 1)
+            self.log.missed(start_seq - self._last_seq - 1)
             for target_seq in range(start_seq, wseq + 1):
                 idx = (target_seq - 1) & (RING_CAPACITY - 1)
                 off = RING_HEADER_SIZE + idx * EVENT_SIZE
-                seq, tick_ms, dmg, slot, wkind, tier, _res = struct.unpack_from(EVENT_FMT, self._mmap, off)
-                if seq != target_seq or dmg <= 0 or slot > 3:
+                seq, tick_ms, kind, slot, effect, enemy, dmg, before, after, had, has = struct.unpack_from(EVENT_FMT, self._mmap, off)
+                if seq < target_seq and wseq - target_seq < 256:  # still being written; the next look takes it
+                    wseq = target_seq - 1
+                    break
+                if seq != target_seq:
+                    self.log.missed(1)
                     continue
                 age = ((clock_ms - tick_ms) & 0xFFFFFFFF) / 1000
-                batch.append((seq, dmg, slot, wkind, tier, age if age < HP_MATCH_WINDOW_SEC else 0.0))
+                # The effect is one of six kinds of damage with four tiers each
+                hit = Hit(slot, self._weapon(off), effect & 3 if effect < 24 else None, self._card(off)) if slot <= 3 else None
+                if kind in (KIND_HIT, KIND_POISON):
+                    losses.append((enemy, hit, max(0, before), max(0, after), age, kind == KIND_POISON, dmg, had, has))
+                elif kind == KIND_SENT and hit and dmg > 0:
+                    sent.append((enemy, hit, dmg, age))
             self._last_seq = wseq
-        return batch, False
+        return losses, sent
 
-    def poll(
-        self,
-        pid: Optional[int],
-        party_meta: dict,
-        game_ready: bool = True,
-        in_field: bool = False,
-        hp_drops: Iterable[int] = (),
-        drained_batch: Optional[list[RawHit]] = None,
-        drain_state_changed: bool = False,
-    ) -> bool:
-        """
-        Processes combat damage events, matching them with real living EnemyObject HP drops (which may
-        arrive a little later) to filter out dead-corpse devours & overkill inflation, and preserving
-        Last Hunt parse in the lobby. `hp_drops` has the HP lost by each living enemy since the last poll.
-        """
-        changed = self._dirty or drain_state_changed
+    def _card(self, event: int) -> bytes:
+        return bytes(self._mmap[event + CARD_AT : event + CARD_AT + CARD_SIZE]) if self.log.enabled else b""
+
+    def _weapon(self, event: int) -> int:
+        """In 385 hits of real hunts, the 314 of a blade had a move and the 71 of a bullet the flag, and none had both."""
+        if struct.unpack_from(CARD_MOVE_FMT, self._mmap, event + CARD_MOVE_AT)[0]:
+            return WEAPON_BLADE
+        return WEAPON_GUN if self._mmap[event + CARD_FLAGS_AT] & FLAG_SHOT else 0
+
+    def look(self, pid: Optional[int], game_ready: bool, read_hp: Callable[[], EnemyLook]) -> bool:
+        """The look of each poll, which also attaches to the game. True when it lost the observer."""
+        with self._lock:  # nobody else may look between the hits and the HP, or it would go up and down again
+            losses, sent, lost = self.drain_ring(pid, game_ready=game_ready)
+            self.take(read_hp() if game_ready else None, losses, sent)
+            return lost
+
+    def sample(self, read_hp: Callable[[], EnemyLook]):
+        """One look at the hits and at the HP of every enemy."""
+        with self._lock:
+            losses, sent = (self._read_ring() if self._mmap is not None else None) or ([], [])
+            self.take(read_hp(), losses, sent)
+
+    def take(self, seen: EnemyLook, losses: Sequence[RawLoss] = (), sent: Sequence[RawSent] = ()):
+        """`seen` is None out of a mission."""
+        with self._lock:
+            now = time.monotonic()
+            before, self._last_look = self._last_look, now
+            took = [Loss(now - age, enemy, hit, hp, left, *more) for enemy, hit, hp, left, age, *more in losses]
+            if seen is None:
+                if self._hosting:  # the last blow may come together with the end
+                    self._sure.add(now, took, ())
+                self._sure.start({})
+                self._mine.start({})
+                self._enemy_hp, self._alive, self._hosting = {}, False, False
+                return
+            # Without the observer nothing is told, so all there is to know is the HP that goes away
+            hosting, enemies = seen[0] and self._mmap is not None, seen[1]
+            self.log.look(now, "hosting" if hosting else "guest" if self._mmap is not None else "blind", enemies, len(took) + len(sent))
+            if hosting != self._hosting:
+                (self._sure if hosting else self._mine).start(self._enemy_hp)
+            self._hosting = hosting
+            if hosting:
+                self._sure.add(now, took, enemies)
+            else:
+                mine = [Sent(now - age, enemy, hit, dmg) for enemy, hit, dmg, age in sent if hit.slot == self.local_slot]
+                self._mine.add(now, mine, enemies)
+            # The clock only moves while there is something to fight, so it never has to go back
+            if self._alive and self.combat_start_ts is not None and not self.is_last_hunt:
+                self._fight_sec += min(now - before, 1.0)
+            self._enemy_hp = dict(enemies)
+            self._alive = any(hp > 0 for _, hp in enemies)
+
+    def poll(self, party_meta: dict, in_field: bool = False, state_changed: bool = False) -> bool:
+        """Counts what the game told since the last poll. True when there is something new to show."""
+        changed = self._dirty or state_changed
         self._dirty = False
 
         # Sync live party roster. A finished hunt keeps its own: room slots change once players leave the room
@@ -375,28 +408,13 @@ class Ge2rbDpsTracker:
             changed = True
         self._prev_local_total_dmg = local_total
 
-        if drained_batch is None:
-            drained_batch, d_changed = self.drain_raw_hits(pid, game_ready=game_ready)
-            changed = changed or d_changed
+        if in_field:
+            changed = self._count() or changed
+        else:
+            # Ignore stray non-field hits while keeping Last Hunt frozen
+            self._forget_waiting()
 
         now = time.time()
-        mono = time.monotonic()
-
-        if not in_field:
-            # Ignore stray non-field hits while keeping Last Hunt frozen
-            self._hp_drops.clear()
-            self._pending_hits.clear()
-        else:
-            for seq, dmg, slot, wkind, tier, age in drained_batch:
-                self._pending_hits.append(PendingHit(mono - age, seq, dmg, slot, wkind, tier))
-            self._hp_drops += [HpDrop(self._prev_poll, mono, amount) for amount in hp_drops]
-            changed = self._settle_pending_hits(mono, now) or changed
-            # Whatever never matched an HP drop was overkill or a hit on a dead body
-            while self._pending_hits and (mono - self._pending_hits[0].since) > HP_MATCH_WINDOW_SEC:
-                self._pending_hits.popleft()
-        self._prev_poll = mono
-
-        # Prune rolling 10s window while actively fighting so Burst DPS decays smoothly
         if not self.is_last_hunt and self.combat_last_ts and (now - self.combat_last_ts) <= 12.0:
             cutoff = now - 10.0
             for ms in self.members.values():
@@ -405,95 +423,82 @@ class Ge2rbDpsTracker:
                     changed = True
 
         # The clock, the averages and "in combat" move on their own, so tell the overlay once per second
-        idle = int(now - self.combat_last_ts) if self.combat_last_ts and not self.is_last_hunt else None
-        if idle is not None and idle > 16:
-            idle = None
-        if idle != self._prev_idle_sec:
-            self._prev_idle_sec = idle
+        told = (int(self._fight_sec), self._in_combat(now))
+        if told != self._told:
+            self._told = told
             changed = True
 
         return changed
 
-    def _settle_pending_hits(self, mono: float, now: float) -> bool:
-        """
-        Decides which waiting hits took the HP that living enemies lost. A swing can also land on a dead
-        body, and those hits look the same, so a drop goes to the hits that add up to it exactly. A killing
-        blow never does: after a short wait it is shared out in order, up to the HP that was left.
-        """
-        settled = False
-        waiting = []
-        for drop in self._hp_drops:
-            for slack in HP_DELAY_SLACK_SEC:
-                exact = _hits_adding_up_to(drop.amount, drop.likely(self._pending_hits, slack))
-                if exact:
-                    break
-            for hit in exact:
-                self._count_damage(hit, hit.remaining, now)
-                settled = True
-            if not exact:
-                waiting.append(drop)
-        self._hp_drops = []
-        for drop in waiting:
-            if mono - drop.end >= EXACT_WAIT_SEC:
-                likely = drop.likely(self._pending_hits, HP_DELAY_SLACK_SEC[-1])
-                for hit in likely + [h for h in self._pending_hits if h not in likely]:
-                    dmg = min(hit.remaining, drop.amount)
-                    if dmg > 0:
-                        self._count_damage(hit, dmg, now)
-                        drop.amount -= dmg
-                        settled = True
-            if drop.amount > 0 and mono - drop.end <= HP_MATCH_WINDOW_SEC:
-                self._hp_drops.append(drop)
-        return settled
+    def _in_combat(self, now: float) -> bool:
+        return bool(not self.is_last_hunt and self.combat_last_ts and (now - self.combat_last_ts) <= 15.0)
 
-    def _count_damage(self, hit: PendingHit, dmg: int, now: float):
+    def _forget_waiting(self):
+        with self._lock:
+            self._mine.clear()
+            self._sure.clear()
+
+    def _count(self, everything: bool = False) -> bool:
+        with self._lock:
+            mono = time.monotonic()
+            sure = self._sure.settle(mono, everything)
+            mine = self._mine.settle(mono, everything)
+        for credit in (*sure, *mine):
+            self._count_damage(credit, mono, time.time())
+        if mine and self._mmap is not None:  # after counting, as the first hit of a hunt forgets the one before
+            self.guest = True
+        return bool(sure or mine)
+
+    def _count_damage(self, credit: Credit, mono: float, now: float):
         # First real living hit of a new hunt clears frozen Last Hunt state automatically
         if self.is_last_hunt:
             self.reset_combat("new hunt")
 
         if self.combat_start_ts is None:
             self.combat_start_ts = now
+            self._fight_sec = max(0.0, mono - credit.at)
         self.combat_last_ts = now
 
+        hit, dmg = credit.hit, credit.amount
+        if hit is None:
+            if credit.poison:
+                self.other_damage += dmg
+            else:
+                self.rest_damage += dmg
+            return
         ms = self.members.get(hit.slot)
         if ms is None:
             ms = MemberStats(slot=hit.slot)
             self.members[hit.slot] = ms
 
-        # A hit can settle in several parts; it still counts as one hit
-        first_part = hit.counted == 0
-        hit.counted += dmg
-        hit.remaining -= dmg
-
         ms.total_damage += dmg
-        if hit.weapon == WEAPON_BLADE:
-            ms.blade_damage += dmg
-        else:
-            ms.gun_damage += dmg
-        if first_part:
-            ms.hits += 1
-            if hit.tier >= 2:
-                ms.crit_hits += 1
-        ms.max_hit = max(ms.max_hit, hit.counted)
-        if ms.first_hit_ts is None:
-            ms.first_hit_ts = now
-        ms.last_hit_ts = now
         ms.recent_hits.append((now, dmg))
-        step = int((now - self.combat_start_ts) // CURVE_STEP_SEC)
+        step = int(max(0.0, self._fight_sec - (mono - credit.at)) // CURVE_STEP_SEC)
         ms.curve.extend([0] * (step + 1 - len(ms.curve)))
         ms.curve[step] += dmg
+        if credit.poison:  # it is not another hit
+            ms.poison_damage += dmg
+            return
+        if hit.weapon == WEAPON_BLADE:
+            ms.blade_damage += dmg
+        elif hit.weapon == WEAPON_GUN:
+            ms.gun_damage += dmg
+        ms.hits += 1
+        ms.armed_hits += bool(hit.weapon)
+        if hit.tier is not None:
+            ms.rated_hits += 1
+            ms.crit_hits += hit.tier >= 2
+        ms.max_hit = max(ms.max_hit, dmg)
 
-        if hit.feed is None:
-            hit.feed = {
-                "seq": hit.seq,
+        self.recent_feed.appendleft(
+            {
                 "slot": hit.slot,
                 "name": self.party_names.get(hit.slot, f"Slot {hit.slot + 1}"),
-                "damage": 0,
-                "weapon": "Blade" if hit.weapon == WEAPON_BLADE else "Gun",
+                "damage": dmg,
+                "weapon": {WEAPON_BLADE: "Blade", WEAPON_GUN: "Gun"}.get(hit.weapon, ""),
                 "tier": hit.tier,
             }
-            self.recent_feed.appendleft(hit.feed)
-        hit.feed["damage"] = hit.counted
+        )
 
     def _member_color(self, slot: int) -> str:
         if slot == self.local_slot:
@@ -503,15 +508,10 @@ class Ge2rbDpsTracker:
 
     def snapshot(self) -> dict[str, Any]:
         now = time.time()
-        in_combat = bool(not self.is_last_hunt and self.combat_last_ts and (now - self.combat_last_ts) <= 15.0)
+        in_combat = self._in_combat(now)
+        elapsed = max(1.0, self._fight_sec) if self.combat_start_ts is not None else 0.0
 
-        if self.combat_start_ts is not None:
-            end_ts = now if in_combat else (self.combat_last_ts or now)
-            elapsed = max(1.0, end_ts - self.combat_start_ts)
-        else:
-            elapsed = 0.0
-
-        total_party_dmg = sum(m.total_damage for m in self.members.values())
+        total_party_dmg = sum(m.total_damage for m in self.members.values()) + self.other_damage + self.rest_damage
         party_dps = (total_party_dmg / elapsed) if elapsed > 0 else 0.0
 
         # Include all active slots (either dealt damage OR present in live party roster!)
@@ -535,7 +535,9 @@ class Ge2rbDpsTracker:
 
             share = (dmg / total_party_dmg * 100.0) if total_party_dmg > 0 else 0.0
             dps = (dmg / elapsed) if elapsed > 0 else 0.0
-            crit_pct = (crit_hits / hits * 100.0) if hits > 0 else 0.0
+            # With one hit that is not known there is no saying how many were good, or how much came from the gun
+            all_armed = bool(ms) and ms.armed_hits == hits
+            all_rated = bool(ms) and ms.rated_hits == hits
 
             rows.append(
                 {
@@ -546,11 +548,14 @@ class Ge2rbDpsTracker:
                     "totalDamage": dmg,
                     "bladeDamage": blade_dmg,
                     "gunDamage": gun_dmg,
+                    "poisonDamage": ms.poison_damage if ms else 0,
                     "sharePct": round(share, 1),
                     "dps": round(dps, 1),
                     "burstDps": round(burst_dps, 1),
                     "hits": hits,
-                    "critRatePct": round(crit_pct, 1),
+                    "critRatePct": round(crit_hits / hits * 100.0, 1) if all_rated and hits else None,
+                    "weaponKnown": all_armed,
+                    "known": slot == self.local_slot or not self.guest,
                     "maxHit": max_hit,
                 }
             )
@@ -567,6 +572,9 @@ class Ge2rbDpsTracker:
             "lastHuntMission": self.last_hunt_mission,
             "elapsedSec": round(elapsed, 1),
             "totalDamage": total_party_dmg,
+            "otherDamage": self.other_damage,
+            "restDamage": self.rest_damage,
+            "guest": self.guest,
             "partyDps": round(party_dps, 1),
             "members": rows,
             "recentHits": list(self.recent_feed)[:5],

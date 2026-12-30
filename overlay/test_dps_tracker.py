@@ -7,32 +7,15 @@ import unittest
 from unittest import mock
 
 import dps_tracker
-from dps_tracker import WEAPON_BLADE, WEAPON_GUN, Ge2rbDpsTracker
+from damage_match import WEAPON_BLADE, WEAPON_GUN, Hit
+from dps_tracker import Ge2rbDpsTracker
 
 TICK = 0.2
 
-# Hits of a real solo hunt as "ms/damage/tier/enemy". The body of enemy 0 lay next to enemy 1, so many swings hit
-# both, and only the HP of the living one went down.
-REAL_HP = [1149, 9196, 1149, 9066]
-REAL_HITS = """
-0/698/3/0 94/803/3/0 860/702/3/0 938/809/3/0 5625/1335/3/0 6125/1781/3/0 9344/172/2/1 9438/38/1/1
-9516/750/3/1 10110/2582/3/0 10188/1176/3/0 10266/1659/3/1 10375/56/1/1 10453/173/2/1 11172/38/1/1
-11266/1671/3/1 11360/56/1/1 12047/176/2/1 12141/39/1/1 12953/19/0/1 13047/19/0/1 13485/42/0/1 17110/1280/3/1
-19438/382/2/1 19844/427/2/1 19844/1991/3/0 20266/387/2/1 20422/1806/3/0 23000/792/3/0 23063/37/1/1
-23110/75/1/1 23797/76/1/1 23891/19/0/1 25703/3638/3/0 25766/54/1/1 25781/1658/3/1 25875/244/2/1 25953/79/1/1
-26500/3654/3/0 26594/54/1/1 26594/1145/3/0 26688/1665/3/0 26688/54/1/1 26766/1071/3/0 27313/54/1/1
-27406/27/0/1 28078/3692/3/0 28125/24/0/1 28188/1155/3/0 28203/27/0/1 28266/1682/3/0 30141/509/3/1
-30219/66/1/1 30641/56/0/1 43750/1497/3/2 44203/1361/3/2 44516/1374/3/2 45188/1991/3/2 46891/1335/3/2
-47391/1781/3/2 60860/63/1/3 61266/71/1/3 61719/65/1/3 62047/65/1/3 62672/47/0/3 64047/858/3/3 65922/63/1/3
-66391/42/0/3 70219/47/1/3 70344/27/0/3 70438/737/3/3 70516/87/0/3 72469/212/2/3 72563/54/1/3 72656/732/3/3
-73219/23/0/3 73297/737/3/3 73985/47/1/3 73985/55/1/3 74891/27/0/3 74985/80/1/3 75063/743/3/3 79141/38/1/3
-79219/76/1/3 79938/76/1/3 79938/38/1/3 80469/77/1/3 80547/38/1/3 81360/216/2/3 81438/55/1/3 82141/48/1/3
-82235/27/0/3 82313/747/3/3 83016/23/0/3 83016/28/0/3 83110/747/3/3 85172/35/0/3 85703/35/0/3 86078/875/3/3
-86531/32/0/3 88625/63/1/3 89016/35/0/3 89469/875/3/3 108406/32/0/3 108922/42/0/3
-"""
 
+class TrackerCase(unittest.TestCase):
+    hosting = True
 
-class DpsTrackerTests(unittest.TestCase):
     def setUp(self):
         self.now = 1000.0
         fake = mock.Mock(time=lambda: self.now, monotonic=lambda: self.now)
@@ -40,164 +23,362 @@ class DpsTrackerTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.dps = Ge2rbDpsTracker(Path("."))
-        self.seq = 0
-
-    def hit(self, damage, slot=0, weapon=WEAPON_BLADE, tier=0, age=0.1):
-        self.seq += 1
-        return (self.seq, damage, slot, weapon, tier, age)
-
-    def tick(self, *hits, hp_drop=(), in_field=True, after=TICK, local_total=1):
-        self.now += after
-        meta = {"names": {}, "localSlot": 0, "localTotalDmg": local_total}
-        drops = [hp_drop] if isinstance(hp_drop, int) else hp_drop  # one enemy or several
-        return self.dps.poll(1, meta, in_field=in_field, hp_drops=drops, drained_batch=list(hits))
-
-    def total(self):
-        return sum(m.total_damage for m in self.dps.members.values())
-
-    def test_hit_and_hp_drop_in_the_same_poll(self):
-        self.tick(self.hit(500), hp_drop=500)
-        self.assertEqual(self.total(), 500)
-
-    def test_hp_drop_one_poll_after_the_hit(self):
-        self.tick(self.hit(500, age=0.02))
-        self.assertEqual(self.total(), 0)
-        self.assertTrue(self.tick(hp_drop=500))
-        self.assertEqual(self.total(), 500)
-
-    def test_hp_drop_one_poll_before_the_hit(self):
-        self.tick(hp_drop=500)
-        self.tick(self.hit(500))
-        self.assertEqual(self.total(), 500)
-
-    def test_hit_settled_in_two_parts_counts_once(self):
-        self.tick(self.hit(300), self.hit(500, slot=1, weapon=WEAPON_GUN, tier=2), hp_drop=400)
-        self.tick(hp_drop=400)
+        self.dps._mmap = mock.Mock()  # attached
+        self.names = {}
+        self.local_slot = 0
+        self.hp = {0: 100_000, 1: 100_000}
         self.tick()
-        self.assertEqual(self.dps.members[0].total_damage, 300)
-        ally = self.dps.members[1]
-        self.assertEqual((ally.total_damage, ally.gun_damage, ally.hits, ally.crit_hits, ally.max_hit), (500, 500, 1, 1, 500))
-        self.assertEqual([h["damage"] for h in self.dps.recent_feed], [500, 300])
 
-    def test_overkill_is_cut_to_the_hp_left(self):
-        self.tick(self.hit(900), hp_drop=250)
-        for _ in range(5):
-            self.tick()
-        self.assertEqual(self.total(), 250)
+    def tick(self, *, losses=(), sent=(), after=TICK, in_field=True, local_total=1):
+        """Losses and sent hits are `(slot, damage, enemy=0, tier=0, weapon=blade)`; the slot of poison is None."""
+        self.now += after
 
-    def test_hits_on_a_dead_body_are_ignored(self):
-        self.tick(self.hit(500), hp_drop=500)
-        for _ in range(10):
-            self.tick(self.hit(900))
-        self.assertEqual(self.total(), 500)
+        def told(slot, damage, enemy=0, tier=0, weapon=WEAPON_BLADE):
+            return enemy, None if slot is None else Hit(slot, weapon, tier), damage
 
-    def test_unmatched_hit_expires(self):
-        self.tick(self.hit(900))
-        self.tick(hp_drop=300, after=1.0)
-        self.assertEqual(self.total(), 0)
-        self.assertFalse(self.dps._pending_hits)
+        took = []
+        for enemy, hit, damage in (told(*loss) for loss in losses):
+            left = max(0, self.hp[enemy] - damage)
+            took.append((enemy, hit, self.hp[enemy], left, 0.01, hit is None, damage))
+            self.hp[enemy] = left
+        gone = [(*told(*hit), 0.01) for hit in sent]
+        self.dps.take((self.hosting, list(self.hp.items())) if in_field else None, took, gone)
+        return self.dps.poll({"names": self.names, "localSlot": self.local_slot, "localTotalDmg": local_total}, in_field=in_field)
 
-    def test_leaving_the_field_drops_waiting_hits_and_keeps_last_hunt(self):
-        self.tick(self.hit(500), hp_drop=500)
-        self.tick(self.hit(900))
+    def wait(self, seconds=0.6):
+        return sum(self.tick() for _ in range(round(seconds / TICK)))
+
+    def by_slot(self):
+        return {slot: m.total_damage for slot, m in self.dps.members.items()}
+
+    def result(self):
+        """What each one did, the poison and what nobody knows whose it is."""
+        got = self.dps.snapshot()
+        self.assertEqual(got["totalDamage"], sum(self.by_slot().values()) + got["otherDamage"] + got["restDamage"])
+        return self.by_slot(), got["otherDamage"], got["restDamage"]
+
+
+class HostTests(TrackerCase):
+    """Solo or hosting: the game tells what each hit takes."""
+
+    def test_each_one_gets_what_the_game_took(self):
+        self.tick(losses=[(0, 500), (1, 300, 0, 2, WEAPON_GUN), (None, 103)])
+        self.wait()
+        self.assertEqual(self.result(), ({0: 500, 1: 300}, 103, 0))
+        mate = self.dps.members[1]
+        self.assertEqual((mate.gun_damage, mate.crit_hits, mate.hits, mate.max_hit), (300, 1, 1, 300))
+        self.assertEqual(sorted(h["damage"] for h in self.dps.recent_feed), [300, 500])
+
+    def test_the_last_blow_only_takes_the_hp_left(self):
+        self.hp[0] = 50
+        self.dps._sure.start(dict(self.hp))
+        self.tick(losses=[(0, 900)])  # the second one lands on the body
+        self.wait()
+        self.assertEqual(self.result(), ({0: 50}, 0, 0))
+
+    def test_what_is_not_known_of_every_hit_is_not_said(self):
+        self.tick(losses=[(0, 500, 0, 3), (0, 104, 0, 0, 0), (0, 104, 0, 0, 0), (2, 816, 0, None)])
+        self.wait()
+        me = self.dps.members[0]
+        self.assertEqual((me.total_damage, me.blade_damage, me.gun_damage, me.hits), (708, 500, 0, 3))
+        got = {m["slot"]: (m["critRatePct"], m["weaponKnown"]) for m in self.dps.snapshot()["members"]}
+        self.assertEqual(got, {0: (33.3, False), 2: (None, True)})
+
+    def test_a_hit_between_the_two_looks_is_not_counted_twice(self):
+        self.hp[0] -= 500  # its HP is seen first
+        self.tick()
+        self.hp[0] += 500
+        self.tick(losses=[(0, 500)], after=0.025)
+        self.wait(1)
+        self.assertEqual(self.result(), ({0: 500}, 0, 0))
+
+    def test_hp_that_the_game_did_not_tell_is_counted_and_admitted(self):
+        self.hp[0] -= 700
+        self.wait(1)
+        self.assertEqual(self.result(), ({}, 0, 700))
+        self.hp[0] -= 50  # and it is also seen between two losses
+        self.tick(losses=[(0, 10)])
+        self.wait(1)
+        self.assertEqual(self.result(), ({0: 10}, 0, 750))
+
+    def test_hp_given_back_takes_nothing_away(self):
+        self.tick(losses=[(0, 500)])
+        self.hp[0] += 2000
+        self.wait(1)
+        self.tick(losses=[(0, 300)])
+        self.wait(1)
+        self.assertEqual(self.result(), ({0: 800}, 0, 0))
+
+    def test_hits_that_the_game_undoes_took_nothing(self):
+        # As in a real hunt: an enemy that is still appearing gets all its HP back after each hit
+        self.hp[5] = 3240
+        self.tick()
+        for damage in (1088, 1360, 3967):
+            self.tick(losses=[(0, damage, 5)], after=0.02)
+            self.hp[5] = 3240
+        self.tick(losses=[(0, 1000, 5), (3, 200, 5)], after=0.02)  # two before it gives them back
+        self.hp[5] = 3240
+        self.tick(after=0.02)
+        self.tick(losses=[(3, 373, 5)], after=0.02)  # and this one stays
+        self.wait()
+        self.assertEqual(self.result(), ({3: 373}, 0, 0))
+
+    def test_the_end_of_the_mission_keeps_the_last_hit(self):
+        self.tick(losses=[(0, 100)])
+        self.now += 0.02
+        self.dps.take(None, [(0, Hit(0), self.hp[0], self.hp[0] - 900, 0.0, False, 900)])
         self.dps.freeze_as_last_hunt("Mission")
-        self.tick(self.hit(900), in_field=False)
-        self.assertTrue(self.dps.is_last_hunt)
-        self.assertEqual(self.total(), 500)
+        self.assertEqual(self.result(), ({0: 1000}, 0, 0))
+        self.tick(losses=[(0, 300)], in_field=False)
+        self.assertEqual(self.result(), ({0: 1000}, 0, 0))
+
+    def test_the_next_hunt_starts_exact_again(self):
+        self.tick(losses=[(0, 60)])
+        self.hp[0] -= 700
+        self.wait(1)
+        self.assertEqual(self.result(), ({0: 60}, 0, 700))
+        self.dps.freeze_as_last_hunt("Mission")
+        self.tick(in_field=False)
+        self.tick(losses=[(0, 40)])
+        self.wait()
+        self.assertEqual(self.result(), ({0: 40}, 0, 0))
+
+    def test_how_good_your_hits_were(self):
+        self.tick(losses=[(0, 500, 0, 3), (0, 400)])
+        self.wait()
+        self.assertEqual(self.dps.snapshot()["members"][0]["critRatePct"], 50.0)
+
+    def test_two_enemies_at_once(self):
+        self.tick(losses=[(2, 700, 1), (0, 310), (1, 450, 1)])
+        self.wait()
+        self.assertEqual(self.result(), ({0: 310, 1: 450, 2: 700}, 0, 0))
+
+    def test_hp_lost_before_the_overlay_was_open_is_nobodys(self):
+        self.hp[7] = 40_000
+        self.tick()
+        self.wait()
+        self.assertEqual(self.dps.snapshot()["totalDamage"], 0)
+
+    def test_without_the_observer_only_the_total_is_known(self):
+        self.dps._mmap = None
+        self.hp[0] -= 900
+        self.wait()
+        self.assertEqual((self.result(), self.dps.guest), (({}, 0, 900), False))
 
     def test_new_hunt_replaces_last_hunt_without_losing_its_first_hits(self):
-        self.tick(self.hit(500), hp_drop=500)
+        self.tick(losses=[(0, 500)])
         self.dps.freeze_as_last_hunt("Mission")
-        self.tick(self.hit(100, age=0.02), self.hit(200, age=0.02), self.hit(300, age=0.02))
-        self.tick(hp_drop=600)
+        self.assertTrue(self.dps.is_last_hunt)
+        self.tick(losses=[(0, 100), (0, 200), (0, 300)])
+        self.wait()
         self.assertFalse(self.dps.is_last_hunt)
-        self.assertEqual(self.total(), 600)
+        self.assertEqual(self.by_slot(), {0: 600})
 
     def test_last_hunt_keeps_its_party_after_leaving_the_room(self):
-        def poll(names, local_slot, hits=(), hp_drop=0):
-            self.now += TICK
-            meta = {"names": names, "localSlot": local_slot, "localTotalDmg": 1}
-            self.dps.poll(1, meta, in_field=True, hp_drops=[hp_drop] if hp_drop else [], drained_batch=list(hits))
+        def party():
             return {m["slot"]: (m["name"], m["isLocal"]) for m in self.dps.snapshot()["members"]}
 
         room = {0: ("Host", False), 1: ("Friend", True)}
-        self.assertEqual(poll({0: "Host", 1: "Friend"}, 1, [self.hit(500, slot=1)], 500), room)
+        self.names, self.local_slot = {0: "Host", 1: "Friend"}, 1
+        self.tick(losses=[(1, 500)])
+        self.wait()
+        self.assertEqual(party(), room)
         self.dps.freeze_as_last_hunt("Mission")
-        self.assertEqual(poll({0: "Friend"}, 0), room)
+        self.names, self.local_slot = {0: "Friend"}, 0
+        self.tick()
+        self.assertEqual(party(), room)
         self.dps.reset_combat("new hunt")
-        self.assertEqual(poll({0: "Friend"}, 0), {0: ("Friend", True)})
+        self.tick()
+        self.assertEqual(party(), {0: ("Friend", True)})
 
     def test_manual_reset_forgets_waiting_hits(self):
-        self.tick(self.hit(500))
+        self.tick(losses=[(0, 500)], after=0.1)
         self.dps.reset_combat("manual")
-        self.tick(hp_drop=500)
-        self.assertEqual(self.total(), 0)
+        self.wait()
+        self.assertEqual(self.dps.snapshot()["totalDamage"], 0)
 
-    def test_clock_keeps_moving_between_hits_and_stops_after_the_fight(self):
-        self.tick(self.hit(500), hp_drop=500)
-        idle = [self.tick() for _ in range(50)]  # 10 s
-        self.assertIn(sum(idle), range(9, 12))
-        while self.dps.snapshot()["inCombat"]:
-            told = self.tick()
-        for _ in range(10):
-            told = self.tick() or told
-        self.assertTrue(told)  # The overlay hears that the fight is over
+    def test_clock_never_goes_back(self):
+        self.tick(losses=[(0, 500)])
+        told, seen = [], []
+        for _ in range(150):  # 30 s looking for the enemy
+            told.append(self.tick())
+            seen.append(self.dps.snapshot()["elapsedSec"])
+        self.assertEqual(seen, sorted(seen))
+        self.assertAlmostEqual(seen[-1], 30, delta=0.5)
+        self.assertFalse(self.dps.snapshot()["inCombat"])
+        self.assertIn(sum(told), range(29, 35))  # once per second
+
+    def test_clock_stops_with_the_last_enemy(self):
+        self.hp = {2: 500}
+        self.tick()
+        self.tick(losses=[(0, 500, 2)])
+        self.wait()
+        before = self.dps.snapshot()["elapsedSec"]
+        self.wait(20)
+        self.assertEqual(self.dps.snapshot()["elapsedSec"], before)
         self.assertFalse(any(self.tick() for _ in range(50)))
 
-    def test_swing_that_also_lands_on_a_dead_body(self):
-        self.tick(self.hit(1991, tier=3), self.hit(427), hp_drop=427)
+
+class PoisonTests(TrackerCase):
+    """The game keeps how long the poison lasts, and not who put it, but a hit that puts it can be seen."""
+
+    def poison(self, *events, enemy=0):
+        """`(slot, damage, frames before, frames after)` for a hit, and `(None, damage, frames left)` for a tick."""
+        self.now += 0.5
+        told = []
+        for slot, damage, *frames in events:
+            left = self.hp[enemy] - damage
+            hit = None if slot is None else Hit(slot, WEAPON_BLADE, 3)
+            told.append((enemy, hit, self.hp[enemy], left, 0.0, slot is None, damage, frames[0], frames[-1]))
+            self.hp[enemy] = left
+        self.dps.take((True, list(self.hp.items())), told)
+        self.wait()
+
+    def test_it_is_of_the_player_whose_hit_put_it(self):
+        self.poison((0, 500, 0, 0), (1, 300, 0, 600))
+        self.poison((None, 100, 540))
+        self.poison((0, 200, 500, 500), (None, 100, 480))
+        self.assertEqual(self.result(), ({0: 700, 1: 500}, 0, 0))
+        mate = self.dps.members[1]
+        self.assertEqual((mate.poison_damage, mate.blade_damage, mate.hits, mate.max_hit), (200, 300, 1, 300))  # a tick is not a hit
+        self.assertEqual(self.dps.snapshot()["members"][1]["critRatePct"], 100.0)
+
+    def test_a_hit_that_renews_it_makes_it_his(self):
+        self.poison((1, 300, 0, 600), (None, 100, 540), (0, 200, 520, 600), (None, 100, 540))
+        self.assertEqual(self.result(), ({0: 300, 1: 400}, 0, 0))
+
+    def test_a_hit_that_only_poisons(self):
+        self.poison((1, 0, 0, 600), (None, 100, 540))
+        self.assertEqual((self.result(), self.dps.members[1].hits), (({1: 100}, 0, 0), 0))
+
+    def test_poison_that_no_hit_put_is_nobodys(self):
+        self.poison((None, 100, 540))
+        self.assertEqual(self.result(), ({}, 100, 0))
+        self.poison((1, 300, 0, 600), (None, 100, 540), (None, 100, 480))
+        self.poison((None, 100, 540), (None, 100, 480))  # renewed by something else
+        self.assertEqual(self.result(), ({1: 500}, 300, 0))
+
+    def test_each_enemy_has_its_own(self):
+        self.poison((1, 300, 0, 600))
+        self.poison((None, 100, 540), enemy=1)
+        self.assertEqual(self.result(), ({1: 300}, 100, 0))
+
+    def test_it_is_forgotten_with_the_mission(self):
+        self.poison((1, 300, 0, 600))
+        self.dps.take(None)
+        self.dps.take((True, list(self.hp.items())))
+        self.poison((None, 100, 540))
+        self.assertEqual(self.result(), ({1: 300}, 100, 0))
+
+
+class GuestTests(TrackerCase):
+    """In the room of another: your game knows your hits and the HP that is left, and nothing of the others."""
+
+    hosting = False
+
+    def lose(self, damage, enemy=0):
+        self.hp[enemy] -= damage
+
+    def test_your_hits_and_the_rest(self):
+        self.tick(sent=[(0, 500, 0, 2)])
+        self.lose(7611)  # yours and one of the host in the same answer
+        self.wait()
+        self.assertEqual(self.result(), ({0: 500}, 0, 7111))
         me = self.dps.members[0]
-        self.assertEqual((me.total_damage, me.hits, me.crit_hits, me.max_hit), (427, 1, 0, 427))
+        self.assertEqual((me.hits, me.blade_damage, me.crit_hits), (1, 500, 1))
 
-    def test_teammate_on_a_dead_body_takes_no_credit(self):
-        self.tick(self.hit(900, slot=1), self.hit(300), hp_drop=300)
-        self.assertEqual({slot: m.total_damage for slot, m in self.dps.members.items()}, {0: 300})
+    def test_the_others_are_not_known_instead_of_zero(self):
+        self.names = {0: "You", 1: "Host"}
+        self.tick(sent=[(0, 500), (1, 955)])  # what your game shows of the others does not count
+        self.lose(3000)
+        self.wait()
+        self.assertEqual(self.result(), ({0: 500}, 0, 2500))
+        self.assertTrue(self.dps.guest)
+        self.assertEqual({m["name"]: m["known"] for m in self.dps.snapshot()["members"]}, {"You": True, "Host": False})
 
-    def test_two_enemies_at_once(self):
-        self.tick(self.hit(700, slot=2), self.hit(310), self.hit(450, slot=1), hp_drop=[450, 310])
-        self.assertEqual({slot: m.total_damage for slot, m in self.dps.members.items()}, {0: 310, 1: 450})
+    def test_hp_that_comes_back_at_once_was_not_lost(self):
+        self.tick(sent=[(0, 500)])
+        self.lose(500)
+        self.tick(after=0.05)
+        self.lose(-500)
+        self.wait(2)
+        self.assertEqual(self.result(), ({}, 0, 0))
 
-    def test_real_hunt(self):
-        hits = [tuple(map(int, h.split("/"))) for h in REAL_HITS.split()]
-        for delay in (0.06, 0.09, 0.12):
-            for offset in (0.0, 0.05, 0.1, 0.15):
-                with self.subTest(delay=delay, offset=offset):
-                    self.dps.reset_combat("manual")
-                    hp = list(REAL_HP)
-                    start = self.now + offset
-                    told = applied = 0
-                    while applied < len(hits):
-                        at = self.now + 0.18 - start
-                        batch, drops = [], [0] * len(hp)
-                        while told < len(hits) and hits[told][0] / 1000 <= at:
-                            ms, damage, tier, _ = hits[told]
-                            batch.append(self.hit(damage, tier=tier, age=at - ms / 1000))
-                            told += 1
-                        while applied < len(hits) and hits[applied][0] / 1000 + delay <= at:
-                            _, damage, _, enemy = hits[applied]
-                            lost = min(damage, hp[enemy])
-                            hp[enemy] -= lost
-                            drops[enemy] += lost
-                            applied += 1
-                        self.tick(*batch, hp_drop=[d for d in drops if d], after=0.18)
-                    self.tick()
-                    me = self.dps.members[0]
-                    self.assertEqual((me.total_damage, me.max_hit, me.crit_hits), (20560, 1671, 25))
-                    self.assertIn(me.hits, (69, 70))  # Which hits led to a kill cannot always be told
+    def test_never_more_than_the_enemy_lost(self):
+        self.hp[0] = 300
+        self.dps._mine.start(dict(self.hp))
+        self.tick(sent=[(0, 500), (0, 500)])
+        self.lose(300)
+        self.wait(2)
+        self.assertEqual((self.result(), self.dps.members[0].hits), (({0: 300}, 0, 0), 1))
 
-    def test_hits_carry_their_age(self):
-        ring = bytearray(dps_tracker.RING_TOTAL_SIZE)
+    def test_a_hit_that_the_host_does_not_take_is_not_counted(self):
+        self.lose(200)  # before your hit, so it was not yours
+        self.tick()
+        self.tick(sent=[(0, 500)])
+        self.wait(2)
+        self.assertEqual(self.result(), ({}, 0, 200))
+
+    def test_each_enemy_on_its_own(self):
+        self.tick(sent=[(0, 500, 1)])
+        self.lose(500, enemy=0)
+        self.wait(2)
+        self.assertEqual(self.result(), ({}, 0, 500))
+
+    def test_hp_that_goes_down_and_up_counts_once(self):
+        self.lose(100)
+        self.wait()
+        for _ in range(4):  # the poison of this game, and the host correcting it
+            self.lose(-100)
+            self.tick()
+            self.lose(100)
+            self.tick()
+        self.assertEqual(self.dps.snapshot()["totalDamage"], 100)
+
+    def test_hp_given_back_can_be_lost_again(self):
+        self.lose(1000)
+        self.wait()
+        self.lose(-1000)
+        self.wait(1.4)
+        self.lose(400)
+        self.wait()
+        self.assertEqual(self.dps.snapshot()["totalDamage"], 1400)
+
+    def test_the_end_of_the_mission_keeps_your_last_hit(self):
+        self.tick(sent=[(0, 500)])
+        self.lose(500)
+        self.tick(after=0.05)
+        self.dps.freeze_as_last_hunt("Mission")
+        self.assertEqual(self.result(), ({0: 500}, 0, 0))
+
+
+class RingTests(TrackerCase):
+    def test_what_the_ring_tells(self):
+        ring = bytearray(dps_tracker.RING_HEADER_SIZE + dps_tracker.RING_CAPACITY * dps_tracker.EVENT_SIZE)
         clock = dps_tracker.ctypes.windll.kernel32.GetTickCount()
-        struct.pack_into(dps_tracker.RING_HDR_FMT, ring, 0, dps_tracker.RING_MAGIC, 1, 4096, 2, 1, 1, 1, 1)
-        for i, ms_ago in enumerate((200, 60_000)):
+        struct.pack_into(dps_tracker.RING_HDR_FMT, ring, 0, dps_tracker.RING_MAGIC, dps_tracker.RING_VERSION, 4096, 6, 1, 1)
+        # A blow, a shot, something that is neither, poison, a hit sent to the host, and one that is still being written.
+        # Each with its age, kind, slot, effect, move and flags
+        told = ((200, 1, 0, 3, 0xCB, 0), (60_000, 1, 1, 12, 0, 0x84), (0, 1, 2, 255, 0, 0x02), (100, 2, 255, 255, 0, 0), (100, 3, 2, 6, 0xDA, 0))
+        for i, (ms_ago, kind, slot, effect, move, flags) in enumerate(told):
             at = dps_tracker.RING_HEADER_SIZE + i * dps_tracker.EVENT_SIZE
-            struct.pack_into(dps_tracker.EVENT_FMT, ring, at, i + 1, (clock - ms_ago) & 0xFFFFFFFF, 50, 0, 1, 0, 0)
+            struct.pack_into(dps_tracker.EVENT_FMT, ring, at, i + 1, (clock - ms_ago) & 0xFFFFFFFF, kind, slot, effect, 9, 50, 700, 650, 0, 540 if kind == 2 else 0)
+            struct.pack_into(dps_tracker.CARD_MOVE_FMT, ring, at + dps_tracker.CARD_MOVE_AT, move)
+            ring[at + dps_tracker.CARD_FLAGS_AT] = flags
         self.dps._mmap = ring
         with mock.patch.object(self.dps, "_ensure_attached", return_value=True):
-            batch, _ = self.dps.drain_raw_hits(1)
-        self.assertEqual([h[:5] for h in batch], [(1, 50, 0, 1, 0), (2, 50, 0, 1, 0)])
-        self.assertAlmostEqual(batch[0][5], 0.2, delta=0.1)
-        self.assertEqual(batch[1][5], 0.0)  # Read late, so its time says nothing about the HP of now
+            losses, sent, lost = self.dps.drain_ring(1)
+        self.assertEqual([x[6:] for x in losses][-1], (50, 0, 540))
+        self.assertEqual([(*x[:4], x[5]) for x in losses], [
+            (9, Hit(0, WEAPON_BLADE, 3), 700, 650, False),
+            (9, Hit(1, WEAPON_GUN, 0), 700, 650, False),
+            (9, Hit(2, 0, None), 700, 650, False),
+            (9, None, 700, 650, True),
+        ])  # fmt: skip
+        self.assertEqual([x[:3] for x in sent], [(9, Hit(2, WEAPON_BLADE, 2), 50)])
+        self.assertEqual((self.dps._last_seq, lost), (5, False))
+        self.assertAlmostEqual(losses[0][4], 0.2, delta=0.1)
+        self.assertAlmostEqual(losses[1][4], 60, delta=0.1)
 
 
 if __name__ == "__main__":

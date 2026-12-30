@@ -1,5 +1,5 @@
 /*
- * Tiny 32-bit x86 Helper to load or cleanly unload `norn_dmg_observer32.dll`
+ * Tiny 32-bit x86 Helper to load `norn_hit_observer32.dll` and switch it on or off
  * in 32-bit WOW64 `GE2RB.exe` (idempotent: never double-loads).
  * Usage:
  *   norn_injector32.exe attach <pid> <full_path_to_dll>
@@ -10,6 +10,10 @@
 #include <tlhelp32.h>
 #include <stdio.h>
 #include <wchar.h>
+
+#define RING_ACTIVE 4 /* index of `active` in the ring of the observer */
+/* The one of v2.10 and before wraps two of the same calls, and only leaves with the game */
+#define OLD_OBSERVER L"norn_dmg_observer32.dll"
 
 static BOOL IsDllAlreadyLoaded(DWORD pid, const wchar_t *dllBaseName) {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
@@ -31,17 +35,29 @@ static BOOL IsDllAlreadyLoaded(DWORD pid, const wchar_t *dllBaseName) {
     return found;
 }
 
-static int DoDetach(DWORD pid) {
-    wchar_t evtName[96];
-    _snwprintf_s(evtName, 96, _TRUNCATE, L"Local\\NornGe2rbUnload_%lu", (unsigned long)pid);
-    HANDLE hEvt = OpenEventW(EVENT_MODIFY_STATE, FALSE, evtName);
-    if (!hEvt) {
-        wprintf(L"NOT_ATTACHED\n");
-        return 0;
+/* Tells the observer to switch and waits until it did. It stays loaded: leaving the game could close it. */
+static BOOL SwitchObserver(DWORD pid, BOOL on) {
+    wchar_t name[64];
+    _snwprintf_s(name, 64, _TRUNCATE, on ? L"Local\\NornGe2rbHitsOn_%lu" : L"Local\\NornGe2rbHitsOff_%lu", (unsigned long)pid);
+    HANDLE evt = OpenEventW(EVENT_MODIFY_STATE, FALSE, name);
+    if (!evt) return FALSE;
+    _snwprintf_s(name, 64, _TRUNCATE, L"Local\\NornGe2rbHitRing_%lu", (unsigned long)pid);
+    HANDLE file = OpenFileMappingW(FILE_MAP_READ, FALSE, name);
+    const volatile LONG *ring = file ? (const volatile LONG *)MapViewOfFile(file, FILE_MAP_READ, 0, 0, 64) : NULL;
+    BOOL done = FALSE;
+    SetEvent(evt);
+    for (int i = 0; ring && !done && i < 100; i++) {
+        done = (ring[RING_ACTIVE] != 0) == (on != FALSE);
+        if (!done) Sleep(10);
     }
-    SetEvent(hEvt);
-    CloseHandle(hEvt);
-    wprintf(L"DETACHED\n");
+    if (ring) UnmapViewOfFile((LPCVOID)ring);
+    if (file) CloseHandle(file);
+    CloseHandle(evt);
+    return done;
+}
+
+static int DoDetach(DWORD pid) {
+    wprintf(SwitchObserver(pid, FALSE) ? L"DETACHED\n" : L"NOT_ATTACHED\n");
     return 0;
 }
 
@@ -49,9 +65,14 @@ static int DoAttach(DWORD pid, const wchar_t *dllPath) {
     const wchar_t *baseName = wcsrchr(dllPath, L'\\');
     baseName = baseName ? (baseName + 1) : dllPath;
 
+    if (IsDllAlreadyLoaded(pid, OLD_OBSERVER)) {
+        wprintf(L"ERR_OLD_OBSERVER\n");
+        return 8;
+    }
     if (IsDllAlreadyLoaded(pid, baseName)) {
-        wprintf(L"ALREADY_ATTACHED\n");
-        return 0;
+        BOOL on = SwitchObserver(pid, TRUE);
+        wprintf(on ? L"ALREADY_ATTACHED\n" : L"ERR_SWITCH_ON\n");
+        return on ? 0 : 9;
     }
 
     DWORD attrs = GetFileAttributesW(dllPath);

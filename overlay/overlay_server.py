@@ -50,6 +50,7 @@ else:
     sys.path.insert(0, str(OVERLAY_DIR))
 
 from build_advisor import BuildAdvisor  # noqa: E402
+from combat_log import CombatLog  # noqa: E402
 from config_store import ConfigStore  # noqa: E402
 from craft_planner import CraftPlanner  # noqa: E402
 from finder import Finder  # noqa: E402
@@ -98,6 +99,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "craftAlerts": True,
     "showBuilds": True,
     "showHunts": True,         # also decides whether hunts are saved
+    "combatLog": False,        # a text file for each hunt with every hit, see combat_log.py
     "onlyOverGame": False,     # hide the overlay while another program is in front
     "hotkeys": {"edit": "F7", "combat": "F8", "lock": "F9", "hide": "F10"},
     "buildStyle": "melee",     # play style picked in BUILDS
@@ -144,7 +146,8 @@ class OverlayBridgeState:
         self.planner_plan: dict | None = None
         self.planner_alert: dict[str, Any] = {"seq": 0, "title": "", "name": "", "kind": ""}
         self.reader = Ge2rbTelemetryReader(self.missions, self.aragami, OVERLAY_DIR / "ocr_worker.ps1")
-        self.dps = Ge2rbDpsTracker(OVERLAY_DIR / "observer")
+        self.combat_log = CombatLog(CONFIG_PATH.with_name("combat_logs"))
+        self.dps = Ge2rbDpsTracker(OVERLAY_DIR / "observer", self.combat_log)
 
         self.store = ConfigStore(CONFIG_PATH)
         self.config = self._load_config()
@@ -194,7 +197,6 @@ class OverlayBridgeState:
             "totalCount": 0,
         }
         self._prev_in_field: bool | None = None
-        self._prev_enemy_hp: dict[int, int] = {}
 
         self._last_seen_raw_id: int | None = None
         self._last_seen_raw_title: str = ""
@@ -230,6 +232,7 @@ class OverlayBridgeState:
 
     def apply_dps_switch(self):
         self.dps.set_enabled(self.config["dpsEnabled"] and self.config["welcomed"])
+        self.combat_log.enabled = bool(self.config["combatLog"])
 
     def save_config(self):
         self.store.save({**self.config, "lastMissionId": self.active_mission_id})
@@ -376,7 +379,8 @@ class OverlayBridgeState:
             "showDps": self.config.get("showDps", True),
             "dpsOnly": self.config.get("dpsOnly", False),
             **{k: self.config[k] for k in MODULE_KEYS},
-            **{k: self.config[k] for k in ("onlyOverGame", "welcomed", "checkUpdates", "updateSkipped")},
+            **{k: self.config[k] for k in ("onlyOverGame", "welcomed", "checkUpdates", "updateSkipped", "combatLog")},
+            "combatLogFolder": str(self.combat_log.folder),
             "hotkeys": self.config["hotkeys"],
             "prepTab": self.config.get("prepTab", "mission"),
             "planner": self.planner_plan,
@@ -405,7 +409,7 @@ class OverlayBridgeState:
         for ws in dead:
             self.clients.discard(ws)
 
-    def _follow_hunt(self, field: dict[str, Any], mission: dict | None):
+    def _follow_hunt(self, field: dict[str, Any], mission: dict | None, party_meta: dict[str, Any]):
         """Remembers what the hunt was, because the mission and the gear are gone once it ends."""
         if self._hunt is None:
             # Opened in the middle of a mission, the overlay only sees part of the damage
@@ -416,6 +420,7 @@ class OverlayBridgeState:
         shown = self.missions_by_id.get(self.active_mission_id) or {"name": self.raw_game_title}
         self._hunt["mission"] = mission or self._hunt.get("mission") or shown
         self._hunt["gear"] = self.equipped
+        self.combat_log.follow({**party_meta, "mission": self._hunt["mission"]["name"]}, field.get("enemies") or [])
         for enemy in field.get("enemies") or []:
             self._hunt["enemies"][enemy.get("uid")] = (int(enemy.get("hp", 0)), int(enemy.get("maxHp", 0)))
 
@@ -425,6 +430,7 @@ class OverlayBridgeState:
         if hunt is None:
             return
         self.dps.freeze_as_last_hunt(hunt["mission"]["name"])
+        self.combat_log.finish(self.dps.snapshot())
         record = self._save_hunt(hunt, ended)
         if ended and hunt.get("before"):
             result = self.hunts.view(open_id=record["id"])["open"] if record else None
@@ -448,6 +454,22 @@ class OverlayBridgeState:
         """Part of its damage will be missing, so it must not become a record."""
         if self._hunt is not None:
             self._hunt["full"] = False
+
+    def watch_enemy_hp(self, stop: threading.Event):
+        """Looks at the enemies many times per second during a mission, so the DPS meter sees every change of their HP."""
+        failed = False
+        while not stop.is_set():
+            watching = self.dps.attached and self._prev_in_field
+            # Recorded hunts give the same with 30 looks per second as with 60. Waiting for the event would take twice as long on Windows
+            time.sleep(1 / 40 if watching else 0.25)
+            if not watching:
+                continue
+            try:
+                self.dps.sample(self.reader.read_enemy_hp)
+            except Exception:
+                if not failed:  # the same failure would fill the log
+                    log.exception("Watching the enemies failed")
+                failed = True
 
     def poll_once(self, force_rescan: bool = False) -> bool:
         with self._poll_lock:  # Rescan arrives while the poll loop is running in its own thread
@@ -567,12 +589,11 @@ class OverlayBridgeState:
             }
             equip_changed = True
 
-        # 1. Drain DPS ring BEFORE reading EnemyObject.hp so every drained hit is already reflected in live HP!
-        drained_batch, drain_changed = self.dps.drain_raw_hits(res.pid, game_ready=game_ready)
+        # 1. Attach the DPS meter if needed, and take the hits before the HP they change
+        drain_changed = self.dps.look(res.pid, game_ready, self.reader.read_enemy_hp)
 
         # 2. Read-only live Field / Enemy HP / Bond Durability / Enrage / Status / Survival Phase
         field_changed = False
-        hp_drops: list[int] = []
         now_in_field = False
         if game_ready:
             active_m = self.missions_by_id.get(self.active_mission_id)
@@ -587,22 +608,7 @@ class OverlayBridgeState:
             next_field = self.reader.read_combat_field_state(preferred_aragami_ids=pref_ids)
             now_in_field = bool(next_field.get("inField"))
             if now_in_field:
-                self._follow_hunt(next_field, res.matched_mission if res.has_active_mission else None)
-
-            # HP each living enemy lost this tick (filters dead-corpse devours & overkill!)
-            if now_in_field:
-                cur_hp_map: dict[int, int] = {}
-                for en in next_field.get("enemies") or []:
-                    uid = int(en.get("uid", 0))
-                    chp = int(en.get("hp", 0))
-                    mhp = int(en.get("maxHp", 0))
-                    cur_hp_map[uid] = chp
-                    lost = self._prev_enemy_hp.get(uid, mhp) - chp
-                    if lost > 0:
-                        hp_drops.append(lost)
-                self._prev_enemy_hp = cur_hp_map
-            else:
-                self._prev_enemy_hp.clear()
+                self._follow_hunt(next_field, res.matched_mission if res.has_active_mission else None, party_meta)
 
             if next_field != self.field:
                 self.field = next_field
@@ -629,7 +635,6 @@ class OverlayBridgeState:
             if self._prev_in_field is True:
                 self._finish_hunt(ended=False)
             self._prev_in_field = None
-            self._prev_enemy_hp.clear()
             if self.field.get("inField") or self.field.get("enemies") or self.field.get("survivalTotal"):
                 self.field = {
                     "inField": False,
@@ -642,16 +647,8 @@ class OverlayBridgeState:
                 }
                 field_changed = True
 
-        # 3. Process drained hits against the HP each living enemy lost
-        dps_changed = self.dps.poll(
-            res.pid,
-            party_meta,
-            game_ready=game_ready,
-            in_field=now_in_field,
-            hp_drops=hp_drops,
-            drained_batch=drained_batch,
-            drain_state_changed=drain_changed,
-        )
+        # 3. Count what the hits took since the last poll
+        dps_changed = self.dps.poll(party_meta, in_field=now_in_field, state_changed=drain_changed)
 
         if after != before or dps_changed or equip_changed or field_changed or planner_changed:
             self.updated_at = time.time()
@@ -747,6 +744,7 @@ async def api_config(request: Request):
         "welcomed",
         "checkUpdates",
         "updateSkipped",
+        "combatLog",
         *MODULE_KEYS,
     ):
         if k in body:
@@ -769,6 +767,8 @@ async def api_config(request: Request):
     if "dpsEnabled" in body or "welcomed" in body:
         state.apply_dps_switch()
         state._spoil_hunt()
+    if "combatLog" in body:
+        state.combat_log.enabled = bool(body["combatLog"])
     if "plannerTarget" in body:
         state.set_planner_target(body["plannerTarget"], body.get("plannerFor"))
         changed = True
@@ -950,9 +950,12 @@ async def lifespan(_app: Starlette):
     # Immediate initial read before accepting requests
     state.poll_once(force_rescan=False)
     task = asyncio.create_task(_poll_loop())
+    stop = threading.Event()
+    threading.Thread(target=state.watch_enemy_hp, args=(stop,), daemon=True).start()
     try:
         yield
     finally:
+        stop.set()
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task

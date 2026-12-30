@@ -7,11 +7,11 @@ if errorlevel 1 (
     exit /b 1
 )
 
-cl /nologo /O2 /W4 /LD /MT norn_dmg_observer.c /Fe:norn_dmg_observer32.dll /link /OPT:REF /OPT:ICF
+cl /nologo /O2 /W4 /LD /MT norn_hit_observer.c /Fe:norn_hit_observer32.dll /link /OPT:REF /OPT:ICF
 if errorlevel 1 exit /b 1
 
 cl /nologo /O2 /W4 /MT norn_injector.c /Fe:norn_injector32.exe /link /OPT:REF /OPT:ICF
 if errorlevel 1 exit /b 1
 
 del /q *.obj *.exp *.lib 2>nul
-echo [OK] Built norn_dmg_observer32.dll and norn_injector32.exe (32-bit x86)
+echo [OK] Built norn_hit_observer32.dll and norn_injector32.exe (32-bit x86)

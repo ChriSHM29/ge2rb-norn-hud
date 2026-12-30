@@ -20,6 +20,7 @@ __pycache__/
 *.py[cod]
 overlay/overlay_config.json
 overlay/hunt_history.*
+overlay/combat_logs/
 
 # OS / editor noise
 .DS_Store

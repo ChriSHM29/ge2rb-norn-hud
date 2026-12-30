@@ -204,8 +204,9 @@ public partial class MainWindow
         for (int i = 0; i < h.Members.Count; i++)
         {
             var m = h.Members[i];
-            party.Children.Add(BuildDpsRow(m, i + 1, width * Math.Max(0.04, (double)m.TotalDamage / max), detailed: true, width < 300, ghostText, width < 267));
+            party.Children.Add(BuildDpsRow(m, h.Guest ? 0 : i + 1, width * Math.Max(0.04, (double)m.TotalDamage / max), detailed: true, width < 300, ghostText, width < 267));
         }
+        AddOwnerlessDamage(party, h.Other, h.Rest, h.Other + h.Rest + h.Members.Sum(m => m.TotalDamage), h.Guest, roomy: true, ghostText);
         card.Children.Add(party);
 
         bool sure = _huntToDelete == h.Id;
