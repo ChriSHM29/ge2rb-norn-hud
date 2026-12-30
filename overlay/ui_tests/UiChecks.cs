@@ -40,8 +40,8 @@ public partial class MainWindow
         await Until(() => _client.Connected && _state.Goals.Synced, 15000);
         foreach (var (name, group) in new (string, Func<Task>)[]
         {
-            ("BUILDS", CheckBuilds), ("Key skills", CheckKeySkills), ("Goals", CheckGoals), ("Craft line", CheckCraftLine), ("Next hunt", CheckNextHunt),
-            ("SKILLS", CheckSkills), ("Notices", CheckNotices), ("MISSION", CheckMission), ("Search", CheckFind), ("Failed clicks", CheckFailedClicks),
+            ("Next", CheckNext), ("BUILDS", CheckBuilds), ("Key skills", CheckKeySkills), ("Goals", CheckGoals), ("Craft line", CheckCraftLine), ("Next hunt", CheckNextHunt),
+            ("SKILLS", CheckSkills), ("Notices", CheckNotices), ("MISSION", CheckMission), ("Combat", CheckCombat), ("Search", CheckFind), ("Failed clicks", CheckFailedClicks),
         })
         {
             if (only != "" && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
@@ -113,7 +113,7 @@ public partial class MainWindow
         (_searchOpen, _settingsOpen, _planOpen, _pickingCraft, _buildFinal, _gearOverrideOpen) = (false, false, false, false, false, false);
         _openParts.Clear();
         _wantedSkills.Clear();
-        SkillSearchBox.Text = SearchBox.Text = "";
+        SearchBox.Text = "";
         _skillResult = null;
         await _client.PostConfigAsync(new { compact = false, uiStyle = "tactical", opacity = .94, uiScale = 1.0, prepWidth = 436, prepMaxHeight = 900, prepTab = "mission" });
         RenderAll();
@@ -144,12 +144,53 @@ public partial class MainWindow
     }
 
     // ----------------------------------------------------------------- checks
+    private async Task CheckNext()
+    {
+        var craft = (await _client.SearchCraftableAsync("", "Shield")).First(c => c.Ready && c.Owned == 0);
+        AddGearGoal(craft.Id);
+        await OpenBuild("melee");
+        await Until(() => _state.Goals.Now.Count > 0);
+        int upgrades = _build!.Installs.Count + SetCrafts(_build, true).Count;
+        await Expect("BUILDS says how many upgrades there are", () => RowOf($"{upgrades} upgrades") != null && !Shows("Do this now"), () => upgrades);
+        await PressRow($"{upgrades} upgrades");
+        await Expect("and opens Next", () => _state.PrepTab == "planner" && Shows("Before you leave") && Shows("Your goals"));
+
+        var steps = NextSteps(false);
+        await PressButton($"Show all {steps.Count}");
+        var titles = Inside<NornText>(BodyStack).Select(t => t.Text).Where(t => t.StartsWith("Install ") || t.StartsWith("Craft ")).ToList();
+        var first = _build.Installs.Where(i => i.Arc!.Over == "").Select(i => $"Install {i.Arc!.Name}").ToHashSet();
+        int firstCraft = titles.FindIndex(t => t.StartsWith("Craft "));
+        await Expect("every step is listed", () => titles.Count == steps.Count && titles.Contains($"Craft {craft.Name}"), () => string.Join(", ", titles));
+        await Expect("what takes nothing away goes before the crafts, and the rest after", () => firstCraft >= 0 && titles.Take(firstCraft).All(first.Contains)
+            && titles.Skip(firstCraft).SkipWhile(t => t.StartsWith("Craft ")).All(t => t.StartsWith("Install ")), () => string.Join(", ", titles));
+        var arc = _build.Installs[0].Arc!;
+        await Expect("an install says where the God Arc is", () => Shows($"{arc.List} list, {arc.Place} of {arc.PlaceTotal}"), () => arc.Name);
+
+        await PressRow($"Craft {craft.Name}");
+        await Expect("a craft opens its materials", () => _planOpen && _state.Planner?.Id == craft.Id);
+        await PressButton("‹ Next");
+        await PressRow($"Install {arc.Name}");
+        await Expect("an install opens its skill", () => _searchOpen && _wantedSkills.SequenceEqual(new[] { _build.Installs[0].SkillId }));
+
+        await PressButton("‹ Next");
+        await Expect("and the way back is Next", () => !_searchOpen && Shows("Before you leave"));
+
+        await Test("report", new { mission = Scotch });
+        await Expect("the hunt report shows the first step", () => _state.PrepTab == "mission" && Shows("Do this next") && Inside<NornText>(BodyStack).Any(t => titles.Contains(t.Text)));
+        await PressButton("All ");
+        await Expect("and leads to the list", () => _state.PrepTab == "planner" && Shows("Before you leave"));
+        await _client.PostConfigAsync(new { closeReport = true });
+
+        await _client.PostConfigAsync(new { showPlanner = false });
+        await OpenBuild("melee");
+        await Expect("without the Next module BUILDS keeps the list", () => ButtonOf("Next") == null && Shows("Do this now") && Shows($"{arc.List} list, {arc.Place} of {arc.PlaceTotal}"));
+        await _client.PostConfigAsync(new { showPlanner = true });
+        await ClearGoals();
+    }
+
     private async Task CheckBuilds()
     {
         await OpenBuild("melee");
-        var arc = _build!.Installs.FirstOrDefault()?.Arc;
-        await Expect("an install says where the God Arc is", () => arc != null && Shows($"{arc.List} list, {arc.Place} of {arc.PlaceTotal}"), () => arc?.Name);
-
         int closed = BodyStack.Children.Count;
         await PressRow("Key skills");
         await Expect("Key skills opens", () => BodyStack.Children.Count > closed + 3);
@@ -193,7 +234,7 @@ public partial class MainWindow
         await Expect("the ones you can install go first", () => Labels().SkipWhile(l => l == "INSTALL NOW ›").All(l => l != "INSTALL NOW ›"), () => string.Join(", ", Labels()));
 
         await Press("INSTALL NOW", () => Missing("INSTALL NOW"));
-        await Expect("INSTALL NOW opens your God Arcs with it", () => _state.PrepTab == "skills" && _wantedSkills.Count == 1 && _skillResult?.Arcs.Count > 0);
+        await Expect("INSTALL NOW opens your God Arcs with it", () => _searchOpen && _wantedSkills.Count == 1 && _skillResult?.Arcs.Count > 0);
 
         // Not every style has one with this save
         foreach (string style in new[] { "gun", "melee", "status", "tank", "support", "loot" })
@@ -213,14 +254,14 @@ public partial class MainWindow
 
         await PressButton("✓ In your goals");
         await Expect("it can be removed", () => _state.Goals.Count == 0);
-        await PressButton("‹ Goals");
+        await PressButton("‹ Next");
         await Expect("and stays under Last opened", () => !_planOpen && RowOf("Apega Platinum") != null);
 
         await PressButton("+ Add a goal");
         PlannerSearchBox.Text = "lykarion w";
         await PressRow("Lykarion W");
         await Expect("a search adds a goal and opens it", () => _state.Goals.Gear.Any(g => g.Name == "Lykarion W") && _planOpen && FinalOf(_state.Planner!).Name == "Lykarion W");
-        await PressButton("‹ Goals");
+        await PressButton("‹ Next");
         var goal = _state.Goals.Gear.First();
         await PressRow(goal.Name);
         await Expect("a goal of the list opens", () => _planOpen && _state.Planner?.Id == goal.NextId);
@@ -253,6 +294,10 @@ public partial class MainWindow
         await Expect("higher ones wait behind a button", () => far != null && !Shows(far.Name) && ButtonOf(button) != null);
         await PressButton(button);
         await Expect("and it shows them", () => Shows(far!.Name));
+        var second = _state.Goals.Hunts.Where(h => !h.Above).ElementAt(1);
+        bool hidden = !Shows(second.Name);
+        await PressButton($"{_state.Goals.Hunts.Count(h => !h.Above) - 1} more");
+        await Expect("the other hunts open too", () => hidden && Shows(second.Name));
 
         string first = _state.Goals.Hunts[0].MissionId;
         await PressButton("Not this one");
@@ -266,26 +311,30 @@ public partial class MainWindow
 
     private async Task CheckSkills()
     {
-        OpenPrepTab("skills");
-        await Until(() => _state.PrepTab == "skills" && _skillResult != null);
-        await Until(() => ButtonOf("Show all") != null);
+        await PressButton("⌕");
+        await Expect("with nothing typed it lists your skills", () => Shows("Your skills") && SkillKinds.IsVisible && !PrepTabsBar.IsVisible && ButtonOf("Show all") != null);
         int few = BodyStack.Children.Count;
         await PressButton("Show all");
         await Expect("Show all opens the list", () => BodyStack.Children.Count > few + 10);
         await PressButton("Show less");
         await Expect("Show less closes it", () => BodyStack.Children.Count == few);
 
-        SkillSearchBox.Text = "athlete";
-        await Expect("the same name goes first", () => _skillResult != null && SkillMatches(_skillResult).FirstOrDefault()?.Name == "Athlete");
-        await PressRow("Athlete");
-        await Expect("a skill is picked", () => _wantedSkills.Count == 1 && SkillSearchBox.Text == "" && _skillResult!.Wanted.FirstOrDefault()?.Name == "Athlete");
+        await PressRow(_skillResult!.Skills[0].Name);
+        await Expect("a skill of the list opens", () => _wantedSkills.Count == 1 && _skillResult!.Wanted.Count == 1);
+        OpenSkill((await SkillNamed("Athlete")).Id);
+        await Until(() => _skillResult?.Wanted.FirstOrDefault()?.Name == "Athlete");
         int worn = _skillResult!.Arcs.Count(a => a.Worn != "");
         await Expect("the count is the one of the list", () => worn > 0 && Shows($"{worn} for what you wear"), () => worn);
 
         await PressRow("Add another skill");
-        await Expect("another one can be added", () => ButtonOf("Show all") != null);
-        await Press("the picked skill", () => ButtonOf("Athlete"));
-        await Expect("and removed", () => _wantedSkills.Count == 0 && _skillResult!.Wanted.Count == 0);
+        SearchBox.Text = "medic";
+        await Expect("while adding, typing looks for skills only", () => Shows("Add a skill") && _skillResult != null && SkillMatches(_skillResult).FirstOrDefault()?.Name == "Medic");
+        await PressRow("Medic");
+        await Expect("another one is added", () => _wantedSkills.Count == 2 && SearchBox.Text == "" && _skillResult!.Wanted.Count == 2);
+        await PressButton("Medic");
+        await Expect("and removed", () => _wantedSkills.Count == 1 && _skillResult!.Wanted.Count == 1);
+        await PressButton("Athlete");
+        await Expect("without any it lists your skills again", () => _wantedSkills.Count == 0 && Shows("Your skills"));
 
         await Press("Blade", () => SkillKinds.Children.OfType<Border>().FirstOrDefault());
         await Expect("a type lists your gear", () => _skillKind == "Blade" && _skillResult!.Gear.Count > 0);
@@ -295,6 +344,8 @@ public partial class MainWindow
         await Expect("a piece opens", () => HeightOf(piece) > low + 15);
         await Press("Blade", () => SkillKinds.Children.OfType<Border>().FirstOrDefault());
         await Until(() => _skillKind == "");
+        await PressButton("‹ Mission");
+        await Expect("and it goes back to the tab", () => !_searchOpen && PrepTabsBar.IsVisible && ButtonOf("Skills") == null);
     }
 
     private async Task CheckNotices()
@@ -337,6 +388,21 @@ public partial class MainWindow
         await _client.PostConfigAsync(new { blade = "Short Blade", autoEquip = true });
     }
 
+    private async Task CheckCombat()
+    {
+        await _client.SelectMissionAsync(Scotch);
+        await Until(() => _state.Briefing?.Mission?.Id == Scotch);
+        foreach (string style in new[] { "ghost", "tactical" })
+        {
+            await _client.PostConfigAsync(new { compact = true, uiStyle = style, combatWidth = 352, combatMaxHeight = 430 });
+            await Expect($"{style}: every enemy fits", () => _isCompact && _activeStyle == style && _state.Briefing!.Targets.All(t => Shows(t.Name)) && BodyScroll.ExtentHeight <= BodyScroll.ViewportHeight + 1,
+                () => $"{BodyScroll.ExtentHeight} in {BodyScroll.ViewportHeight}");
+            await Expect($"{style}: no text under 12", () => Inside<NornText>(BodyStack).All(t => t.FontSize >= 12), () => Inside<NornText>(BodyStack).Min(t => t.FontSize));
+        }
+        await _client.PostConfigAsync(new { compact = false });
+        await Until(() => !_isCompact);
+    }
+
     private async Task Find(string text)
     {
         SearchBox.Text = text;
@@ -350,14 +416,16 @@ public partial class MainWindow
     private async Task CheckFind()
     {
         await PressButton("⌕");
-        await Expect("it takes the place of the tabs", () => SearchDrawer.IsVisible && !PrepTabsBar.IsVisible && Shows("Type a name"));
+        await Expect("it takes the place of the tabs", () => SearchDrawer.IsVisible && !PrepTabsBar.IsVisible && SearchBack.Child is Border { Child: NornText { Text: "‹ Mission" } });
 
         await Find("athlete");
         var arc = _found!.Arcs.First();
         await Expect("a God Arc says where it is", () => Shows($"{arc.List} list, {arc.Place} of {arc.PlaceTotal}"));
         await PressRow("Athlete");
-        await Expect("and opens in SKILLS", () => !_searchOpen && _state.PrepTab == "skills" && _skillResult?.Wanted.FirstOrDefault()?.Name == "Athlete");
-
+        await Expect("and opens its skill", () => _searchOpen && SearchBox.Text == "" && _skillResult?.Wanted.FirstOrDefault()?.Name == "Athlete" && Shows("Abandoned God Arcs"));
+        await PressButton("‹ Results");
+        await Expect("the way back is the search", () => SearchBox.Text == "athlete" && _wantedSkills.Count == 0 && _found?.Query == "athlete" && Shows("Athlete"));
+        await PressButton("‹ Mission");
         await PressButton("⌕");
         await Expect("it remembers the text", () => SearchBox.Text == "athlete" && Shows("Athlete"));
         await Find("mars");

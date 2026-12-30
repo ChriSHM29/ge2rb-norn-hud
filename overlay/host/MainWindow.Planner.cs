@@ -34,9 +34,8 @@ public partial class MainWindow
     {
         if (st.StorageVersion == _storageVersion) return;
         _storageVersion = st.StorageVersion;
-        if (st.PrepTab == "builds" && _build != null) _ = LoadBuildAsync();
-        if (st.PrepTab == "skills" && _skillResult != null) _ = SearchSkillsAsync(keepPlace: true);
-        if (_searchOpen) _ = FindAsync(keepPlace: true);
+        if (_build != null && (st.PrepTab is "builds" or "planner" || st.Report != null)) _ = LoadBuildAsync();
+        if (_searchOpen) _ = RefreshSearch(keepPlace: true);
     }
 
     private void OpenPrepTab(string prepTab)
@@ -45,8 +44,7 @@ public partial class MainWindow
         if (prepTab == "planner" && _state.PrepTab == "planner") (_planOpen, _pickingCraft) = (false, false);
         BodyScroll.ScrollToTop();
         _ = _client.PostConfigAsync(new { prepTab });
-        if (prepTab == "skills") _ = SearchSkillsAsync();
-        if (prepTab == "builds") _ = LoadBuildAsync();
+        if (prepTab == "builds" || (prepTab == "planner" && _state.ShowBuilds)) _ = LoadBuildAsync();
         if (prepTab == "hunts") _ = LoadHuntsAsync();
     }
 
@@ -60,22 +58,18 @@ public partial class MainWindow
         PlanCraft(hit.NextId, hit.Id);
     }
 
-    private bool Picking(TelemetryState st) => _pickingCraft || (st.Planner == null && st.Goals.Count == 0);
+    private bool Picking(TelemetryState st) => _pickingCraft;
 
     private void RenderPrepTabs(TelemetryState st, bool ghostText)
     {
-        PrepTabsBar.Visibility = st.ShowPlanner || st.ShowSkills || st.ShowBuilds || st.ShowHunts ? Visibility.Visible : Visibility.Collapsed;
+        PrepTabsBar.Visibility = st.ShowPlanner || st.ShowBuilds || st.ShowHunts ? Visibility.Visible : Visibility.Collapsed;
         PrepTabs.Children.Clear();
         PrepTabs.ColumnDefinitions.Clear();
-        bool planning = st.PrepTab == "planner", onSkills = st.PrepTab == "skills";
-        AddTab("Mission", "mission", !planning && !onSkills && st.PrepTab is not ("builds" or "hunts"), "Weak points and loadout for the current mission");
-        if (st.ShowPlanner) AddTab(st.Planner?.Ready == true || st.Goals.Gear.Any(g => g.Ready && !g.Done) ? "Planner ✓" : "Planner", "planner", planning,
-            "Your goals: what is missing for each one and where to farm it");
-        if (st.ShowSkills) AddTab("Skills", "skills", onSkills, "Find which of your God Arcs have the skills you want");
+        bool planning = st.PrepTab == "planner";
+        AddTab("Mission", "mission", !planning && st.PrepTab is not ("builds" or "hunts"), "Weak points and loadout for the current mission");
+        if (st.ShowPlanner) AddTab("Next", "planner", planning, "What to install and craft now, the hunt that helps the most, and your goals");
         if (st.ShowBuilds) AddTab("Builds", "builds", st.PrepTab == "builds", "Best set for a play style: what to wear now and what to craft next");
         if (st.ShowHunts) AddTab("Hunts", "hunts", st.PrepTab == "hunts", "Damage of your past hunts, compared with your best");
-        SkillSearchPanel.Visibility = onSkills ? Visibility.Visible : Visibility.Collapsed;
-        if (onSkills) RenderSkillKinds(ghostText);
 
         bool picking = planning && Picking(st);
         PlannerSearchPanel.Visibility = picking ? Visibility.Visible : Visibility.Collapsed;
@@ -99,7 +93,7 @@ public partial class MainWindow
             tab.Margin = new Thickness(2, 0, 2, 0);
             tab.Padding = new Thickness(2, 5, 2, 5);
             ((NornText)tab.Child).FontFamily = NornPalette.FontUi;
-            // As wide as their text needs, so five fit in the narrowest panel
+            // As wide as their text needs, so they fit in the narrowest panel
             Grid.SetColumn(tab, PrepTabs.Children.Count);
             PrepTabs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(label.Length + 2, GridUnitType.Star) });
             PrepTabs.Children.Add(tab);
@@ -181,7 +175,7 @@ public partial class MainWindow
         BodyStack.Children.Clear();
         if (Picking(st)) RenderCraftHits(st, ghostText);
         else if (_planOpen && st.Planner != null) RenderCraftPlan(st.Planner, ghostText);
-        else RenderGoals(st, ghostText);
+        else RenderNext(st, ghostText);
     }
 
     private static NornText PlannerText(string text, Brush fg, bool ghostText, double size = NornType.Body, bool bold = false,
@@ -221,7 +215,7 @@ public partial class MainWindow
 
     private void RenderCraftHits(TelemetryState st, bool ghostText)
     {
-        if (st.Goals.Count > 0 || st.Planner != null) BodyStack.Children.Add(BuildButton("‹ Goals", false, "Back to your goals", ghostText, ShowGoalList));
+        BodyStack.Children.Add(BuildButton("‹ Next", false, "Back to the list", ghostText, ShowGoalList));
         if (_craftHits.Count == 0)
         {
             bool asked = PlannerSearchBox.Text.Trim().Length >= 2 || _craftKind != "";
@@ -246,7 +240,7 @@ public partial class MainWindow
         var muted = NornPalette.Muted(ghostText);
         var final = FinalOf(plan);
         var bar = new WrapPanel();
-        bar.Children.Add(BuildButton("‹ Goals", false, "Back to your goals", ghostText, ShowGoalList));
+        bar.Children.Add(BuildButton("‹ Next", false, "Back to the list", ghostText, ShowGoalList));
         var goal = GoalButton("gear", new() { final.Id }, $"Keeps {final.Name} in your goals and tells you when each craft is ready", ghostText);
         goal.Margin = new Thickness(0, 0, 4, 4);
         bar.Children.Add(goal);

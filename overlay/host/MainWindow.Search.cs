@@ -8,29 +8,61 @@ namespace NornOverlayHost;
 // ⌕: one search over God Arcs, gear, materials, crafts, missions and Aragami. The game has none.
 public partial class MainWindow
 {
+    private string _backToSearch = ""; // the search a skill was opened from
+
+    private bool ShowingResults => !AddingSkill && SearchBox.Text.Trim().Length >= 2;
+
+    // With nothing typed it is the place to look through your skills
+    private void RenderSearch(TelemetryState st, bool ghostText)
+    {
+        bool toResults = _wantedSkills.Count > 0 && _backToSearch != "" && !ShowingResults;
+        string tab = st.PrepTab switch { "planner" => "Next", "builds" => "Builds", "hunts" => "Hunts", _ => "Mission" };
+        var back = BuildButton(toResults ? "‹ Results" : $"‹ {tab}", false, toResults ? $"Back to what you found with \"{_backToSearch}\"" : "Close the search", ghostText, LeaveSearch);
+        back.Margin = new Thickness(0);
+        SearchBack.Child = back;
+        SearchBox.Tag = AddingSkill ? "Skill to add…" : "Gear, skill, material or mission…";
+        SkillFilters.Visibility = ShowingResults ? Visibility.Collapsed : Visibility.Visible;
+        if (ShowingResults) RenderFind(ghostText);
+        else
+        {
+            RenderSkillKinds(ghostText);
+            RenderSkillsBody(ghostText);
+        }
+    }
+
+    private void LeaveSearch()
+    {
+        if (_wantedSkills.Count > 0 && _backToSearch != "" && !ShowingResults)
+        {
+            string text = _backToSearch;
+            _backToSearch = "";
+            _openParts.Remove("skills:add");
+            SearchBox.Text = text;
+            return;
+        }
+        _searchOpen = false;
+        BodyScroll.ScrollToTop();
+        RenderAll();
+    }
+
+    private Task RefreshSearch(bool keepPlace) => ShowingResults ? FindAsync(keepPlace) : SearchSkillsAsync(keepPlace);
+
     private void RenderFind(bool ghostText)
     {
+        BodyScroll.Padding = new Thickness(11, 8, 11, 8);
         BodyStack.Children.Clear();
         void Say(string text) => BodyStack.Children.Add(PlannerText(text, NornPalette.Slate200, ghostText, wrap: true));
 
-        if (SearchBox.Text.Trim().Length < 2)
-        {
-            Say("Type a name: a skill, a weapon, a material, a mission or an Aragami.");
-            return;
-        }
         if (_found is not { } r) return;
         if (!r.Known) Say("Load your save in the game to see what you own.");
 
-        AddFound("Abandoned God Arcs", "arcs", r.Arcs, a => BuildSkillArc(a, ghostText, _state.ShowSkills ? () => OpenSkill(a.Id) : null));
+        AddFound("Abandoned God Arcs", "arcs", r.Arcs, a => BuildSkillArc(a, ghostText, () => OpenSkill(a.Id)));
         if (r.Arcs.Count > 0 && (!r.Partial.Contains("arcs") || _openParts.Contains("find:partial"))) BodyStack.Children.Add(PlannerText(InGame, NornPalette.Muted(ghostText), ghostText, wrap: true));
         AddFound("Your gear", "gear", r.Gear, g => BuildFoundGear(g, ghostText));
         AddFound("Materials", "materials", r.Materials, m => BuildFoundMaterial(m, r.Known, ghostText), r.Known ? $"{r.MaterialsYours} of {r.Totals.GetValueOrDefault("materials")} yours" : null);
         AddFound("Craft it", "craft", r.Craft, c => BuildFoundCraft(c, ghostText));
         AddFound(r.Known ? "Skills you do not have" : "Skills", "skills", r.Skills, s =>
-        {
-            var row = BuildLine(s.Name, _state.ShowSkills ? "›" : "", NornPalette.White, NornPalette.Slate200, null, null, s.Text, ghostText);
-            return _state.ShowSkills ? Clickable(row, () => OpenSkill(s.Id)) : row;
-        });
+            Clickable(BuildLine(s.Name, "›", NornPalette.White, NornPalette.Slate200, null, null, s.Text, ghostText), () => OpenSkill(s.Id)));
         AddFound("Missions", "missions", r.Missions, m => BuildFoundMission(m, ghostText));
         if (r.Partial.Count > 0 && !_openParts.Contains("find:partial"))
         {
@@ -88,7 +120,7 @@ public partial class MainWindow
     {
         string note = craft.Ready ? "ready" : craft.Goal ? "your goal" : craft.Rank > 0 ? $"rank {craft.Rank}" : "";
         return BuildPlace(craft.Name, _state.ShowPlanner ? $"{note} ›".TrimStart() : note, $"{craft.Kind}. {craft.Note}", new(), craft.Ready,
-            _state.ShowPlanner ? () => PlanCraft(craft.NextId, craft.Id) : null, _state.ShowPlanner ? "Open it in the planner" : null, ghostText);
+            _state.ShowPlanner ? () => PlanCraft(craft.NextId, craft.Id) : null, _state.ShowPlanner ? "See its materials" : null, ghostText);
     }
 
     private Border BuildFoundMission(FoundMission mission, bool ghostText) =>
@@ -104,19 +136,19 @@ public partial class MainWindow
     private async void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         _openParts.RemoveWhere(k => k.StartsWith("find:") || k.StartsWith("list:find:"));
-        await FindAsync();
+        if (!AddingSkill && SearchBox.Text != "")
+        {
+            // A new search leaves the skill that was open
+            _wantedSkills.Clear();
+            _backToSearch = "";
+        }
+        await RefreshSearch(keepPlace: false);
     }
 
     private async Task FindAsync(bool keepPlace = false)
     {
         string q = SearchBox.Text.Trim();
         _searchCts?.Cancel();
-        if (q.Length < 2)
-        {
-            _found = null;
-            if (_searchOpen) RenderAll();
-            return;
-        }
         var ct = (_searchCts = new CancellationTokenSource()).Token;
         try
         {
@@ -136,10 +168,10 @@ public partial class MainWindow
 
     private void SearchBox_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Escape) LeaveSearch();
+        else if (e.Key == Key.Enter && AddingSkill)
         {
-            _searchOpen = false;
-            RenderAll();
+            if (_skillResult != null && SearchBox.Text.Trim() != "" && SkillMatches(_skillResult).FirstOrDefault() is { } first) ToggleWantedSkill(first.Id);
         }
         // Only a search of missions: any other result would change the mission by accident
         else if (e.Key == Key.Enter && _found is { Missions.Count: > 0 } r && r.Totals.Values.Sum() == r.Totals["missions"]) OpenMission(r.Missions[0].Id);

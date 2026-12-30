@@ -317,9 +317,10 @@ public partial class MainWindow
                 {
                     SearchBox.Focus();
                     SearchBox.SelectAll();
+                    _ = RefreshSearch(keepPlace: true);
                 });
             },
-            "Find gear, skills, materials, missions or Aragami",
+            "Find gear, skills, materials, missions or Aragami, and look through your skills",
             fontSize: NornType.Body,
             padding: HeaderPad);
         searchBtn.Margin = new Thickness(0, 0, 4, 0);

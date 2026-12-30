@@ -152,14 +152,59 @@ public partial class MainWindow
         }
         else
         {
-            bool focusListed = b.Targets.Any(t => t.Key == _focusKey);
+            bool focusListed = b.Targets.Any(t => t.Key == _focusKey), crowded = b.Targets.Count > MaxFullTargets;
             foreach (var t in b.Targets)
             {
-                BodyStack.Children.Add(isGhostStyle
+                if (crowded && t.Key != _focusKey) BodyStack.Children.Add(BuildTargetLine(t, isGhostStyle || ghostText, isNarrow));
+                else BodyStack.Children.Add(isGhostStyle
                     ? BuildGhostTargetRow(t, b.Targets.Count == 1, dimmed: focusListed && t.Key != _focusKey, isNarrow)
                     : BuildCombatTargetRow(t, ghostText, isNarrow));
             }
         }
+    }
+
+    private const int MaxFullTargets = 3;
+
+    // With many targets, all but the one you are hitting take one line, so the list is never cut: name, best part and elements
+    private static UIElement BuildTargetLine(BriefingTarget t, bool ghostText, bool isNarrow)
+    {
+        var line = new DockPanel { Margin = new Thickness(0, 1, 0, 3), LastChildFill = true };
+        NornText Text(string text, Brush color, bool bold) => new()
+        {
+            Text = text,
+            FontFamily = NornPalette.FontUi,
+            FontSize = NornType.Fine,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            Foreground = color,
+            GhostOutline = ghostText,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (!isNarrow)
+        {
+            var elements = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var w in t.Weaknesses.Take(3))
+            {
+                var (code, _, color, _) = NornPalette.ElementStyle(w);
+                var el = Text(code, color, true);
+                el.Margin = new Thickness(5, 0, 0, 0);
+                elements.Children.Add(el);
+            }
+            DockPanel.SetDock(elements, Dock.Right);
+            line.Children.Add(elements);
+        }
+        var blade = t.BladeHits.FirstOrDefault();
+        var gun = t.GunHits.FirstOrDefault();
+        bool useGun = gun != null && (blade == null || (gun.DmgPct ?? 0) > (blade.DmgPct ?? 0));
+        var best = useGun ? gun : blade;
+        if (best != null)
+        {
+            var hit = Text($"{(useGun ? "◎" : "⚔")} {best.Part}{(best.DmgPct is { } pct ? $" {pct}%" : "")}", NornPalette.CritGold, true);
+            hit.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(hit, Dock.Right);
+            line.Children.Add(hit);
+        }
+        line.Children.Add(Text(string.IsNullOrEmpty(t.InstanceTag) ? t.Name : $"{t.Name} {t.InstanceTag}", t.Enraged ? NornPalette.Rose300 : NornPalette.White, true));
+        return line;
     }
 
     // Ghost row: the Boss HP Strip already shows name and ENRAGED, so this only answers "where do I hit?"

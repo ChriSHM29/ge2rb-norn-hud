@@ -85,14 +85,23 @@
                         BorderBrush="#1AFFFFFF"
                         BorderThickness="0,0,0,1"
                         Padding="10,8">
-                    <TextBox x:Name="SearchBox"
-                             Style="{StaticResource NornSearchStyle}"
-                             Tag="Gear, skill, material or mission…"
-                             TextChanged="SearchBox_TextChanged"
-                             KeyDown="SearchBox_KeyDown"/>
+                    <StackPanel>
+                        <DockPanel>
+                            <Border x:Name="SearchBack" DockPanel.Dock="Left" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SearchBox"
+                                     Style="{StaticResource NornSearchStyle}"
+                                     Tag="Gear, skill, material or mission…"
+                                     TextChanged="SearchBox_TextChanged"
+                                     KeyDown="SearchBox_KeyDown"/>
+                        </DockPanel>
+                        <StackPanel x:Name="SkillFilters">
+                            <WrapPanel x:Name="SkillKinds" Margin="0,5,0,0"/>
+                            <WrapPanel x:Name="SkillClasses" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
 
-                <!-- 3. MISSION | PLANNER | SKILLS | BUILDS | HUNTS tabs and their search boxes (Prep only) -->
+                <!-- 3. MISSION | NEXT | BUILDS | HUNTS tabs and the search of gear to craft (Prep only) -->
                 <Border x:Name="PrepTabsBar"
                         DockPanel.Dock="Top"
                         Visibility="Collapsed"
@@ -108,15 +117,6 @@
                                      TextChanged="PlannerSearchBox_TextChanged"
                                      KeyDown="PlannerSearchBox_KeyDown"/>
                             <WrapPanel x:Name="PlannerKinds" Margin="0,5,0,0"/>
-                        </StackPanel>
-                        <StackPanel x:Name="SkillSearchPanel" Margin="0,6,0,0">
-                            <TextBox x:Name="SkillSearchBox"
-                                     Style="{StaticResource NornSearchStyle}"
-                                     Tag="Search a skill…"
-                                     TextChanged="SkillSearchBox_TextChanged"
-                                     KeyDown="SkillSearchBox_KeyDown"/>
-                            <WrapPanel x:Name="SkillKinds" Margin="0,5,0,0"/>
-                            <WrapPanel x:Name="SkillClasses" Margin="0,2,0,0"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

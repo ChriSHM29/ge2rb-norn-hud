@@ -96,13 +96,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "combatAlerts": True,
     "showPlanner": True,
     "craftAlerts": True,
-    "showSkills": True,
     "showBuilds": True,
     "showHunts": True,         # also decides whether hunts are saved
     "onlyOverGame": False,     # hide the overlay while another program is in front
     "hotkeys": {"edit": "F7", "combat": "F8", "lock": "F9", "hide": "F10"},
     "buildStyle": "melee",     # play style picked in BUILDS
-    "prepTab": "mission",      # "mission" | "planner" | "skills" | "builds" | "hunts"
+    "prepTab": "mission",      # "mission" | "planner" (Next) | "builds" | "hunts"
     "plannerTarget": None,     # item id of the gear being farmed
     "plannerFor": None,        # piece the target is a step of
     "plannerNotified": None,   # target already announced as ready
@@ -113,8 +112,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "updateSkipped": "",       # version whose notice was closed
 }
 
-MODULE_KEYS = ("showHpBar", "combatAlerts", "showPlanner", "craftAlerts", "showSkills", "showBuilds", "showHunts")
-TAB_MODULE = {"planner": "showPlanner", "skills": "showSkills", "builds": "showBuilds", "hunts": "showHunts"}
+MODULE_KEYS = ("showHpBar", "combatAlerts", "showPlanner", "craftAlerts", "showBuilds", "showHunts")
+TAB_MODULE = {"planner": "showPlanner", "builds": "showBuilds", "hunts": "showHunts"}
 
 
 def _same_kind(value: Any, default: Any) -> bool:
@@ -225,7 +224,8 @@ class OverlayBridgeState:
 
     @staticmethod
     def _leave_hidden_tab(cfg: dict[str, Any]):
-        if not cfg.get(TAB_MODULE.get(cfg["prepTab"], ""), True):
+        # Also the tab of the skills, which is now part of the search
+        if not cfg.get(TAB_MODULE.get(cfg["prepTab"], ""), False):
             cfg["prepTab"] = "mission"
 
     def apply_dps_switch(self):
@@ -239,7 +239,7 @@ class OverlayBridgeState:
         tab, planner_on = self.config.get("prepTab"), self.config["showPlanner"]
         following = planner_on and (self.config.get("plannerTarget") is not None or bool(self.goals))
         briefing = tab == "mission" and not self.config["compact"]
-        if not following and not briefing and not self.report.watching and not (tab in ("planner", "skills", "builds") and self.config[TAB_MODULE[tab]]):
+        if not following and not briefing and not self.report.watching and not (tab in ("planner", "builds") and self.config[TAB_MODULE[tab]]):
             return False
         now = time.monotonic()
         if now - self._stock_read_at < 1.5:

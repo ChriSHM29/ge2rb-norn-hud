@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 import sys
+import time
 
 PORT, FOLDER = int(sys.argv[1]), Path(sys.argv[2])
 sys.dont_write_bytecode = True
@@ -94,6 +95,17 @@ async def find_arc(request):
     return server.JSONResponse({})
 
 
+async def report(request):
+    """Back in the lobby after a hunt that brought nothing."""
+    mission = state.missions_by_id[(await request.json())["mission"]]
+    state.report.start(mission, None, (state.stock, state.arcs), list(state.goals.gear), time.monotonic())
+    state.report.view = {**state.report.view, "waiting": False}
+    state.report.watching = False
+    state.config.update(prepTab="mission")
+    await state.broadcast()
+    return server.JSONResponse({})
+
+
 async def refuse(request):
     """The next requests to change a setting fail, as when the bridge is busy."""
     global failures
@@ -123,7 +135,7 @@ def main():
     state.reader.read_arcs = lambda: list(arcs)
     state.poll_once = lambda force_rescan=False: state._poll_planner(True)
     state._read_storage()
-    for path, answer in (("/test/give", give), ("/test/install", install), ("/test/arc", find_arc), ("/test/refuse", refuse), ("/api/config", config)):
+    for path, answer in (("/test/give", give), ("/test/install", install), ("/test/arc", find_arc), ("/test/report", report), ("/test/refuse", refuse), ("/api/config", config)):
         server.app.router.routes.insert(0, Route(path, answer, methods=["POST"]))
     sys.argv = [sys.argv[0], str(PORT)]
     server.main()

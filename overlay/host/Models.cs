@@ -35,7 +35,6 @@ public sealed class TelemetryState
     public bool CombatAlerts { get; set; } = true;
     public bool ShowPlanner { get; set; } = true;
     public bool CraftAlerts { get; set; } = true;
-    public bool ShowSkills { get; set; } = true;
     public bool ShowBuilds { get; set; } = true;
     public bool ShowHunts { get; set; } = true;
     public bool OnlyOverGame { get; set; }

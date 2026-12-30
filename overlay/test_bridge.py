@@ -50,8 +50,10 @@ class StoreTests(Isolated):
     def test_a_tab_turned_off_is_left(self):
         self.path.write_text(json.dumps({"prepTab": "builds", "showBuilds": False}))
         self.assertEqual(server.state._load_config()["prepTab"], "mission")
-        self.path.write_text(json.dumps({"prepTab": "builds", "showSkills": False}))
+        self.path.write_text(json.dumps({"prepTab": "builds", "showPlanner": False}))
         self.assertEqual(server.state._load_config()["prepTab"], "builds")
+        self.path.write_text(json.dumps({"prepTab": "skills", "showSkills": True}))  # a tab until v2.9
+        self.assertEqual(server.state._load_config()["prepTab"], "mission")
 
     def test_a_hidden_meter_from_before_is_off(self):
         self.path.write_text(json.dumps({"showDps": False, "dpsEnabled": True}))

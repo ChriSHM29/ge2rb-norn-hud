@@ -80,12 +80,10 @@ public partial class MainWindow
             "The combat panel hides the targets", under: true, usable: st.DpsEnabled);
         AddSwitch("Hunts", st.ShowHunts, v => new { showHunts = v }, ghostText,
             "Saves the damage of your hunts on this computer. Needs the DPS meter");
-        AddSwitch("Planner", st.ShowPlanner, v => new { showPlanner = v }, ghostText,
-            "Your goals and where to farm them");
+        AddSwitch("Next", st.ShowPlanner, v => new { showPlanner = v }, ghostText,
+            "What to do now, your goals and where to farm them");
         AddSwitch("Notify crafts and goals", st.CraftAlerts, v => new { craftAlerts = v }, ghostText,
             "Message over the game when a craft is ready or you find a skill you marked", under: true, usable: st.ShowPlanner);
-        AddSwitch("Skills", st.ShowSkills, v => new { showSkills = v }, ghostText,
-            "Where you have each skill");
         AddSwitch("Builds", st.ShowBuilds, v => new { showBuilds = v }, ghostText,
             "Best set for each play style and what to do now");
 

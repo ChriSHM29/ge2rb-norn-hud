@@ -39,10 +39,10 @@ public partial class MainWindow
             {
                 var arc = install.Arc!;
                 BodyStack.Children.Add(BuildPlace($"{arc.Name} Lv{arc.Level}", "", (arc.Over == "" ? $"Fits your {arc.Piece}, free slot. {ArcWhere(arc)}" : $"Fits your {arc.Piece}, over {arc.Over}. {ArcWhere(arc)}") + (ArcClash(arc) is { Length: > 0 } clash ? $"\n{clash}" : ""),
-                    new(), true, st.ShowSkills ? () => OpenSkill(install.SkillId) : null, "Better than what you had for your set", ghostText));
+                    new(), true, () => OpenSkill(install.SkillId), "Better than what you had for your set", ghostText));
             }
         }
-        if (st.ShowPlanner) AddDoNext(st.Goals, ghostText);
+        AddDoNext(st, report, ghostText);
         BodyStack.Children.Add(new Border { Height = 1, Background = NornPalette.Divider, Margin = new Thickness(0, 12, 0, 10) });
 
         static string Brought(HuntReport report)
@@ -69,20 +69,5 @@ public partial class MainWindow
                 : $"For {string.Join(gain.Goals.Count > 2 ? ", " : " and ", gain.Goals.Take(2))}{(gain.Goals.Count > 2 ? $" and {gain.Goals.Count - 2} more" : "")}";
             return BuildPlace(gain.Name, $"+{gain.N}", use, new(), ready != null, ready == null ? null : () => PlanCraft(ready.Id, ready.GoalId), null, ghostText);
         }, ghostText);
-    }
-
-    // The first thing of the planner: a craft that is possible now, and the next hunt
-    private void AddDoNext(GoalsInfo goals, bool ghostText)
-    {
-        if (goals.Now.Count + goals.Hunts.Count == 0) return;
-        AddBuildTitle("Do this next", "", ghostText);
-        if (goals.Now.FirstOrDefault() is { } craft)
-            BodyStack.Children.Add(BuildPlace($"Craft {craft.Name}", "›", craft.Trades.Count == 0 ? "You have every material" : "With a trade first", new(), true, () => PlanCraft(craft.Id, craft.GoalId), null, ghostText));
-        if (goals.Hunts.FirstOrDefault() is { } hunt)
-            BodyStack.Children.Add(BuildPlace($"Hunt {hunt.Name}", "›", $"Rank {hunt.Rank}{(hunt.Above ? ", above the ones you have played" : "")}. Helps {(hunt.Goals.Count == 1 ? hunt.Goals[0] : $"{hunt.Goals.Count} goals")}", new(), false, () =>
-            {
-                (_planOpen, _pickingCraft) = (false, false);
-                OpenPrepTab("planner");
-            }, "See what it gives", ghostText));
     }
 }

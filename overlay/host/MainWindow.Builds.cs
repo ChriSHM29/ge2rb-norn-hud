@@ -24,6 +24,12 @@ public partial class MainWindow
         int request = ++_buildRequest;
         var result = await _client.GetBuildAsync(_buildId, _buildBlade ?? "auto", _buildGun ?? "auto", _buildElement);
         if (request != _buildRequest) return;
+        if (result == null)
+        {
+            // Keep what was shown. With nothing yet, the next redraw asks again
+            if (_build == null) _buildRequest = 0;
+            return;
+        }
         _build = result;
         RenderAll();
     }
@@ -121,102 +127,97 @@ public partial class MainWindow
 
     private const int MaxSteps = 3;
 
-    // The skills to install and the pieces to craft, as one short list
+    // What to do with the set. The list is in Next, together with the goals and the hunts; here, how much of it there is
     private void RenderBuildSteps(BuildResponse r, bool ghostText)
     {
-        var crafts = r.Slots.Where(s => s.Goal?.Plan != null).ToList();
-        // Installing on a piece that a craft will replace is the last thing to do
-        bool Replaced(SkillInstall i) => crafts.Any(c => c.Slot == i.Slot);
-        var steps = new List<Func<int, Border>>();
-        void Crafts(bool ready) => steps.AddRange(crafts.Where(c => c.Goal!.Plan!.Ready == ready).Select(c => (Func<int, Border>)(n => BuildCraftStep(n, c, ghostText))));
-        void Installs(bool replaced) => steps.AddRange(r.Installs.Where(i => Replaced(i) == replaced).Select(i => (Func<int, Border>)(n => BuildInstallStep(n, i, replaced, ghostText))));
-        Crafts(true);
-        Installs(false);
-        Crafts(false);
-        Installs(true);
-
-        AddBuildTitle("Do this now", steps.Count == 0 ? "" : steps.Count == 1 ? "1 upgrade" : $"{steps.Count} upgrades", ghostText);
-        if (steps.Count == 0)
+        if (!_state.ShowPlanner)
         {
-            BodyStack.Children.Add(PlannerText("Nothing you own or can craft soon makes it better.", NornPalette.Slate200, ghostText, wrap: true));
-            return;
+            var steps = NextSteps(ghostText);
+            AddBuildTitle("Do this now", steps.Count > 0 ? $"{steps.Count}, best first" : "", ghostText);
+            if (steps.Count == 0) BodyStack.Children.Add(PlannerText("Nothing you own makes it better.", NornPalette.Slate200, ghostText, wrap: true));
+            AddList("steps", steps, MaxSteps, s => s.Build(), ghostText);
+            if (r.Installs.Count > 0) AddInGameHelp(ghostText);
         }
-        bool all = _openParts.Contains("steps");
-        for (int n = 0; n < steps.Count && (all || n < MaxSteps); n++) BodyStack.Children.Add(steps[n](n + 1));
-        if (r.Installs.Count > 0)
+        else
         {
-            var help = PlannerText(InGame, NornPalette.Muted(ghostText), ghostText, wrap: true);
-            help.Margin = new Thickness(0, 0, 0, 5);
-            BodyStack.Children.Add(help);
+            var names = r.Installs.Select(i => i.Arc!.Name).Concat(SetCrafts(r, true).Select(s => s.Goal!.Name)).ToList();
+            BodyStack.Children.Add(names.Count == 0
+                ? PlannerText("Nothing you own makes it better.", NornPalette.Slate200, ghostText, wrap: true)
+                : BuildPlace(names.Count == 1 ? "1 upgrade" : $"{names.Count} upgrades", "in Next ›", string.Join(", ", names.Take(2)) + (names.Count > 2 ? $" and {names.Count - 2} more" : ""),
+                    new(), true, OpenNext, "What to do first, with your goals and the next hunt", ghostText));
         }
-        if (steps.Count > MaxSteps)
-            BodyStack.Children.Add(BuildButton(all ? "Show less" : $"Show {steps.Count - MaxSteps} more", false, "Every upgrade within reach, the most useful first", ghostText, () => ToggleOpen("steps")));
+        var far = SetCrafts(r, false);
+        if (far.Count == 0) return;
+        AddBuildTitle("Worth crafting", "materials missing", ghostText);
+        AddList("far", far, MaxSteps, s => BuildCraftStep(s, ghostText), ghostText);
     }
 
-    private Border BuildInstallStep(int number, SkillInstall install, bool replaced, bool ghostText)
+    // Pieces close to being crafted that improve the set
+    private static List<BuildSlot> SetCrafts(BuildResponse r, bool ready) => r.Slots.Where(s => s.Goal?.Plan is { } plan && plan.Ready == ready).ToList();
+
+    private void AddInGameHelp(bool ghostText)
+    {
+        var help = PlannerText(InGame, NornPalette.Muted(ghostText), ghostText, wrap: true);
+        help.Margin = new Thickness(0, 0, 0, 5);
+        BodyStack.Children.Add(help);
+    }
+
+    private Border BuildInstallStep(SkillInstall install, bool replaced, bool ghostText)
     {
         var arc = install.Arc!;
         var loses = install.Adds.Where(a => a.Level < 0).Select(a => $"{a.Name} −{-a.Level}").ToList();
+        var adds = install.Adds.Where(a => a.Level > 0).ToList();
         string where = arc.Over == "" ? $"{arc.Piece}, free slot" : $"{arc.Piece}, over {arc.Over}";
-        var also = install.Adds.Where(a => a.Level > 0).Skip(1).Select(a => $"{a.Name} +{a.Level}").ToList();
-        if (also.Count > 0) where += $"\nAlso {string.Join(", ", also)}";
+        if (adds.Count > 1) where += $"\nAlso {string.Join(", ", adds.Skip(1).Select(a => $"{a.Name} +{a.Level}"))}";
         if (ArcWhere(arc) is { Length: > 0 } find) where += $"\n{find}";
-        string tip = $"{string.Join(", ", install.Adds.Select(a => $"{a.Name} {a.Level:+0;−0}"))}\nYou have it on an Abandoned God Arc, Lv{arc.Level}"
-            + (replaced ? "\nAnother craft in this list replaces this piece" : "") + (ArcClash(arc) == "" ? "" : $"\n{ClashTip}");
-        return BuildStep(number, $"Install {arc.Name}", where, loses.Count > 0 ? "Loses " + string.Join(", ", loses) : "",
-            install.Adds.FirstOrDefault(a => a.Level > 0), true, _state.ShowSkills ? () => OpenSkill(install.SkillId) : null, tip, ghostText, ArcClash(arc));
+        string gain = adds.Count == 0 ? "" : arc.Name == adds[0].Name ? $"+{adds[0].Level}" : $"{adds[0].Name} +{adds[0].Level}";
+        string style = _build?.Builds.FirstOrDefault(b => b.Id == _build.Build)?.Label ?? "";
+        string tip = $"For your {style} set: {string.Join(", ", install.Adds.Select(a => $"{a.Name} {a.Level:+0;−0}"))}\nYou have it on an Abandoned God Arc, Lv{arc.Level}"
+            + (replaced ? "\nA craft for your set replaces this piece" : "") + (ArcClash(arc) == "" ? "" : $"\n{ClashTip}");
+        return BuildStep("install", $"Install {arc.Name}", gain, where, true, () => OpenSkill(install.SkillId), tip, ghostText,
+            loses.Count > 0 ? "Loses " + string.Join(", ", loses) : "", ArcClash(arc));
     }
 
-    private Border BuildCraftStep(int number, BuildSlot slot, bool ghostText)
+    private Border BuildCraftStep(BuildSlot slot, bool ghostText)
     {
         var part = slot.Goal!;
         var plan = part.Plan!;
         string kind = slot.Slot.StartsWith("UNIT") ? "Unit" : part.Kind;
-        return BuildStep(number, $"Craft {part.Name}", plan.Ready ? $"{kind}, you have every material" : $"{kind}, materials {plan.DoneCount} of {plan.Materials.Count}", "",
-            part.Helps.FirstOrDefault(), plan.Ready, _state.ShowPlanner ? () => PlanCraft(part.Id) : null,
-            _state.ShowPlanner ? "Open it in the planner, with where to farm it" : null, ghostText);
+        return BuildStep("craft", $"Craft {part.Name}", part.Helps.FirstOrDefault() is { } gain ? $"{gain.Name} +{gain.Level}" : "",
+            plan.Ready ? $"{kind} for your set, you have every material" : $"{kind}, materials {plan.DoneCount} of {plan.Materials.Count}", plan.Ready,
+            _state.ShowPlanner ? () => PlanCraft(part.Id) : null, _state.ShowPlanner ? "See its materials and where to farm them" : null, ghostText);
     }
 
-    // Number, what to do, where, and the skill it adds the most. Green can be done right now
-    private Border BuildStep(int number, string title, string where, string warning, BuildHelp? gain, bool ready, Action? open, string? tip, bool ghostText, string clash = "")
+    // What to do, where, and what it gives. Green can be done right now
+    private Border BuildStep(string icon, string title, string note, string where, bool ready, Action? open, string? tip, bool ghostText, string loses = "", string care = "")
     {
         var row = new DockPanel();
-        var badge = new Border
+        row.Children.Add(new Border
         {
             Width = 22,
             Height = 22,
             CornerRadius = new CornerRadius(11),
-            Margin = new Thickness(0, 0, 9, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = ready ? NornPalette.Emerald300 : NornPalette.Slate300,
-            Child = new TextBlock
-            {
-                Text = number.ToString(),
-                FontSize = NornType.Body,
-                FontWeight = FontWeights.Bold,
-                Foreground = NornPalette.OutlineBlack,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        row.Children.Add(badge);
+            Margin = new Thickness(0, 1, 9, 0),
+            VerticalAlignment = VerticalAlignment.Top,
+            Background = ready ? NornPalette.Emerald300 : icon == "hunt" ? NornPalette.Sky200 : NornPalette.Slate300,
+            Child = NornIcons.Make(icon, NornPalette.OutlineBlack, 13),
+        });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var head = new DockPanel();
-        if (gain != null)
+        if (note != "")
         {
-            string adding = title.EndsWith($" {gain.Name}") ? $"+{gain.Level}" : $"{gain.Name} +{gain.Level}";
             // It takes its own line when it would squeeze the name
-            bool beside = title.Length + adding.Length < Width / UiScale / 9;
-            var adds = PlannerText(adding, ready ? NornPalette.Emerald300 : NornPalette.Slate200, ghostText);
-            adds.Margin = new Thickness(beside ? 8 : 0, 0, 0, 0);
-            DockPanel.SetDock(adds, beside ? Dock.Right : Dock.Bottom);
-            head.Children.Add(adds);
+            bool beside = title.Length + note.Length < Width / UiScale / 9;
+            var right = PlannerText(note, ready ? NornPalette.Emerald300 : NornPalette.Slate200, ghostText);
+            right.Margin = new Thickness(beside ? 8 : 0, 0, 0, 0);
+            DockPanel.SetDock(right, beside ? Dock.Right : Dock.Bottom);
+            head.Children.Add(right);
         }
         head.Children.Add(PlannerText(title, NornPalette.White, ghostText, NornType.Lead, true, wrap: true));
         text.Children.Add(head);
         text.Children.Add(PlannerText(where, NornPalette.Slate300, ghostText, wrap: true));
-        if (warning != "") text.Children.Add(PlannerText(warning, NornPalette.Rose300, ghostText, wrap: true));
-        if (clash != "") text.Children.Add(PlannerText(clash, NornPalette.CritGold, ghostText, wrap: true));
+        if (loses != "") text.Children.Add(PlannerText(loses, NornPalette.Rose300, ghostText, wrap: true));
+        if (care != "") text.Children.Add(PlannerText(care, NornPalette.CritGold, ghostText, wrap: true));
         row.Children.Add(text);
         var card = PlannerRow(row, ghostText, open, tip);
         card.CornerRadius = new CornerRadius(6);
@@ -310,7 +311,7 @@ public partial class MainWindow
         if (_state.ShowPlanner)
         {
             var ids = final.Slots.Where(s => s.Part != null).Select(s => s.Part!.Id).Distinct().ToList();
-            BodyStack.Children.Add(GoalButton("gear", ids, "Follows these pieces in the planner and tells you when each craft is ready", ghostText));
+            BodyStack.Children.Add(GoalButton("gear", ids, "Follows these pieces in Next and tells you when each craft is ready", ghostText));
         }
 
         var needed = final.Installs.Where(s => !s.Extra).ToList();
@@ -360,8 +361,8 @@ public partial class MainWindow
             Add(ArcText(arc, skill.Name) + (arc.Piece != "" ? $". Install it now: {ArcWhere(arc)}" : arc.UsedOn != "" ? "" : ". Keep it for this piece"), NornPalette.Emerald300);
             if (arc.UsedOn != "") Add(ArcClash(arc), NornPalette.CritGold);
         }
-        string tip = $"Aim for Lv10{(skill.OnGear ? "" : ". Only Abandoned God Arcs have it")}{(_state.ShowSkills ? "\nSee which of your God Arcs have it" : "")}{(skill.Arc is { UsedOn: not "" } ? $"\n{ClashTip}" : "")}";
-        var row = PlannerRow(sp, ghostText, _state.ShowSkills ? () => OpenSkill(skill.Id) : null, $"{skill.Text}\n{tip}");
+        string tip = $"Aim for Lv10{(skill.OnGear ? "" : ". Only Abandoned God Arcs have it")}\nSee which of your God Arcs have it{(skill.Arc is { UsedOn: not "" } ? $"\n{ClashTip}" : "")}";
+        var row = PlannerRow(sp, ghostText, () => OpenSkill(skill.Id), $"{skill.Text}\n{tip}");
         row.Padding = new Thickness(9, 4, 9, 5);
         return row;
     }
@@ -393,7 +394,7 @@ public partial class MainWindow
         }
         var actions = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         if (_state.ShowPlanner)
-            actions.Children.Add(BuildButton("Open in planner ›", false, "Its next craft, with where to farm it", ghostText, () => PlanCraft(slot.Steps[0].Id, part.Id)));
+            actions.Children.Add(BuildButton("See its craft ›", false, "Its next craft, with where to farm it", ghostText, () => PlanCraft(slot.Steps[0].Id, part.Id)));
         sp.Children.Add(actions);
         if (slot.Closer is not { } closer) return sp;
         string text = $"Closer: {closer.Name}, {closer.Steps} craft{(closer.Steps == 1 ? "" : "s")} from your {closer.From}";

@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace NornOverlayHost;
 
-// Skill finder: pick one or more skills and see which God Arcs in the storage have them, alone or inside a bundle.
+// Skills inside ⌕: pick one or more and see which God Arcs in the storage have them, alone or inside a bundle.
 public partial class MainWindow
 {
     private static readonly string[] SkillKindNames = { "Blade", "Gun", "Shield", "Unit" };
@@ -38,20 +38,15 @@ public partial class MainWindow
         }, icons: true);
     }
 
-    private async void SkillSearchBox_TextChanged(object sender, TextChangedEventArgs e) => await SearchSkillsAsync();
-
-    private void SkillSearchBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape) SkillSearchBox.Text = "";
-        else if (e.Key == Key.Enter && _skillResult != null && SkillSearchBox.Text.Trim() != "" && SkillMatches(_skillResult).FirstOrDefault() is { } first)
-            ToggleWantedSkill(first.Id);
-    }
+    // What is typed looks for another skill instead of for anything
+    private bool AddingSkill => _wantedSkills.Count > 0 && _openParts.Contains("skills:add");
 
     private void ToggleWantedSkill(int id)
     {
         if (!_wantedSkills.Remove(id)) _wantedSkills.Add(id);
-        if (SkillSearchBox.Text != "") SkillSearchBox.Text = ""; // also searches again
-        else _ = SearchSkillsAsync();
+        _openParts.Remove("skills:add");
+        SearchBox.Text = "";
+        _ = SearchSkillsAsync();
     }
 
     private async Task SearchSkillsAsync(bool keepPlace = false)
@@ -62,12 +57,13 @@ public partial class MainWindow
         try
         {
             await Task.Delay(120, ct);
-            var result = await _client.SearchGearSkillsAsync(_wantedSkills, SkillSearchBox.Text.Trim(), _skillKind, _skillClass);
+            var result = await _client.SearchGearSkillsAsync(_wantedSkills, AddingSkill ? SearchBox.Text.Trim() : "", _skillKind, _skillClass);
             if (ct.IsCancellationRequested) return;
+            if (result == null) return; // it keeps what was shown
             _skillResult = result;
             if (!keepPlace)
             {
-                _openParts.RemoveWhere(k => k.StartsWith("skills:") || k.StartsWith("list:"));
+                _openParts.RemoveWhere(k => (k.StartsWith("skills:") && k != "skills:add") || k.StartsWith("list:"));
                 BodyScroll.ScrollToTop();
             }
             RenderAll();
@@ -85,7 +81,6 @@ public partial class MainWindow
         var r = _skillResult;
         if (r == null)
         {
-            // The overlay can start on this tab
             if (_skillSearchCts == null) _ = SearchSkillsAsync();
             return;
         }
@@ -96,13 +91,13 @@ public partial class MainWindow
             return;
         }
 
-        bool typing = SkillSearchBox.Text.Trim() != "";
+        bool typing = AddingSkill && SearchBox.Text.Trim() != "";
         if (r.Wanted.Count > 0) AddWantedSkills(r.Wanted, ghostText);
         if (typing)
         {
             // What you type is what you see; the answer comes back once you pick one
             var matches = SkillMatches(r);
-            AddBuildTitle(r.Wanted.Count > 0 ? "Add a skill" : "Results", matches.Count > 0 ? $"{matches.Count}" : "", ghostText);
+            AddBuildTitle("Add a skill", matches.Count > 0 ? $"{matches.Count}" : "", ghostText);
             if (matches.Count == 0) BodyStack.Children.Add(PlannerText("No skill is called like that.", muted, ghostText, wrap: true));
             AddList("results", matches, MaxSkills, s => BuildSkillRow(s, true, ghostText), ghostText);
             return;
@@ -124,7 +119,7 @@ public partial class MainWindow
         if (r.Skills.Count == 0) return;
         if (r.Wanted.Count > 0)
         {
-            if (!AddFold("skills:add", "Add another skill", $"{r.Skills.Count}", ghostText)) return;
+            if (!AddFold("skills:add", "Add another skill", AddingSkill ? "type it above, or pick one" : $"{r.Skills.Count}", ghostText)) return;
         }
         else AddBuildTitle(_skillKind == "" ? "Your skills" : "Their skills", $"{r.Skills.Count}, most common first", ghostText);
         AddList("have", r.Skills, MaxSkills, s => BuildSkillRow(s, false, ghostText), ghostText);
@@ -135,7 +130,7 @@ public partial class MainWindow
     // Yours and the rest in one list: first the ones whose name starts with the text
     private List<GearSkill> SkillMatches(GearSkillResponse r)
     {
-        string text = SkillSearchBox.Text.Trim();
+        string text = SearchBox.Text.Trim();
         int Rank(GearSkill s) => s.Name.StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 0 : s.Name.Contains(text, StringComparison.OrdinalIgnoreCase) ? 1 : 2;
         return r.Skills.Concat(r.Others).OrderBy(Rank).ToList();
     }
@@ -236,7 +231,7 @@ public partial class MainWindow
         string gives = source.Gives.Count == 1 ? $"Lv{source.Gives[0].Level}" : string.Join(", ", source.Gives.Select(g => $"{g.Name} {g.Level}"));
         return BuildPlace(source.Name, source.Ready ? "ready ›" : source.Steps == 1 ? "1 craft ›" : $"{source.Steps} crafts ›", $"{source.Kind}, rank {source.Rank}, {gives}",
             new(), source.Ready, _state.ShowPlanner ? () => PlanCraft(source.NextId, source.Id) : null,
-            _state.ShowPlanner ? "Open the first craft in the planner" : null, ghostText);
+            _state.ShowPlanner ? "See its first craft" : null, ghostText);
     }
 
     // A God Arc or unit of yours in one line. A click shows its place in the game's list and every skill

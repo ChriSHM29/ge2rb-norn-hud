@@ -288,7 +288,7 @@ public partial class MainWindow : Window
         {
             HeaderBorder.Visibility = Visibility.Visible;
             GhostHoverBar.Visibility = Visibility.Collapsed;
-            bool onMission = st.PrepTab is not ("planner" or "skills" or "builds" or "hunts");
+            bool onMission = st.PrepTab is not ("planner" or "builds" or "hunts");
             bool welcome = !settings && (!st.Welcomed || _welcomeOpen);
             // Only when it says something the briefing does not: other weapons, another state, or a clash it could not check
             bool gearLine = _gearOverrideOpen || !st.AutoEquip || st.StateMode != "Normal" || (st.Briefing?.Take == null && st.Briefing?.ResistedAlerts.Count > 0);
@@ -315,15 +315,11 @@ public partial class MainWindow : Window
             else if (finding)
             {
                 PrepTabsBar.Visibility = Visibility.Collapsed;
-                RenderFind(isGhostText);
+                RenderSearch(st, isGhostText);
             }
             else if (st.PrepTab == "planner")
             {
                 RenderPlannerBody(st, isGhostText);
-            }
-            else if (st.PrepTab == "skills")
-            {
-                RenderSkillsBody(isGhostText);
             }
             else if (st.PrepTab == "builds")
             {

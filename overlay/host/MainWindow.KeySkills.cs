@@ -9,9 +9,17 @@ public partial class MainWindow
 {
     private void OpenSkill(int id)
     {
+        // From the results of a search, the way back is those results
+        string text = SearchBox.Text.Trim();
+        _backToSearch = _searchOpen && text.Length >= 2 ? text : "";
+        _searchOpen = true;
+        _openParts.Remove("skills:add");
+        SearchBox.Text = "";
+        (_skillKind, _skillClass) = ("", "");
         _wantedSkills.Clear();
         _wantedSkills.Add(id);
-        OpenPrepTab("skills");
+        BodyScroll.ScrollToTop();
+        _ = SearchSkillsAsync();
     }
 
     private void RenderKeySkills(List<BuildSkill> skills, Func<BuildSkill, int> from, Func<BuildSkill, int> to, bool endGame, bool ghostText)
@@ -71,7 +79,7 @@ public partial class MainWindow
         var source = endGame ? null : skill.Source;
         var arc = endGame ? null : skill.Arc;
         bool ready = arc is { Piece.Length: > 0 };
-        bool plan = !ready && source?.Kind == "craft" && _state.ShowPlanner, search = !plan && _state.ShowSkills;
+        bool plan = !ready && source?.Kind == "craft" && _state.ShowPlanner, search = !plan;
         string how = source?.Kind switch
         {
             "own" => $"On your {source.Name}, in the end-game set",
@@ -117,7 +125,7 @@ public partial class MainWindow
         string plain = skill.Name.StartsWith("Burst: ") ? skill.Name[7..] : "";
         if (all.Any(s => s.Name == plain)) Line($"Not the same as {plain}: this one only works in Burst", NornPalette.Slate200);
 
-        string tip = plan ? "Open its next craft in the planner" : ready && search ? "See all your Abandoned God Arcs with it"
+        string tip = plan ? "See its next craft" : ready && search ? "See all your Abandoned God Arcs with it"
             : search ? "See which God Arcs have it and where to get it" : "";
         int id = !ready && source?.Kind == "install" ? source.Id : skill.Id;
         var row = PlannerRow(card, ghostText, plan ? () => PlanCraft(source!.NextId, source.Id) : search ? () => OpenSkill(id) : null,
