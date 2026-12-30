@@ -36,6 +36,16 @@ class FinderTests(unittest.TestCase):
         arcs = [left("Burst: Combo Master", 9, 14, 1, 7), left("Combo Master", 5, 16, 0, 8)]
         self.assertEqual([a["name"] for a in self.find("combo burst", arcs=arcs)["arcs"]], ["Burst: Combo Master"])
 
+    def test_words_match_from_their_start(self):
+        self.assertIn("Mars Eye", [m["name"] for m in self.find("mar ey")["materials"]])
+        self.assertEqual(self.find("annibal")["totals"]["missions"], 0)
+
+    def test_groups_with_only_longer_words_are_set_apart(self):
+        found = self.find("mars")
+        self.assertEqual((found["partial"], bool(found["craft"])), (["craft"], True))  # Antiwear Marsh Top
+        self.assertEqual(self.find("marsh")["partial"], [])
+        self.assertEqual(self.find("hannib")["partial"], [])  # nothing has it whole: all is shown
+
     def test_god_arcs_say_where_they_are_and_those_you_can_use_go_first(self):
         arcs = [left("Combo Master", 9, 14, 1, 7), left("Combo Master", 5, 15, 0, 8), left("Medic", 5, 15, 0, 9)]
         rows = self.find("combo", gear=[gun("Apega", 1, True)], arcs=arcs)["arcs"]
@@ -79,7 +89,7 @@ class FinderTests(unittest.TestCase):
         self.assertIn("a later version", out[-1]["note"])
 
     def test_the_total_counts_what_does_not_fit(self):
-        out = self.find("an")
+        out = self.find("scythe")
         self.assertEqual(len(out["craft"]), MAX_ROWS)
         self.assertGreater(out["totals"]["craft"], MAX_ROWS)
 

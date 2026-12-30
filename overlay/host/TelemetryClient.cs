@@ -25,6 +25,7 @@ public sealed class TelemetryClient : IDisposable
     public bool Connected { get; private set; }
 
     public event Action<TelemetryState>? StateUpdated;
+    public event Action? SendFailed;
 
     public TelemetryClient(int port)
     {
@@ -118,16 +119,17 @@ public sealed class TelemetryClient : IDisposable
                                 PublishState(env.Data);
                             }
                         }
-                        catch
+                        catch (JsonException ex)
                         {
-                            // Ignore malformed frame
+                            HostLog.Write($"Could not understand a message from the bridge: {ex.Message}");
                         }
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Reconnect cleanly
+                // Only when it was working: while the bridge starts, failing is normal
+                if (Connected && !ct.IsCancellationRequested) HostLog.Write($"Lost the live link with the bridge, connecting again: {ex.Message}");
             }
         closed:
             Connected = false;
@@ -186,177 +188,78 @@ public sealed class TelemetryClient : IDisposable
         app.Dispatcher.BeginInvoke(() => StateUpdated?.Invoke(state));
     }
 
-    public async Task PostConfigAsync(object patch)
+    /// <summary>
+    /// Asks the bridge to change something. When it does not arrive the player is told, because the click did nothing.
+    /// It is tried twice: the bridge may be busy or starting again.
+    /// </summary>
+    private async Task SendAsync(string path, object? body, bool answersState = true, HttpClient? http = null)
     {
-        try
+        for (int attempt = 1; ; attempt++)
         {
-            var json = JsonSerializer.Serialize(patch);
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var resp = await _http.PostAsync($"{_httpBase}/api/config", content);
-            if (resp.IsSuccessStatusCode)
+            try
             {
-                var body = await resp.Content.ReadAsStringAsync();
-                var st = JsonSerializer.Deserialize<TelemetryState>(body, JsonOpts);
+                using var content = new StringContent(JsonSerializer.Serialize(body ?? new { }), Encoding.UTF8, "application/json");
+                using var resp = await (http ?? _http).PostAsync($"{_httpBase}{path}", content);
+                resp.EnsureSuccessStatusCode();
+                if (!answersState) return;
+                var st = JsonSerializer.Deserialize<TelemetryState>(await resp.Content.ReadAsStringAsync(), JsonOpts);
                 if (st != null) PublishState(st);
+                return;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or ObjectDisposedException)
+            {
+                if (_disposed) return;
+                if (attempt == 1 && ex is HttpRequestException)
+                {
+                    await Task.Delay(400);
+                    continue;
+                }
+                HostLog.Write($"Could not send {path}: {ex.Message}");
+                Application.Current?.Dispatcher.BeginInvoke(() => SendFailed?.Invoke());
+                return;
             }
         }
-        catch
-        {
-            // Ignore transient network errors
-        }
     }
 
-    public async Task SelectMissionAsync(string missionId)
+    /// <summary>Null when it could not be read; the view keeps what it was showing.</summary>
+    private async Task<T?> ReadAsync<T>(string path, HttpClient? http = null) where T : class
     {
         try
         {
-            var json = JsonSerializer.Serialize(new { missionId });
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var resp = await _http.PostAsync($"{_httpBase}/api/select-mission", content);
-            if (resp.IsSuccessStatusCode)
-            {
-                var body = await resp.Content.ReadAsStringAsync();
-                var st = JsonSerializer.Deserialize<TelemetryState>(body, JsonOpts);
-                if (st != null) PublishState(st);
-            }
+            return JsonSerializer.Deserialize<T>(await (http ?? _http).GetStringAsync($"{_httpBase}{path}"), JsonOpts);
         }
-        catch
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or ObjectDisposedException)
         {
-            // Ignore
-        }
-    }
-
-    public async Task RescanAsync(bool ocrFallback = true)
-    {
-        try
-        {
-            var json = JsonSerializer.Serialize(new { ocrFallback });
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var resp = await _http.PostAsync($"{_httpBase}/api/rescan", content);
-            if (resp.IsSuccessStatusCode)
-            {
-                var body = await resp.Content.ReadAsStringAsync();
-                var st = JsonSerializer.Deserialize<TelemetryState>(body, JsonOpts);
-                if (st != null) PublishState(st);
-            }
-        }
-        catch
-        {
-            // Ignore
-        }
-    }
-
-    public async Task ResetDpsAsync()
-    {
-        try
-        {
-            using var resp = await _http.PostAsync($"{_httpBase}/api/dps/reset", null);
-            if (resp.IsSuccessStatusCode)
-            {
-                var body = await resp.Content.ReadAsStringAsync();
-                var st = JsonSerializer.Deserialize<TelemetryState>(body, JsonOpts);
-                if (st != null) PublishState(st);
-            }
-        }
-        catch
-        {
-            // Ignore
-        }
-    }
-
-    public async Task<FindResponse?> FindAsync(string query)
-    {
-        try
-        {
-            var json = await _http.GetStringAsync($"{_httpBase}/api/find?q={Uri.EscapeDataString(query)}");
-            return JsonSerializer.Deserialize<FindResponse>(json, JsonOpts);
-        }
-        catch
-        {
+            if (!_disposed) HostLog.Write($"Could not read {path.Split('?')[0]}: {ex.Message}");
             return null;
         }
     }
 
-    public async Task<List<CraftHit>> SearchCraftableAsync(string query, string kind)
-    {
-        try
-        {
-            var json = await _http.GetStringAsync(
-                $"{_httpBase}/api/planner/search?q={Uri.EscapeDataString(query)}&kind={Uri.EscapeDataString(kind)}");
-            return JsonSerializer.Deserialize<CraftSearchResponse>(json, JsonOpts)?.Results ?? new List<CraftHit>();
-        }
-        catch
-        {
-            return new List<CraftHit>();
-        }
-    }
+    public Task PostConfigAsync(object patch) => SendAsync("/api/config", patch);
 
-    public async Task<GearSkillResponse?> SearchGearSkillsAsync(IEnumerable<int> wanted, string query, string kind, string cls)
-    {
-        try
-        {
-            var json = await _http.GetStringAsync($"{_httpBase}/api/gear-skills?ids={string.Join(",", wanted)}"
-                + $"&q={Uri.EscapeDataString(query)}&kind={Uri.EscapeDataString(kind)}&cls={Uri.EscapeDataString(cls)}");
-            return JsonSerializer.Deserialize<GearSkillResponse>(json, JsonOpts);
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    public Task SelectMissionAsync(string missionId) => SendAsync("/api/select-mission", new { missionId });
 
-    public async Task<BuildResponse?> GetBuildAsync(string build, string blade, string gun, string element)
-    {
-        try
-        {
-            var json = await _slowHttp.GetStringAsync($"{_httpBase}/api/builds?build={build}&blade={Uri.EscapeDataString(blade)}"
-                + $"&gun={Uri.EscapeDataString(gun)}&element={element}");
-            return JsonSerializer.Deserialize<BuildResponse>(json, JsonOpts);
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    public Task RescanAsync(bool ocrFallback = true) => SendAsync("/api/rescan", new { ocrFallback }, http: _slowHttp); // reading the screen takes a while
 
-    public async Task<HuntsResponse?> GetHuntsAsync(bool here, int? open, int limit)
-    {
-        try
-        {
-            var json = await _http.GetStringAsync($"{_httpBase}/api/hunts?here={(here ? 1 : 0)}&open={(open == null ? "last" : open)}&limit={limit}");
-            return JsonSerializer.Deserialize<HuntsResponse>(json, JsonOpts);
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    public Task ResetDpsAsync() => SendAsync("/api/dps/reset", null);
 
-    public async Task DeleteHuntAsync(int id)
-    {
-        try
-        {
-            using var body = new StringContent(JsonSerializer.Serialize(new { id }), System.Text.Encoding.UTF8, "application/json");
-            using var _ = await _http.PostAsync($"{_httpBase}/api/hunts/delete", body);
-        }
-        catch
-        {
-            // It stays in the list, so the player can try again
-        }
-    }
+    public Task DeleteHuntAsync(int id) => SendAsync("/api/hunts/delete", new { id }, answersState: false);
 
-    public async Task<JsonDocument?> GetWindowGeometryAsync()
-    {
-        try
-        {
-            var json = await _http.GetStringAsync($"{_httpBase}/api/window-geometry");
-            return JsonDocument.Parse(json);
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    public Task<FindResponse?> FindAsync(string query) => ReadAsync<FindResponse>($"/api/find?q={Uri.EscapeDataString(query)}");
+
+    public async Task<List<CraftHit>> SearchCraftableAsync(string query, string kind) =>
+        (await ReadAsync<CraftSearchResponse>($"/api/planner/search?q={Uri.EscapeDataString(query)}&kind={Uri.EscapeDataString(kind)}"))?.Results ?? new List<CraftHit>();
+
+    public Task<GearSkillResponse?> SearchGearSkillsAsync(IEnumerable<int> wanted, string query, string kind, string cls) =>
+        ReadAsync<GearSkillResponse>($"/api/gear-skills?ids={string.Join(",", wanted)}&q={Uri.EscapeDataString(query)}&kind={Uri.EscapeDataString(kind)}&cls={Uri.EscapeDataString(cls)}");
+
+    public Task<BuildResponse?> GetBuildAsync(string build, string blade, string gun, string element) =>
+        ReadAsync<BuildResponse>($"/api/builds?build={build}&blade={Uri.EscapeDataString(blade)}&gun={Uri.EscapeDataString(gun)}&element={element}", _slowHttp);
+
+    public Task<HuntsResponse?> GetHuntsAsync(bool here, int? open, int limit) =>
+        ReadAsync<HuntsResponse>($"/api/hunts?here={(here ? 1 : 0)}&open={(open == null ? "last" : open)}&limit={limit}");
+
+    public Task<JsonDocument?> GetWindowGeometryAsync() => ReadAsync<JsonDocument>("/api/window-geometry");
 
     public void DetachDpsSync()
     {

@@ -41,8 +41,32 @@ public partial class MainWindow
 
     private bool HasNewVersion(TelemetryState st) => _update != null && st.CheckUpdates;
 
+    private DispatcherTimer? _sendFailed; // running while the player is told that a click did nothing
+
+    private void OnSendFailed()
+    {
+        if (_sendFailed == null)
+        {
+            _sendFailed = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+            _sendFailed.Tick += (_, _) =>
+            {
+                _sendFailed.Stop();
+                RenderAll();
+            };
+        }
+        _sendFailed.Stop();
+        _sendFailed.Start();
+        RenderAll();
+    }
+
     private void RenderUpdateBar(TelemetryState st, bool ghostText, bool show)
     {
+        if (_sendFailed?.IsEnabled == true)
+        {
+            UpdateBar.Visibility = Visibility.Visible;
+            UpdateBar.Child = PlannerText("That did not go through. Try again in a moment.", NornPalette.Rose300, ghostText, bold: true, wrap: true);
+            return;
+        }
         var update = show && HasNewVersion(st) && st.UpdateSkipped != _update!.Version ? _update : null;
         UpdateBar.Visibility = update != null ? Visibility.Visible : Visibility.Collapsed;
         if (update == null) return;

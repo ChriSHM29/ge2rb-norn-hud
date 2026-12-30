@@ -5,6 +5,7 @@ and missions. What you own and what your goals need comes first.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import re
 
 from craft_planner import CraftPlanner
 
@@ -33,13 +34,20 @@ class Finder:
             self.used_in.update({i for r in routes for i, _ in r["mats"]})
 
     def find(self, query: str, stock: Counter, gear: list[dict], arcs: list[dict], goals: list[int]) -> dict:
-        words = query.lower().split()
+        words = [re.escape(w) for w in query.lower().split()]
         if len(query.strip()) < 2:
             return {}
+        starts = [re.compile(rf"(?<!\w){w}") for w in words]
+        wholes = [re.compile(rf"(?<!\w){w}(?!\w)") for w in words]
 
         def match(*texts: str) -> bool:
+            """Every word typed starts one of the text: "mar" finds "Mars Eye", and "an" does not find "Hannibal"."""
             text = " ".join(texts).lower()
-            return all(w in text for w in words)
+            return all(w.search(text) for w in starts)
+
+        def whole(row: dict) -> bool:
+            text = " ".join(str(row.get(k) or "") for k in ("name", "kind", "who", "why", "contains")).lower()
+            return all(w.search(text) for w in wholes)
 
         skills = [s for s, (name, _, _) in self.planner.skills.items() if match(name)]
         found_arcs, own = self._arcs(skills, arcs, gear, match), self._gear(skills, gear, match)
@@ -53,10 +61,13 @@ class Finder:
         totals = {k: len(v) for k, v in out.items()}
         out["craft"], totals["craft"] = self._crafts(query, stock, goals, match)
         have = sum(1 for m in out["materials"] if m["have"])
+        # "mars" is a word of the materials and only the start of "Marsh": those groups wait behind a button
+        exact = {k for k, v in out.items() if any(map(whole, v))}
+        partial = [k for k, v in out.items() if v and exact and k not in exact]
         out = {k: v[:MAX_ROWS] for k, v in out.items()}
         for m in out["materials"]:
             self._sources(m, stock)
-        return {**out, "totals": totals, "materialsYours": have}
+        return {**out, "totals": totals, "materialsYours": have, "partial": partial}
 
     def _arcs(self, skills: list[int], arcs: list[dict], gear: list[dict], match) -> list[dict]:
         rows = self.planner.arcs_with(skills, arcs, gear) if skills else []

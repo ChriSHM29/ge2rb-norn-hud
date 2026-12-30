@@ -172,7 +172,7 @@ public partial class MainWindow
     {
         if (r.Arcs.Count > 0)
         {
-            int fit = r.Arcs.Where(a => a.Worn != "").Sum(a => a.Count);
+            int fit = r.Arcs.Count(a => a.Worn != "");
             AddBuildTitle("Abandoned God Arcs", fit > 0 ? $"{fit} for what you wear" : "none for what you wear", ghostText);
             AddList("arcs", r.Arcs, MaxPlaces, a => BuildSkillArc(a, ghostText), ghostText);
             BodyStack.Children.Add(PlannerText(InGame, NornPalette.Muted(ghostText), ghostText, wrap: true));

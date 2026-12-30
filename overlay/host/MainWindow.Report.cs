@@ -79,7 +79,7 @@ public partial class MainWindow
         if (goals.Now.FirstOrDefault() is { } craft)
             BodyStack.Children.Add(BuildPlace($"Craft {craft.Name}", "›", craft.Trades.Count == 0 ? "You have every material" : "With a trade first", new(), true, () => PlanCraft(craft.Id, craft.GoalId), null, ghostText));
         if (goals.Hunts.FirstOrDefault() is { } hunt)
-            BodyStack.Children.Add(BuildPlace($"Hunt {hunt.Name}", "›", hunt.Goals.Count == 1 ? $"Helps {hunt.Goals[0]}" : $"Helps {hunt.Goals.Count} goals", new(), false, () =>
+            BodyStack.Children.Add(BuildPlace($"Hunt {hunt.Name}", "›", $"Rank {hunt.Rank}{(hunt.Above ? ", above the ones you have played" : "")}. Helps {(hunt.Goals.Count == 1 ? hunt.Goals[0] : $"{hunt.Goals.Count} goals")}", new(), false, () =>
             {
                 (_planOpen, _pickingCraft) = (false, false);
                 OpenPrepTab("planner");

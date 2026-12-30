@@ -164,6 +164,7 @@ public partial class MainWindow : Window
         await ApplyInitialGeometryAsync();
 
         _client.StateUpdated += OnStateUpdated;
+        _client.SendFailed += OnSendFailed;
         _client.Start();
         await _client.FetchStateOnceAsync();
 
@@ -414,6 +415,7 @@ public partial class MainWindow : Window
         _topmostTimer?.Stop();
         _sliderSaveTimer.Stop();
         _client.StateUpdated -= OnStateUpdated;
+        _client.SendFailed -= OnSendFailed;
         _craftToast?.Close();
 
         try
@@ -421,7 +423,10 @@ public partial class MainWindow : Window
             _hpBarWindow?.Close();
             _hpBarWindow = null;
         }
-        catch { }
+        catch (InvalidOperationException ex)
+        {
+            HostLog.Write($"The boss HP bar did not close: {ex.Message}");
+        }
 
         StopShell();
         _hwndSource?.RemoveHook(WndProc);

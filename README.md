@@ -30,7 +30,7 @@ This repository holds **two overlay architectures** built on the same Python tel
 ### Live Tactical Overlay (NORN HUD + Boss HP Strip)
 - **Auto-Sync Mission & Equipment:** Reads `GE2RB.exe` memory (read-only) to auto-detect accepted missions, Survival phases, and your equipped **Blade, Gun, and Shield**.
 - **What to Take:** The `MISSION` tab picks the best blade and gun of your class from your storage for the targets of the mission, by attack and element, and shows the best part to hit on each Aragami. When two weapons are too close to call, it shows both.
-- **Next Steps:** `PLANNER` opens with the crafts you can do now for your goals, trading materials you already have if needed, and with the mission that helps the most of them. Hide a mission you have not unlocked and the next one takes its place.
+- **Next Steps:** `PLANNER` opens with the crafts you can do now for your goals, trading materials you already have if needed, and with the mission that helps the most of them. Missions above the highest rank you have played wait behind a button, because the game does not say which ones are unlocked.
 - **Goals:** The `PLANNER` tab lists the gear and skills you marked as goals, the closest to being crafted first. Open one to see its next craft, the materials missing from your storage (read-only), the missions that give them with their reward chances, and its craft line, from the first piece to the one you want. A message over the game tells you when a craft is ready, when you find a skill you marked on an Abandoned God Arc and when your gear gets it.
 - **Find Anything:** `⌕` searches your Abandoned God Arcs, gear and materials, what you can craft, and every mission and Aragami at once. It says how many you have, where each God Arc is in the game's list, and where to get what your goals need.
 - **Skill Finder:** The `SKILLS` tab searches every skill, including the ones inside compound skills, and shows where you have it: on your Abandoned God Arcs, on your gear or on gear you can craft. Filter by type and class to see your gear in the game's order.
@@ -78,4 +78,15 @@ Double-click `start-norn-database.bat`, or run:
 ```powershell
 npm install
 npm run dev
+```
+
+### Check the Overlay
+Neither needs the game, and both leave your settings alone:
+
+```powershell
+# Data and bridge: each file runs on its own
+Get-ChildItem overlay\test_*.py | ForEach-Object { python $_.FullName }
+
+# Clicks through the real window against a made-up save; a second window opens for about 20 seconds
+python overlay\ui_tests\run_ui_checks.py
 ```

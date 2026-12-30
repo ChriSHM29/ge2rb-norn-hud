@@ -136,7 +136,7 @@ class Goals:
             self.found[skill] = have
         return alerts
 
-    def view(self, stock: Counter, gear: list[dict], synced: bool, arcs: list[dict] = ()) -> dict:
+    def view(self, stock: Counter, gear: list[dict], synced: bool, arcs: list[dict] = (), top_rank: int = 0) -> dict:
         pieces = []
         for item in list(self.gear):
             steps = self.planner.path_to(item, stock)
@@ -174,5 +174,5 @@ class Goals:
         now, hunts = [], []
         if synced:  # with old amounts it would send you to trade or hunt for nothing
             now, after = craft_now(self.planner, list(self.gear), stock)
-            hunts = next_hunts(self.planner, list(self.gear), after, set(self.skip))
-        return {"gear": pieces, "skills": skills, "synced": synced, "now": now, "hunts": hunts, "skipped": self.skip}
+            hunts = next_hunts(self.planner, list(self.gear), after, set(self.skip), top_rank)
+        return {"gear": pieces, "skills": skills, "synced": synced, "now": now, "hunts": hunts, "topRank": top_rank, "skipped": self.skip}

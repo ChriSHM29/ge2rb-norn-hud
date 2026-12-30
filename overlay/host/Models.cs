@@ -139,6 +139,7 @@ public sealed class GoalsInfo
     public bool Synced { get; set; }
     public List<CraftNow> Now { get; set; } = new();
     public List<NextHunt> Hunts { get; set; } = new();
+    public int TopRank { get; set; } // highest mission rank played, 0 when it is not known
     public List<string> Skipped { get; set; } = new(); // missions the player does not want suggested
     public int Count => Gear.Count + Skills.Count;
 }
@@ -178,6 +179,7 @@ public sealed class NextHunt
     public string MissionId { get; set; } = "";
     public string Name { get; set; } = "";
     public int Rank { get; set; }
+    public bool Above { get; set; } // over the highest rank played, so it may be locked
     public string Field { get; set; } = "";
     public List<string> Goals { get; set; } = new();
     public List<HuntEnd> Ends { get; set; } = new(); // crafts it gives everything missing for
@@ -735,6 +737,7 @@ public sealed class FindResponse
     public List<GearSkill> Skills { get; set; } = new(); // on none of your God Arcs
     public List<FoundMaterial> Materials { get; set; } = new();
     public int MaterialsYours { get; set; }
+    public List<string> Partial { get; set; } = new(); // groups where the text is only the start of longer words
     public List<FoundCraft> Craft { get; set; } = new();
     public List<FoundMission> Missions { get; set; } = new();
     public Dictionary<string, int> Totals { get; set; } = new(); // of each group, also what does not fit in its list

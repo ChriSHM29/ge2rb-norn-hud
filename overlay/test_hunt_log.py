@@ -80,6 +80,12 @@ class LogTests(unittest.TestCase):
         view = self.log.view(limit=1000)
         self.assertEqual((view["total"], view["hunts"][-1]["id"]), (MAX_HUNTS, 6))
 
+    def test_highest_rank_played(self):
+        self.assertEqual(self.log.top_rank(), 0)
+        self.log.add(hunt(100, rank=5))
+        self.log.add(hunt(100, rank=3))
+        self.assertEqual(self.log.top_rank(), 5)
+
     def test_removing_one_moves_the_record(self):
         for dps in (100, 200, 150):
             self.log.add(hunt(dps))

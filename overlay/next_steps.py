@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 
 from craft_planner import CraftPlanner
 
-MAX_HUNTS = 3
+MAX_HUNTS = 3  # of the ranks you play, and as many above them
 
 
 def _lacks(mats: list[dict], stock: Counter) -> dict[int, int]:
@@ -100,8 +100,12 @@ def missing(planner: CraftPlanner, goals: list[int], stock: Counter) -> tuple[di
     return wanted, last
 
 
-def next_hunts(planner: CraftPlanner, goals: list[int], stock: Counter, skip: set[str]) -> list[dict]:
-    """Missions with something for the goals, the most useful first. `stock` is the one after the crafts of craft_now."""
+def next_hunts(planner: CraftPlanner, goals: list[int], stock: Counter, skip: set[str], top_rank: int = 0) -> list[dict]:
+    """
+    Missions with something for the goals, the most useful first. `stock` is the one after the crafts of craft_now.
+    The game does not tell which ones are unlocked, so those above `top_rank`, the highest you have played, go last
+    and marked. 0 when it is not known.
+    """
     wanted, last = missing(planner, goals, stock)
     found: dict[int, dict[int, int]] = defaultdict(dict)
     for item in wanted:
@@ -124,6 +128,7 @@ def next_hunts(planner: CraftPlanner, goals: list[int], stock: Counter, skip: se
                 "missionId": mission_id,
                 "name": name,
                 "rank": rank,
+                "above": bool(top_rank) and rank > top_rank,
                 "field": field,
                 "goals": [planner.name(g) for g in helped],
                 "ends": sorted(ends, key=lambda e: -e["rate"]),
@@ -135,4 +140,4 @@ def next_hunts(planner: CraftPlanner, goals: list[int], stock: Counter, skip: se
             }
         )
     out.sort(key=lambda h: (-h.pop("score"), h["rank"], h["name"]))
-    return out[:MAX_HUNTS]
+    return [h for h in out if not h["above"]][:MAX_HUNTS] + [h for h in out if h["above"]][:MAX_HUNTS]

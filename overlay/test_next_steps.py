@@ -69,6 +69,16 @@ class NextHuntTests(unittest.TestCase):
         self.assertEqual(next_hunts(planner, [DEXTERITY], mats(DEXTERITY), set()), [])
         self.assertEqual(next_hunts(planner, [], Counter(), set()), [])
 
+    def test_hunts_above_the_ranks_you_play_go_last_and_marked(self):
+        free = next_hunts(planner, self.goals, Counter(), set())
+        self.assertFalse(any(h["above"] for h in free))  # unknown rank: no limit
+        top = max(h["rank"] for h in free) - 1
+        hunts = next_hunts(planner, self.goals, Counter(), set(), top)
+        near, far = [h for h in hunts if not h["above"]], [h for h in hunts if h["above"]]
+        self.assertTrue(near and far)
+        self.assertEqual(hunts, near + far)
+        self.assertTrue(all(h["rank"] <= top for h in near) and all(h["rank"] > top for h in far))
+
 
 class GoalsTests(unittest.TestCase):
     def test_skip_is_saved_and_can_be_undone(self):

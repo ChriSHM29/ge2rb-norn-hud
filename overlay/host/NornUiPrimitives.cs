@@ -308,9 +308,10 @@ public static class NornPalette
                 image.Freeze();
             }
         }
-        catch
+        catch (Exception ex)
         {
-            image = null; // damaged file: the card goes without it
+            HostLog.Write($"Could not open the picture {Path.GetFileName(path)}: {ex.Message}");
+            image = null; // the card goes without it
         }
         return ImageCache[path] = image;
     }

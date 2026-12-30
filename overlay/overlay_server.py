@@ -107,6 +107,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "plannerFor": None,        # piece the target is a step of
     "plannerNotified": None,   # target already announced as ready
     "goals": {},               # gear and skills marked as goals, see goals.py
+    "topRank": 0,              # of the missions accepted in the game while the overlay was open
     "welcomed": False,         # the first screen was answered; the DPS meter waits for it
     "checkUpdates": True,      # the WPF host asks GitHub for new versions
     "updateSkipped": "",       # version whose notice was closed
@@ -281,14 +282,15 @@ class OverlayBridgeState:
             self.config["plannerNotified"] = None
             self.save_config()
         view = self.goals_view
-        seen = (self.stock, self.gear, self.arcs, self.stock_synced, target, self.goals.dump())
+        top_rank = max(self.config["topRank"], self.hunts.top_rank())
+        seen = (self.stock, self.gear, self.arcs, self.stock_synced, target, top_rank, self.goals.dump())
         if seen != self._goals_seen:  # the storage is read often and seldom changes
             if self.goals and self.stock_synced:
                 alerts += self.goals.check(self.stock, self.gear, target, self.arcs)
                 if self.goals.dump() != seen[-1]:
                     self.config["goals"] = self.goals.dump()
                     self.save_config()
-            view = self.goals.view(self.stock, self.gear, self.stock_synced, self.arcs)
+            view = self.goals.view(self.stock, self.gear, self.stock_synced, self.arcs, top_rank)
             self._goals_seen = (*seen[:-1], self.goals.dump())
         if len(alerts) == 1:
             self.planner_alert = {"seq": self.planner_alert["seq"] + 1, **alerts[0]}
@@ -481,6 +483,10 @@ class OverlayBridgeState:
             )
             self._last_seen_raw_id = res.raw_mission_id
             self._last_seen_raw_title = res.raw_title
+            rank = res.matched_mission.get("rank")
+            higher = isinstance(rank, int) and rank > self.config["topRank"]
+            if higher:
+                self.config["topRank"] = rank  # accepted in the game, so it is unlocked
 
             if not self.pinned and (mission_changed_in_game or self.detection_source != "manual" or force_rescan):
                 self.active_mission_id = res.matched_mission["id"]
@@ -488,8 +494,11 @@ class OverlayBridgeState:
                 self.confidence = res.confidence
                 self.status_text = "Mission synced"
                 self.save_config()
-            elif self.pinned:
-                self.status_text = f"Pinned · game is on {res.raw_title}"
+            else:
+                if self.pinned:
+                    self.status_text = f"Pinned · game is on {res.raw_title}"
+                if higher:
+                    self.save_config()
         elif res.source == "memory_standby":
             self.raw_game_mission_id = None
             self.raw_game_title = ""

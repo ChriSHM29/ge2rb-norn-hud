@@ -22,7 +22,7 @@ public partial class MainWindow
         if (!r.Known) Say("Load your save in the game to see what you own.");
 
         AddFound("Abandoned God Arcs", "arcs", r.Arcs, a => BuildSkillArc(a, ghostText, _state.ShowSkills ? () => OpenSkill(a.Id) : null));
-        if (r.Arcs.Count > 0) BodyStack.Children.Add(PlannerText(InGame, NornPalette.Muted(ghostText), ghostText, wrap: true));
+        if (r.Arcs.Count > 0 && (!r.Partial.Contains("arcs") || _openParts.Contains("find:partial"))) BodyStack.Children.Add(PlannerText(InGame, NornPalette.Muted(ghostText), ghostText, wrap: true));
         AddFound("Your gear", "gear", r.Gear, g => BuildFoundGear(g, ghostText));
         AddFound("Materials", "materials", r.Materials, m => BuildFoundMaterial(m, r.Known, ghostText), r.Known ? $"{r.MaterialsYours} of {r.Totals.GetValueOrDefault("materials")} yours" : null);
         AddFound("Craft it", "craft", r.Craft, c => BuildFoundCraft(c, ghostText));
@@ -32,11 +32,18 @@ public partial class MainWindow
             return _state.ShowSkills ? Clickable(row, () => OpenSkill(s.Id)) : row;
         });
         AddFound("Missions", "missions", r.Missions, m => BuildFoundMission(m, ghostText));
+        if (r.Partial.Count > 0 && !_openParts.Contains("find:partial"))
+        {
+            int more = r.Partial.Sum(k => r.Totals.GetValueOrDefault(k));
+            var button = BuildButton($"{more} more with longer words", false, $"Names where \"{r.Query}\" is only the start of a word", ghostText, () => ToggleOpen("find:partial"));
+            button.Margin = new Thickness(0, 8, 0, 4);
+            BodyStack.Children.Add(button);
+        }
         if (r.Totals.Values.Sum() == 0) Say($"Nothing in the game is called \"{r.Query}\".");
 
         void AddFound<T>(string title, string key, List<T> rows, Func<T, Border> build, string? note = null)
         {
-            if (rows.Count == 0) return;
+            if (rows.Count == 0 || (r.Partial.Contains(key) && !_openParts.Contains("find:partial"))) return;
             int total = r.Totals.GetValueOrDefault(key);
             AddBuildTitle(title, note ?? $"{total}", ghostText);
             AddList($"find:{key}", rows, MaxPlaces, build, ghostText);

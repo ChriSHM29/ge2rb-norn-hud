@@ -76,6 +76,10 @@ class HuntLog:
             self._announce(last)
             return True
 
+    def top_rank(self) -> int:
+        """Of the missions in the history. 0 without any."""
+        return max((h["rank"] for h in self._hunts if isinstance(h.get("rank"), int)), default=0)
+
     def forget_result(self):
         """The parse on screen was not saved, so the last comparison is not about it."""
         self.last_result = {**self.last_result, "vsBest": None, "best": False}

@@ -90,14 +90,24 @@ public partial class MainWindow
         }, ghostText);
     }
 
-    // The mission that helps the goals the most, and two more
+    // The mission that helps the goals the most, and two more. The ones above the ranks you play are apart: they may be locked
     private void AddNextHunt(GoalsInfo goals, bool ghostText)
     {
         if (goals.Hunts.Count == 0 && goals.Skipped.Count == 0) return;
         AddBuildTitle("Next hunt", goals.Hunts.Count > 0 ? "helps your goals the most" : "", ghostText);
         if (goals.Hunts.Count == 0) BodyStack.Children.Add(PlannerText("No other mission gives what your goals need.", NornPalette.Slate200, ghostText, wrap: true));
-        string first = goals.Hunts.FirstOrDefault()?.MissionId ?? "";
-        foreach (var hunt in goals.Hunts) BodyStack.Children.Add(BuildNextHunt(hunt, hunt.MissionId == first || _openParts.Contains($"hunt:{hunt.MissionId}"), hunt.MissionId != first, ghostText));
+        List<NextHunt> hunts = goals.Hunts.Where(h => !h.Above).ToList(), above = goals.Hunts.Where(h => h.Above).ToList();
+        string first = hunts.FirstOrDefault()?.MissionId ?? "";
+        void Add(NextHunt hunt) => BodyStack.Children.Add(BuildNextHunt(hunt, hunt.MissionId == first || _openParts.Contains($"hunt:{hunt.MissionId}"), hunt.MissionId != first, ghostText));
+        hunts.ForEach(Add);
+        if (above.Count > 0)
+        {
+            if (hunts.Count == 0) BodyStack.Children.Add(PlannerText($"Nothing up to rank {goals.TopRank}, the highest you have played, gives what your goals need.", NornPalette.Slate200, ghostText, wrap: true));
+            bool open = _openParts.Contains("hunts:above");
+            BodyStack.Children.Add(BuildButton(open ? $"Hide above rank {goals.TopRank}" : $"{above.Count} above rank {goals.TopRank}", open,
+                $"You have not played above rank {goals.TopRank} with the overlay open, so they may be locked", ghostText, () => ToggleOpen("hunts:above")));
+            if (open) above.ForEach(Add);
+        }
         if (goals.Skipped.Count > 0)
             BodyStack.Children.Add(BuildButton($"Bring back {goals.Skipped.Count} hidden", false, "Suggest again the missions you hid", ghostText, () => MarkGoal("skip", goals.Skipped, false)));
     }
