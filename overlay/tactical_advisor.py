@@ -7,6 +7,8 @@ alongside optimal elements, incoming threats, breakable bonds, and weapon-matche
 import re
 from typing import Optional
 
+from damage import BLADE_KEYS, blade_pct
+
 BLADE_PROFILES = {
     "Short Blade": {"types": ["Sunder", "Pierce"], "label": "Slash / Pierce", "keys": [("bladeSunder", "Slash"), ("bladePierce", "Pierce")]},
     "Long Blade": {"types": ["Sunder"], "label": "Slash", "keys": [("bladeSunder", "Slash")]},
@@ -188,6 +190,24 @@ def live_hitzones(aragami: dict, enraged: bool, bonds: list[dict]) -> Optional[d
     }
 
 
+def _blade_rows(parts: list[dict], stats: list[int]) -> list[dict]:
+    """The same for the equipped blade, with all it deals and its element: what a hit really takes on each part."""
+    rows = []
+    for p in parts:
+        dealt = {label: (v * (p.get(k) or 0), v) for label, k, v in zip(TYPE_LABEL.values(), BLADE_KEYS, stats)}
+        pct = round(blade_pct(stats, p))
+        rows.append(
+            {
+                "part": bare_part(p["part"]),
+                "isBond": "unbound" in p["part"].lower(),
+                "type": max(dealt, key=dealt.get),
+                "dmgPct": pct,
+                "mult": format_mult(pct),
+            }
+        )
+    return sorted(rows, key=lambda r: r["dmgPct"], reverse=True)
+
+
 def _hit_rows(parts: list[dict], keys: list[tuple[str, str]]) -> list[dict]:
     """One row per part with the best of the given damage types, strongest part first."""
     rows = []
@@ -229,11 +249,13 @@ def compute_weapon_hit_guide(
     state_mode: str = "Normal",
     bonds: Optional[list[dict]] = None,
     blade_types: Optional[list[str]] = None,
+    blade_stats: Optional[list[int]] = None,
 ) -> dict:
     """
     Returns exact WHERE TO HIT (blade_hits, blade_avoid, gun_hits) for a specific Aragami
     given the player's currently equipped Blade and Gun. `bonds` are its live bonds while in combat;
     `blade_types` are the damage types of the equipped blade, which a few blades have different from their class.
+    With `blade_stats`, its 7 numbers, the percentages of the blade also count its element.
     """
     blade_prof = BLADE_PROFILES.get(blade_name, BLADE_PROFILES["Short Blade"])
     gun_prof = GUN_PROFILES.get(gun_name, GUN_PROFILES["Sniper"])
@@ -244,17 +266,21 @@ def compute_weapon_hit_guide(
     else:
         hz_state = live_hitzones(aragami, "enr" in state_mode.lower(), bonds)
     if hz_state and hz_state.get("parts"):
-        blade_rows = _hit_rows(hz_state["parts"], [(f"blade{t}", TYPE_LABEL[t]) for t in types])
-        blade_hits = [r for r in blade_rows if r["dmgPct"] >= 45][:3] or blade_rows[:2]
+        if blade_stats and any(blade_stats[:3]):
+            blade_rows = _blade_rows(hz_state["parts"], blade_stats)
+        else:
+            blade_rows = _hit_rows(hz_state["parts"], [(f"blade{t}", TYPE_LABEL[t]) for t in types])
+        immune = not any(p.get(k) for p in hz_state["parts"] for k in BLADE_KEYS)
+        blade_hits = [] if immune else [r for r in blade_rows if r["dmgPct"] >= 45][:3] or blade_rows[:2]
         return {
             "hasNumeric": True,
             "stateUsed": hz_state["state"],
             "availableStates": [s["state"] for s in aragami.get("hitzoneStates", [])],
             "bladeHits": blade_hits,
-            "bladeAvoid": [r for r in reversed(blade_rows) if r["dmgPct"] <= 20][:2],
+            "bladeAvoid": [r for r in reversed(blade_rows) if r["dmgPct"] <= 20 and r not in blade_hits and not immune][:2],
             "gunHits": _gun_hits(hz_state["parts"], gun_prof),
             "weaponMatchGood": bool(blade_hits and blade_hits[0]["dmgPct"] >= 55),
-            "note": "",
+            "note": "Blades do nothing to it: use the gun" if immune else "",
         }
 
     # Fallback for the few Aragami nobody has measured: only parts known to be weak to what this blade does
@@ -409,6 +435,8 @@ def build_native_briefing(
     synced = bool(auto_equip and equipped.get("synced") and equipped.get("bladeClass") == blade_name)
     blade_types = (equipped.get("bladeTypes") or None) if synced else None
 
+    blade_stats = (equipped.get("bladeStats") or None) if synced else None
+
     # Base briefing from full mission targets
     all_mission_targets = [aragami_by_id[aid] for aid in (mission.get("targetIds") or []) if aid in aragami_by_id]
     base = compute_overlay_briefing(
@@ -496,6 +524,7 @@ def build_native_briefing(
                     "Enraged" if enraged else "Normal",
                     bonds=e.get("bonds") or [],
                     blade_types=blade_types,
+                    blade_stats=blade_stats,
                 )
                 if ar
                 else None
@@ -528,7 +557,7 @@ def build_native_briefing(
         )
         hidden_small = (len(static_targets) - len(filtered)) if (has_major and not show_small_enemies) else 0
         for ar in filtered:
-            guide = compute_weapon_hit_guide(ar, blade_name, gun_name, state_mode, blade_types=blade_types)
+            guide = compute_weapon_hit_guide(ar, blade_name, gun_name, state_mode, blade_types=blade_types, blade_stats=blade_stats)
             visible_cards.append(
                 {
                     "key": f"static-{ar['id']}",

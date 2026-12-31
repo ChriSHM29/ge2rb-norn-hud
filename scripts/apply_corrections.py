@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Corrects src/data/aragami.json and bloodArts.json. Run it last, after build_dataset.py and add_hitzones.py;
-running it again changes nothing.
+Corrects src/data/aragami.json, bloodArts.json and missions.json. Run it after build_dataset.py and add_hitzones.py.
+apply_game_defences.py goes after it and puts the numbers of the game in the tables of the Aragami.
 
 - Elements: the game's own Aragami database entries, checked against the Fandom and Japanese (atwiki) wikis.
 - Hitzones: atwiki_hitzones.json holds "damage taken %" (100 - defense) from https://w.atwiki.jp/ge2rb/pages/<page>.html
   for the Aragami the Fandom wiki has no table for. Players measured both, the game does not show them.
 - Weak damage types and weak parts are worked out from the tables instead of from wiki prose.
 - Blood Arts: names and available ranks as the English version of the game has them.
+- Missions: names and ranks of the game's own list. The detection of the mission looks at both.
 """
 import json
 from pathlib import Path
@@ -110,6 +111,28 @@ BLOOD_ART_NAMES = {
     "God Slicer (God Razor)": "God Razor",
     "Mortal Divider (Mortal Divide)": "Mortal Divide",
     "Circular (Circular Fang)": "Circular Fang",
+}
+# Dataset name -> name in the English game
+MISSION_NAMES = {
+    "Mid-summer Cicada": "Mid-Summer Cicada",
+    "Link-up": "Link Up",
+    "Witch of hades": "Witch of Hades",
+    "Shoot 'n' Scoot": "Shoot ‘n' Scoot",
+    "Moths of the Flame": "Moths to the Flame",
+    "Susume Sashi": "Susume-sashi",
+    "Burning Cross": "Burning Grass",
+    "Lunch of the Deity": "Lunch for the Deity",
+    "Brodingnag": "Brobdingnag",
+    "A Straggering Army": "A Staggering Army",
+    "Blue Rouges": "Blue Rogues",
+}
+# The dataset gave no rank, or the one of the story, to these
+MISSION_RANKS = {"Retrospect 1": 7, "Retrospect 2": 7, "Line Dance": 5}
+EXTRA_STORY_15 = {"The Black Predator", "Tale of the Operators", "Father of the Strasbourgs", "Kate's Wish"}
+# The source left out "Fallen": mission -> phase -> targets, as in the tables of the game
+MISSION_TARGETS = {
+    "m-086-snow-pro": {1: ["fallen-kongou", "ogretail", "fallen-zygote-freeze"]},
+    "m-525-crazy-fortress": {1: ["borg-camlann", "fallen-borg-camlann-spark", "fallen-borg-camlann-blaze"]},
 }
 FIRST_RANK = {"Angel Beat": "III", "Storm Zone Type B": "II"}  # the game starts them later than the wiki says
 ROMAN = ["I", "II", "III", "IV"]
@@ -220,9 +243,19 @@ def fix_blood_arts(arts: list[dict]):
             b["ranks"] = [r for r in b["ranks"] if ROMAN.index(r["rank"]) >= ROMAN.index(first)]
 
 
+def fix_missions(missions: list[dict]):
+    for m in missions:
+        m["name"] = MISSION_NAMES.get(m["name"], m["name"])
+        m["rank"] = 15 if m["subGroup"] in EXTRA_STORY_15 else MISSION_RANKS.get(m["name"], m["rank"])
+        for phase, targets in MISSION_TARGETS.get(m["id"], {}).items():
+            m["phases"][phase - 1]["targetIds"] = targets
+            m["targetIds"] = list(dict.fromkeys(t for p in m["phases"] for t in p["targetIds"]))
+
+
 def main():
     tables = json.loads((Path(__file__).parent / "atwiki_hitzones.json").read_text(encoding="utf-8"))
-    for name, fix in (("aragami.json", lambda d: fix_aragami(d, tables)), ("bloodArts.json", fix_blood_arts)):
+    fixes = {"aragami.json": lambda d: fix_aragami(d, tables), "bloodArts.json": fix_blood_arts, "missions.json": fix_missions}
+    for name, fix in fixes.items():
         path = DATA_DIR / name
         data = json.loads(path.read_text(encoding="utf-8"))
         before = json.dumps(data, ensure_ascii=False)

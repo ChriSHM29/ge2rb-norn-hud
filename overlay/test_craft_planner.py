@@ -302,7 +302,7 @@ class ArtTests(unittest.TestCase):
     def test_materials_lead_to_their_aragami(self):
         for material, name in (
             ("Pazuzu Wing", "Magna Gawain"),
-            ("Pale Fox Armor", "White Iron God Arc Soldier"),
+            ("Pale Fox Armor", "White Iron Long Blade/Buster"),
             ("Knight Needle", "Borg Camlann"),
             ("Blaze Ogre Tail", "Vajratail (Blaze)"),
             ("King Cannon", "Quadriga"),

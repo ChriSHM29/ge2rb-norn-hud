@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "overlay"), str(ROOT / "scripts")]
 import apply_corrections as fix
 import tactical_advisor as ta
+from ge2rb_reader import Ge2rbTelemetryReader
 
 
 def load(name):
@@ -19,9 +20,7 @@ ARAGAMI = {a["id"]: a for a in load("aragami.json")}
 ARTS = {b["id"]: b for b in load("bloodArts.json")}
 MISSIONS = load("missions.json")
 ADVICE = load("bloodArtAdvice.json")
-NOT_MEASURED = {
-    "arius-nova", "caligula-xeno", "crimson-orochi", "einherjar", "marduk", "mukuro-kyuubi", "nyx-alpha", "rufus-caligula",
-}
+NOT_IN_THE_GAME = {"hera", "poseidon", "zeus"}  # of other games of the series
 
 
 def bonds(*labels, broken=()):
@@ -35,31 +34,48 @@ def art(blade, *ids, **kw):
 
 class DataTests(unittest.TestCase):
     def test_corrections_are_applied(self):
-        """Fails if the dataset was rebuilt without running scripts/apply_corrections.py afterwards."""
-        aragami, arts = copy.deepcopy(list(ARAGAMI.values())), copy.deepcopy(list(ARTS.values()))
-        fix.fix_aragami(aragami, json.loads((ROOT / "scripts" / "atwiki_hitzones.json").read_text(encoding="utf-8")))
+        """Fails if the dataset was rebuilt without running scripts/apply_corrections.py and apply_game_defences.py afterwards."""
+        arts, missions = copy.deepcopy(list(ARTS.values())), copy.deepcopy(MISSIONS)
         fix.fix_blood_arts(arts)
-        self.assertEqual(aragami, list(ARAGAMI.values()))
+        fix.fix_missions(missions)
         self.assertEqual(arts, list(ARTS.values()))
+        self.assertEqual(missions, MISSIONS)
+        self.assertEqual({i for i, a in ARAGAMI.items() if not a["families"]}, NOT_IN_THE_GAME)
+
+    def test_a_family_belongs_to_one_record(self):
+        families = [f for a in ARAGAMI.values() for f in a["families"]]
+        self.assertEqual(len(families), len(set(families)))
+        self.assertEqual(ARAGAMI["fallen-zygote-freeze"]["families"], {"23": "Fallen Zygote"})
+
+    def test_the_number_tells_apart_those_with_the_same_name(self):
+        reader = Ge2rbTelemetryReader(MISSIONS, list(ARAGAMI.values()), Path("none"))
+        self.assertEqual(reader._match_aragami("Fallen Zygote", {"fallen-zygote-blaze"}, 23)["id"], "fallen-zygote-freeze")
+        self.assertEqual(reader._match_aragami("Fallen Kongou", set(), 23)["id"], "fallen-kongou")  # another name: not that one
+        self.assertEqual(reader._match_aragami("Fallen Zygote", {"fallen-zygote-spark"}, 0)["id"], "fallen-zygote-spark")
+        self.assertEqual(reader._match_aragami("Buster Arc Soldier", set(), 63)["id"], "god-arc-soldier")
 
     def test_no_element_is_both_weak_and_resisted(self):
         self.assertEqual([a["name"] for a in ARAGAMI.values() if set(a["weaknesses"]) & set(a["resistances"])], [])
 
     def test_known_elements(self):
-        self.assertEqual(ARAGAMI["tsukuyomi"]["weaknesses"], ["Spark", "Divine"])
-        self.assertEqual(ARAGAMI["ouroboros"]["weaknesses"], ["Blaze", "Freeze", "Divine"])
+        self.assertEqual(ARAGAMI["demiurge"]["weaknesses"], ["Blaze", "Spark"])
+        self.assertEqual(ARAGAMI["fallen-kongou"]["resistances"], ["Freeze"])
+        self.assertEqual((ARAGAMI["ravana"]["weaknesses"], ARAGAMI["ravana"]["resistances"]), (["Freeze"], ["Blaze"]))
         self.assertEqual(ARAGAMI["dyaus-pita"]["attackElements"], ["Divine"])
 
     def test_tables(self):
-        self.assertEqual({i for i, a in ARAGAMI.items() if not a["hitzoneStates"]}, NOT_MEASURED)
         for a in ARAGAMI.values():
+            self.assertTrue(a["hitzoneStates"], a["name"])
             names = [s["state"] for s in a["hitzoneStates"]]
             self.assertEqual(len(names), len(set(names)), a["name"])
             for st in a["hitzoneStates"]:
                 self.assertEqual([p["part"] for p in st["parts"]], [p["part"] for p in a["hitzoneStates"][0]["parts"]], a["name"])
                 for p in st["parts"]:
-                    for k in fix.KEYS:
-                        self.assertTrue(p[k] is None or 0 <= p[k] <= 100, (a["name"], p))
+                    if a["id"] in NOT_IN_THE_GAME:
+                        continue
+                    for k in fix.KEYS[:5]:
+                        self.assertTrue(0 <= p[k] <= 100, (a["name"], p))
+                    self.assertTrue(len(p["elements"]) == 4 and set(p["elements"]) <= {0, 1, 2, 3, 4}, (a["name"], p))
 
     def test_weak_types_are_the_ones_that_do_the_most_damage(self):
         for a in ARAGAMI.values():
@@ -77,8 +93,21 @@ class HitGuideTests(unittest.TestCase):
                 self.assertTrue(g["bladeHits"] or g["note"], (a["name"], blade))
 
     def test_says_so_when_there_is_no_data_for_the_blade(self):
-        g = ta.compute_weapon_hit_guide(ARAGAMI["marduk"], "Long Blade", "Sniper")
+        unknown = {**ARAGAMI["marduk"], "hitzoneStates": [], "weakpoints": [{"part": "Head", "types": ["Crush", "Pierce"]}]}
+        g = ta.compute_weapon_hit_guide(unknown, "Long Blade", "Sniper")
         self.assertEqual((g["bladeHits"], g["note"]), ([], "Head is weak to Crush and Pierce; no data for your blade"))
+
+    def test_the_element_of_the_equipped_blade_counts(self):
+        def hammer(*stats):
+            return ta.compute_weapon_hit_guide(ARAGAMI["fallen-kongou"], "Boost Hammer", "Sniper", blade_stats=list(stats))["bladeHits"][0]["dmgPct"]
+
+        plain = hammer(0, 390, 0, 0, 0, 0, 0)
+        self.assertEqual(hammer(0, 390, 0, 0, 1, 0, 0), round(plain * 0.2))
+
+    def test_blades_do_nothing_to_nyx_alpha(self):
+        g = ta.compute_weapon_hit_guide(ARAGAMI["nyx-alpha"], "Long Blade", "Sniper")
+        self.assertEqual((g["bladeHits"], g["bladeAvoid"], g["note"]), ([], [], "Blades do nothing to it: use the gun"))
+        self.assertTrue(g["gunHits"])
 
     def test_a_broken_part_only_changes_its_own_numbers(self):
         labels = ("Head", "Scales", "Gauntlet")
@@ -87,12 +116,12 @@ class HitGuideTests(unittest.TestCase):
             g = ta.compute_weapon_hit_guide(ARAGAMI["hannibal"], "Charge Spear", "Sniper", bonds=bonds(*labels, broken=broken))
             return g["stateUsed"], {h["part"]: h["dmgPct"] for h in g["bladeHits"]}
 
-        self.assertEqual(spear(), ("Normal", {"Scale": 80, "Head": 60, "Right Arm": 50}))
-        self.assertEqual(spear("Head"), ("Unbound", {"Head": 90, "Scale": 80, "Right Arm": 50}))
+        self.assertEqual(spear(), ("Normal", {"Scale": 80, "Head": 60, "Right Arm": 60}))
+        self.assertEqual(spear("Head"), ("Unbound", {"Head": 90, "Scale": 80, "Right Arm": 60}))
 
     def test_every_bond_finds_its_part(self):
         for a in ARAGAMI.values():
-            if len(a["hitzoneStates"]) < 2 or not a["breakableParts"]:
+            if len(a["hitzoneStates"]) < 2 or not a["breakableParts"] or a["id"] == "arius-nova":  # in no mission; its bonds are unknown
                 continue
             table = a["hitzoneStates"][0]
             parts = {ta.bare_part(p["part"]) for p in table["parts"] if "(Unbound)" in p["part"]}

@@ -409,6 +409,8 @@ class Ge2rbTelemetryReader:
             base_nm = normalize_text(re.sub(r"\s*\([^)]*\)", "", a["name"]))
             if base_nm:
                 self._aragami_by_base.setdefault(base_nm, []).append(a)
+        # Number the game gives to each kind of Aragami, with its name there
+        self._aragami_by_family = {int(f): (a, name) for a in aragami for f, name in (a.get("families") or {}).items()}
 
         self._lock = threading.Lock()
         self._cached_pid: Optional[int] = None
@@ -530,11 +532,16 @@ class Ge2rbTelemetryReader:
                 chars.append(chr(cp))
         return "".join(chars).strip()
 
-    def _match_aragami(self, raw_name: str, preferred_ids: Optional[set[str]] = None) -> Optional[dict]:
+    def _match_aragami(self, raw_name: str, preferred_ids: Optional[set[str]] = None, family: int = 0) -> Optional[dict]:
         """Resolve live in-game EnemyDB name to its exact aragami.json record (preferring mission targets)."""
         norm = normalize_text(raw_name)
         if not norm:
             return None
+
+        # The number tells apart the ones that share a name, such as the three Fallen Zygote. Only if the name fits too
+        record, name = self._aragami_by_family.get(family, (None, ""))
+        if record and normalize_text(name) == norm:
+            return record
 
         pref = preferred_ids or set()
         # 1. Exact full-name match
@@ -908,6 +915,7 @@ class Ge2rbTelemetryReader:
             "bladeName": "",
             "bladeElements": [],
             "bladeTypes": [],
+            "bladeStats": [],
             "gunClass": None,
             "gunName": "",
             "gunElements": [],
@@ -926,18 +934,18 @@ class Ge2rbTelemetryReader:
                 raw_name = self._read_bytes(slot_base + name_off, 48)
                 raw_stats = self._read_bytes(slot_base + name_off + 0x40, 14)
                 if not hdr or not raw_name or not raw_stats:
-                    return None, "", [], []
+                    return None, "", [], [], []
                 cat, sub = hdr[0], hdr[1]
                 name = self._extract_cstr(raw_name)
                 if cat != expected_cat:
-                    return None, name, [], []
+                    return None, name, [], [], []
                 stats = struct.unpack("<7H", raw_stats)
                 types = [t for t, v in zip(("Sunder", "Crush", "Pierce"), stats) if v > 0]
-                return sub_map.get(sub), name, weapon_elements(cat, stats), types
+                return sub_map.get(sub), name, weapon_elements(cat, stats), types, list(stats)
 
-            blade_cls, blade_name, blade_elements, blade_types = read_equip_slot(EQUIP_BLADE_NAME_OFFSET, 0x0E, BLADE_CLASS_BY_SUB)
-            gun_cls, gun_name, gun_elements, _ = read_equip_slot(EQUIP_GUN_NAME_OFFSET, 0x0F, GUN_CLASS_BY_SUB)
-            shield_cls, shield_name, _, _ = read_equip_slot(EQUIP_SHIELD_NAME_OFFSET, 0x10, SHIELD_CLASS_BY_SUB)
+            blade_cls, blade_name, blade_elements, blade_types, blade_stats = read_equip_slot(EQUIP_BLADE_NAME_OFFSET, 0x0E, BLADE_CLASS_BY_SUB)
+            gun_cls, gun_name, gun_elements, _, _ = read_equip_slot(EQUIP_GUN_NAME_OFFSET, 0x0F, GUN_CLASS_BY_SUB)
+            shield_cls, shield_name, _, _, _ = read_equip_slot(EQUIP_SHIELD_NAME_OFFSET, 0x10, SHIELD_CLASS_BY_SUB)
 
             return {
                 "synced": bool(blade_cls or gun_cls),
@@ -945,6 +953,7 @@ class Ge2rbTelemetryReader:
                 "bladeName": blade_name,
                 "bladeElements": blade_elements,
                 "bladeTypes": blade_types,
+                "bladeStats": blade_stats,
                 "gunClass": gun_cls,
                 "gunName": gun_name,
                 "gunElements": gun_elements,
@@ -1083,15 +1092,16 @@ class Ge2rbTelemetryReader:
                         if max_hp <= 0 or max_hp > 10_000_000:
                             continue
 
-                        db_id = 0
+                        db_id = family = 0
                         raw_name = ""
                         if 0x10000 <= p_db < 0x7FFF0000:
                             db_hdr = self._read_bytes(p_db, 4)
                             if db_hdr:
-                                db_id = struct.unpack_from("<H", db_hdr, 0)[0]
+                                # Its place in the list of the mission, and what it is (as the game reads them in 0x01F4B1DC)
+                                db_id, family = struct.unpack_from("<HxB", db_hdr, 0)
                             raw_name = self._read_utf32_str(p_db + ENEMY_DB_NAME_UTF32, 40)
 
-                        ar = self._match_aragami(raw_name, preferred_aragami_ids)
+                        ar = self._match_aragami(raw_name, preferred_aragami_ids, family)
 
                         # Read breakable Bonds from std::vector<RegionState> (0x24 bytes each)
                         bonds: list[dict] = []
@@ -1204,7 +1214,8 @@ class Ge2rbTelemetryReader:
                                 "uid": uid,
                                 "ptr": obj_ptr,
                                 "dbId": db_id,
-                                "name": ar["name"] if ar else (raw_name or f"Aragami #{db_id}"),
+                                # A record can stand for two of the game: then, the name it shows
+                                "name": ar["name"] if ar and "/" not in ar["name"] else (raw_name or f"Aragami #{db_id}"),
                                 "rawName": raw_name,
                                 "aragamiId": ar["id"] if ar else None,
                                 "size": size,

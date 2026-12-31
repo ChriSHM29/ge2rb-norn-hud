@@ -657,15 +657,15 @@ public sealed class WhatToTake
     public TakePick? Blade { get; set; }
     public TakePick? Gun { get; set; }
     public int Targets { get; set; }
+    public List<string> Immune { get; set; } = new(); // targets no blade hurts
 }
 
 public sealed class TakePick
 {
     public TakeWeapon Best { get; set; } = new();
     public TakeWeapon? Worn { get; set; } // what you wear, when it is another one
-    public TakeWeapon? Other { get; set; } // less attack, better element
-    public bool Strongest { get; set; }
-    public bool Close { get; set; } // too close to call
+    public TakeWeapon? Near { get; set; } // nearly as good
+    public TakeWeapon? Trap { get; set; } // more attack, but worse here
 }
 
 public sealed class TakeWeapon
@@ -677,6 +677,7 @@ public sealed class TakeWeapon
     public List<string> Elements { get; set; } = new();
     public int Weak { get; set; }
     public int Resist { get; set; }
+    public int Damage { get; set; } // what a hit deals here, to compare
 }
 
 public sealed class ResistedAlert

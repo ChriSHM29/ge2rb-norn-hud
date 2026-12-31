@@ -372,6 +372,11 @@ public partial class MainWindow
     {
         await _client.SelectMissionAsync(Scotch);
         await Expect("it says what to take", () => _state.Briefing?.Mission?.Id == Scotch && _state.Briefing.Take != null && RowOf("Where to hit") != null && GearSection.Visibility != Visibility.Visible);
+        var best = _state.Briefing!.Take!.Blade!.Best;
+        await Expect("the blade with the most damage is told first", () => RowOf($"{(best.Equipped ? "Keep" : "Take")} {best.Name}") != null && best.Damage > 0 && Shows("damage here"), () => best.Name);
+        await PressRow($"{(best.Equipped ? "Keep" : "Take")} {best.Name}");
+        await Expect("a click tells how it was chosen", () => Shows("damage formula"));
+        await PressRow($"{(best.Equipped ? "Keep" : "Take")} {best.Name}");
         int few = BodyStack.Children.Count, enemies = _state.Briefing!.Targets.Count;
         await PressButton("Show all");
         await Expect("every enemy is listed", () => BodyStack.Children.Count == few + enemies - 3, () => enemies);

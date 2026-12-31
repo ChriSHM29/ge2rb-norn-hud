@@ -78,7 +78,9 @@ public partial class MainWindow
         AddBuildTitle("What to take", take != null ? "from your storage" : "", ghostText);
         if (take?.Blade is { } blade) AddTake(blade, st.Blade, take.Targets, false, ghostText);
         if (take?.Gun is { } gun) AddTake(gun, st.Gun, take.Targets, true, ghostText);
-        if (take?.Blade == null && b.BestElements.FirstOrDefault() is { } best)
+        if (take is { Immune.Count: > 0 })
+            BodyStack.Children.Add(PlannerText($"Blades do nothing to {string.Join(" or ", take.Immune)}: use the gun", NornPalette.Rose200, ghostText, wrap: true));
+        else if (take?.Blade == null && b.BestElements.FirstOrDefault() is { } best)
             BodyStack.Children.Add(BuildTake($"{best.Element} works best", "", best.Element, ElementFit(best.Weak, best.Resist, b.TotalTargets), false, "Load your save to see which of your weapons to take", ghostText));
 
         if (b.RecommendedArt is not { } art) return;
@@ -103,21 +105,25 @@ public partial class MainWindow
         return fit != "" ? fit : "No target is weak to it";
     }
 
-    // The first choice and, when another one has a better element, that one too
+    // The one that deals the most here, another nearly as good, and the one that is easy to take by mistake
     private void AddTake(TakePick pick, string cls, int targets, bool gun, bool ghostText)
     {
-        string About(TakeWeapon w) => !gun ? ElementFit(w.Weak, w.Resist, targets)
-            : w.Weak > 0 ? $"Best with {string.Join(" and ", w.Elements)} bullets. {ElementFit(w.Weak, w.Resist, targets)}"
-            : $"Use other bullets: no target is weak to {string.Join(" or ", w.Elements)}";
         string Value(TakeWeapon w) => w.Elements.Count > 0 ? $"{w.Attack}, {string.Join(" and ", w.Elements)}" : $"{w.Attack}{(w.Type == "" ? "" : $" {w.Type}")}";
+        static int Change(TakeWeapon a, TakeWeapon b) => (int)Math.Round(100.0 * (a.Damage - b.Damage) / Math.Max(1, b.Damage));
+        static string Gain(TakeWeapon a, TakeWeapon b) => Change(a, b) < 100 ? $"{Change(a, b)}% more damage here than your {b.Name}"
+            : $"{(double)a.Damage / Math.Max(1, b.Damage):0.#} times the damage of your {b.Name} here";
+        void Row(string title, TakeWeapon w, string why, bool clear) =>
+            BodyStack.Children.Add(BuildTake(title, Value(w), w.Elements.FirstOrDefault() ?? "", why, clear, "", ghostText));
 
         var best = pick.Best;
-        string why = best.Elements.Count > 0 ? About(best) : pick.Strongest ? $"Your strongest {ShortClass(cls)}, no element" : "No element";
-        if (pick.Worn is { } worn) why += $". Your {worn.Name} has {Value(worn)}";
-        string verb = best.Equipped ? "Keep" : "Take";
-        BodyStack.Children.Add(BuildTake($"{verb} {best.Name}", Value(best), best.Elements.FirstOrDefault() ?? "", why, !pick.Close, "", ghostText));
-        if (pick.Other is { } other)
-            BodyStack.Children.Add(BuildTake($"Or {other.Name}", Value(other), other.Elements.FirstOrDefault() ?? "", About(other) + (pick.Close ? ". Too close to call" : ""), false, "", ghostText));
+        string fit = best.Elements.Count == 0 ? "" : !gun ? ElementFit(best.Weak, best.Resist, targets)
+            : best.Weak > 0 ? $"Best with {string.Join(" and ", best.Elements)} bullets" : $"Use other bullets: no target is weak to {string.Join(" or ", best.Elements)}";
+        string gain = pick.Worn is { } worn ? Gain(best, worn) : $"Your {ShortClass(cls)} with the most damage here";
+        Row($"{(best.Equipped ? "Keep" : "Take")} {best.Name}", best, fit == "" ? gain : $"{gain}. {fit}", true);
+        if (pick.Near is { } near)
+            Row($"Or {near.Name}", near, Change(near, best) switch { 0 => "The same damage", > 0 and var more => $"{more}% more damage", var less => $"Only {-less}% less damage" }, false);
+        if (pick.Trap is { } trap)
+            Row($"Not {trap.Name}", trap, $"More attack, but {-Change(trap, best)}% less damage here", false);
     }
 
     // A click tells how it was chosen
@@ -125,7 +131,7 @@ public partial class MainWindow
     {
         string key = $"mission:take{title}";
         if (note == "" && _openParts.Contains(key))
-            note = "Chosen by attack and element, not by skills. How much damage an element adds is not known, so it only decides between weapons with similar attack.";
+            note = "Worked out with the damage formula and the defences of the game, hitting the two best parts of each main target. Skills are not counted.";
         var row = BuildPlace(title, value, why, new(), clear, () => ToggleOpen(key), "How it was chosen", ghostText);
         if (note != "") ((StackPanel)row.Child).Children.Add(PlannerText(note, NornPalette.Muted(ghostText), ghostText, wrap: true));
         var line = (DockPanel)((StackPanel)row.Child).Children[0];
@@ -207,7 +213,7 @@ public partial class MainWindow
             DockPanel.SetDock(right, Dock.Right);
             hits.Children.Add(right);
         }
-        hits.Children.Add(t.BladeHits.FirstOrDefault() is { } blade ? Hit(blade) : PlannerText("No data for this blade", NornPalette.Muted(ghostText), ghostText, wrap: true));
+        hits.Children.Add(t.BladeHits.FirstOrDefault() is { } blade ? Hit(blade) : PlannerText(t.Note == "" ? "No data for this blade" : "", NornPalette.Muted(ghostText), ghostText, wrap: true));
         if (t.BladeHits.Count + t.GunHits.Count > 0 || t.Note == "") sp.Children.Add(hits); // the note already says there is no data
         // Enraged or broken: the numbers are not the usual ones
         if (t.AutoSwitched || t.Enraged)
